@@ -93,7 +93,7 @@ export default function InstagramLoginPreview({ calendarId }: { calendarId: stri
           Publishing {active.publishing ? "enabled" : "permission needed"} · Inbox {active.messaging ? "enabled" : "setup needed"} · Insights {active.insights ? "enabled" : "permission needed"}
         </p>
       ) : (
-        <p className="text-xs leading-5 text-[#526780]">Private preview for Instagram professional accounts. An existing Facebook connection takes priority.</p>
+        <p className="text-xs leading-5 text-[#526780]">Sign in to the professional Instagram account you want to connect. You’ll confirm its username in Showwork before connecting.</p>
       )}
       {error && <p role="alert" className="text-xs text-[#AE6760]">{error}</p>}
     </div>

@@ -12,6 +12,9 @@ import { useSearchParams, useRouter } from "next/navigation";
 const ERROR_MESSAGES: Record<string, string> = {
   denied: "Instagram connection was cancelled.",
   no_linked_account: "No Instagram Business account is linked to your Facebook Page yet. Link one in your Facebook Page settings, then try again.",
+  direct_authorization_failed: "Instagram couldn’t authorize this account. Try again with the Instagram professional account set up for this preview.",
+  direct_token_failed: "Instagram couldn’t complete the connection. Start a new Instagram Login attempt.",
+  direct_profile_failed: "Showwork couldn’t verify the Instagram account. Check that you’re signed in to the intended professional account and try again.",
   connection_failed: "Something went wrong connecting to Instagram. Please try again.",
   not_configured: "Instagram publishing isn't set up yet — contact support.",
   not_found: "Connecting this channel requires an active workspace and channel-management permission.",

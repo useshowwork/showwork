@@ -23,11 +23,32 @@ export function buildInstagramDirectLoginUrl(state: string, commentPreview = fal
     redirect_uri: settings.callback,
     response_type: "code",
     scope: [...INSTAGRAM_LOGIN_SCOPES, ...metaCommentScopes("instagram-login", commentPreview)].join(","),
-    enable_fb_login: "0",
-    force_authentication: "1",
+    enable_fb_login: "false",
+    force_reauth: "true",
     state,
   }).toString();
   return url;
+}
+
+export class InstagramDirectLoginError extends Error {
+  constructor(readonly stage: "authorization" | "token" | "profile", readonly status?: number) {
+    super(`Instagram Login failed during ${stage}.`);
+  }
+}
+
+async function readInstagramIdentity(response: Response) {
+  return JSON.parse(await response.text(), (
+    field: string,
+    value: unknown,
+    context?: { source?: string },
+  ) => field === "user_id" && typeof value === "number" && /^\d+$/.test(context?.source ?? "")
+    ? context?.source
+    : value);
+}
+
+function instagramId(value: unknown): string | null {
+  if (typeof value === "string" && /^\d+$/.test(value)) return value;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : null;
 }
 
 export async function exchangeInstagramDirectLogin(code: string, commentPreview = false) {
@@ -45,39 +66,32 @@ export async function exchangeInstagramDirectLogin(code: string, commentPreview 
       code,
     }),
   });
-  if (!short.ok) throw new Error("Instagram authorization exchange failed.");
-  const received = JSON.parse(await short.text(), (
-    field: string,
-    value: unknown,
-    context?: { source?: string },
-  ) => field === "user_id" && typeof value === "number" && /^\d+$/.test(context?.source ?? "")
-    ? context?.source
-    : value);
+  if (!short.ok) throw new InstagramDirectLoginError("authorization", short.status);
+  const received = await readInstagramIdentity(short);
   const grant = Array.isArray(received.data) && received.data.length === 1 ? received.data[0] : received;
   const { access_token: shortToken, user_id: userId, permissions } = grant;
   const granted = Array.isArray(permissions) ? permissions : typeof permissions === "string" ? permissions.split(/[\s,]+/) : [];
   const scopes = [...INSTAGRAM_LOGIN_SCOPES, ...metaCommentScopes("instagram-login", commentPreview)].filter(scope => granted.includes(scope));
-  const subjectId = typeof userId === "string" && /^\d+$/.test(userId)
-    ? userId
-    : Number.isSafeInteger(userId) && userId > 0 ? String(userId) : null;
-  if (typeof shortToken !== "string" || !shortToken) throw new Error("Instagram returned no access token.");
+  const subjectId = instagramId(userId);
+  if (typeof shortToken !== "string" || !shortToken) throw new InstagramDirectLoginError("authorization");
 
   const exchangeUrl = new URL("https://graph.instagram.com/access_token");
   exchangeUrl.search = new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: settings.appSecret, access_token: shortToken }).toString();
   const exchanged = await fetch(exchangeUrl, request);
-  if (!exchanged.ok) throw new Error("Instagram long-lived token exchange failed.");
+  if (!exchanged.ok) throw new InstagramDirectLoginError("token", exchanged.status);
   const { access_token: accessToken, expires_in: expiresIn } = await exchanged.json();
   if (typeof accessToken !== "string" || !accessToken || !Number.isSafeInteger(expiresIn) || expiresIn <= 0) {
-    throw new Error("Instagram returned an invalid token.");
+    throw new InstagramDirectLoginError("token");
   }
 
   const profileUrl = new URL(`https://graph.instagram.com/${process.env.META_GRAPH_API_VERSION || "v26.0"}/me`);
   profileUrl.searchParams.set("fields", "user_id,username");
   const profile = await fetch(profileUrl, { ...request, headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!profile.ok) throw new Error("Instagram account lookup failed.");
-  const { user_id: accountId, username } = await profile.json();
-  if (typeof accountId !== "string" || !accountId || typeof username !== "string" || !username) {
-    throw new Error("Instagram returned an invalid account.");
+  if (!profile.ok) throw new InstagramDirectLoginError("profile", profile.status);
+  const { user_id: profileId, username } = await readInstagramIdentity(profile);
+  const accountId = instagramId(profileId);
+  if (!accountId || typeof username !== "string" || !username) {
+    throw new InstagramDirectLoginError("profile");
   }
   return { accountId, subjectId, username, accessToken,
     // A successful authenticated profile request proves basic access.

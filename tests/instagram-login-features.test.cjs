@@ -127,3 +127,31 @@ test('the preview keeps an existing Facebook-linked connection and activates dir
   assert.equal(connection.tokenScopes, account.tokenScopes);
   assert.equal(connection.status, 'CONNECTED');
 });
+
+test('direct login preserves numeric Instagram profile IDs before account confirmation', async t => {
+  t.mock.method(global, 'fetch', async url => {
+    const { pathname } = new URL(url);
+    if (pathname === '/oauth/access_token') {
+      return new Response('{"access_token":"short","user_id":17841400000000001}');
+    }
+    if (pathname === '/access_token') return Response.json({ access_token: 'long', expires_in: 3600 });
+    return new Response('{"user_id":17841400000000003,"username":"showwork.test"}');
+  });
+  const keys = ['INSTAGRAM_LOGIN_APP_ID', 'INSTAGRAM_LOGIN_APP_SECRET'];
+  const original = keys.map(key => process.env[key]);
+  t.after(() => keys.forEach((key, i) => {
+    if (original[i] === undefined) delete process.env[key];
+    else process.env[key] = original[i];
+  }));
+  for (const key of keys) process.env[key] = 'test';
+  const { buildInstagramDirectLoginUrl, exchangeInstagramDirectLogin } = load('lib/instagramDirectLogin.ts', {
+    '@/lib/url': { appUrl: () => 'https://useshowwork.com' },
+  });
+  const authorization = buildInstagramDirectLoginUrl('state');
+  assert.equal(authorization.searchParams.get('force_reauth'), 'true');
+  assert.equal(authorization.searchParams.get('enable_fb_login'), 'false');
+  const result = await exchangeInstagramDirectLogin('code');
+  assert.equal(result.subjectId, '17841400000000001');
+  assert.equal(result.accountId, '17841400000000003');
+  assert.equal(result.username, 'showwork.test');
+});

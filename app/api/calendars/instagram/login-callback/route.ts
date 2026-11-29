@@ -4,7 +4,7 @@ import { getCurrentCreator } from "@/lib/auth";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { db } from "@/lib/db";
 import { channelOAuthCookieOptions, verifyChannelOAuthState } from "@/lib/channelOAuthState";
-import { canPreviewInstagramLogin, exchangeInstagramDirectLogin } from "@/lib/instagramDirectLogin";
+import { canPreviewInstagramLogin, exchangeInstagramDirectLogin, InstagramDirectLoginError } from "@/lib/instagramDirectLogin";
 import { appUrl } from "@/lib/url";
 
 export async function GET(request: NextRequest) {
@@ -37,7 +37,11 @@ export async function GET(request: NextRequest) {
       select: { id: true },
     });
     return redirect(`${settings}&instagramLoginAttempt=${pending.id}`);
-  } catch {
+  } catch (error) {
+    if (error instanceof InstagramDirectLoginError) {
+      console.error("Instagram Login provider request failed", { stage: error.stage, status: error.status });
+      return redirect(`${settings}&instagramError=direct_${error.stage}_failed`);
+    }
     console.error("Instagram Login preview callback failed.");
     return redirect(`${settings}&instagramError=connection_failed`);
   }
