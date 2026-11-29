@@ -5,7 +5,9 @@ import { getCurrentCreator } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { appUrl } from "@/lib/url";
 import { upsertSocialConnection } from "@/lib/socialReporting";
-import { subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
+import { canPreviewWorkspaceComments, hasMetaCommentAccess } from "@/lib/metaCommentScopes";
+import { hasInstagramScope } from "@/lib/instagramLoginScopes";
+import { subscribeMetaCommentAccount, subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
 import {
   facebookPageSelectionCookieName,
   facebookPageSelectionCookieOptions,
@@ -148,6 +150,11 @@ export async function POST(
         "Facebook Page connected, but messaging webhooks could not be enabled:",
         error,
       );
+    }
+
+    if (await canPreviewWorkspaceComments(calendarId, creator.id) && hasMetaCommentAccess(socialConnection)) {
+      await subscribeMetaCommentAccount(page.id, page.accessToken, "FACEBOOK", false, hasInstagramScope(socialConnection.tokenScopes, "pages_messaging"))
+        .catch(() => console.warn("Facebook comment webhook subscription deferred."));
     }
 
     return redirectWithClearedSelection(

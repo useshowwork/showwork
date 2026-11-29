@@ -1,3 +1,4 @@
+import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
 import { trialAiLimitNotice, trialPaidAiNotice } from "../contentWorkspaceEntitlements";
 import { approvalBatch } from "../workspaceNotifications";
 import { uploadNoticeBatchId, uploadNoticeReceipt, verifiedUploadNoticePosts } from "../calendarUploadNotice";
@@ -103,7 +104,9 @@ export function createCanonicalRouteDispatcher(deps:{actions:ReturnType<typeof c
    const postId=params.postId??body.postId;
    if(path.endsWith('/posts/route.ts')&&request.method==='GET'){
     const allowed=['id','updatedAt','creativeBrief','creativeDevelopment','postDate','platform','postType','category','hook','script','caption','contentIdea','cta','hashtags','taggedAccounts','linkUrl','internalReviewStatus','internalReviewNote','internalReviewVersion','internalReviewedAt','approvalStatus','approvalNote','publishStatus','publishError','publishPermalink','instagramPublishStatus','instagramPermalink','instagramPublishError','tikTokPublishStatus','tikTokPrivacyLevel','tikTokSettings','tikTokConsentAt','tikTokInitStartedAt','tikTokPublishId','tikTokPublishError'];
-    const rows=await deps.actions.listPosts(actor.id,calendarId);return Response.json({posts:rows.map(p=>({...Object.fromEntries(allowed.map(k=>[k,(p as Record<string,any>)[k]])),assets:p.assets.map(a=>({id:a.id,fileKey:a.fileKey,mediaType:a.mediaType,contentUrl:deps.publicUrlFor?.(a.fileKey)})),videoComments:p.videoComments,customFields:p.customFields,publishing:p.publishing}))},{headers:{'Cache-Control':'no-store'}});
+    const rows=await deps.actions.listPosts(actor.id,calendarId);
+    if(await canPreviewWorkspaceComments(calendarId,actor.id))allowed.push("commentAutoReplySince");
+    return Response.json({posts:rows.map(p=>({...Object.fromEntries(allowed.map(k=>[k,(p as Record<string,any>)[k]])),assets:p.assets.map(a=>({id:a.id,fileKey:a.fileKey,mediaType:a.mediaType,contentUrl:deps.publicUrlFor?.(a.fileKey)})),videoComments:p.videoComments,customFields:p.customFields,publishing:p.publishing}))},{headers:{'Cache-Control':'no-store'}});
    }
    if(path.endsWith('/imports/confirm/route.ts')){
     const result=await deps.actions.importPosts(calendarId,actor.id,body);

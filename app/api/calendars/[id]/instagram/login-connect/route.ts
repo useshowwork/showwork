@@ -1,3 +1,4 @@
+import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
 import { NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
@@ -14,7 +15,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   }
 
   const state = createChannelOAuthState("instagram-login", id, creator.id);
-  const response = NextResponse.redirect(buildInstagramDirectLoginUrl(state.state));
+  const response = NextResponse.redirect(buildInstagramDirectLoginUrl(state.state, await canPreviewWorkspaceComments(id, creator.id)));
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(state.cookieName, state.nonce, channelOAuthCookieOptions("instagram-login", state.maxAge));
   return response;

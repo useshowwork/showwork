@@ -1,4 +1,5 @@
 "use client";
+import CommentAutoReplyToggle from "./CommentAutoReplyToggle";
 import MobileDrawer from "@/components/navigation/MobileDrawer";
 function CalendarFilterPanel({ mobile, open, onClose, children, label = "Filters & search" }: { mobile: boolean; open: boolean; onClose: () => void; children: ReactNode; label?: string }) {
   return mobile ? <MobileDrawer breakpoint="md" placement="bottom" open={open} onClose={onClose} label={label} panelClassName={contentStyles.mobileSheet}>{children}</MobileDrawer> : <>{children}</>;
@@ -69,6 +70,7 @@ type TikTokPublishStatus = "NOT_SCHEDULED" | "SCHEDULED" | "PUBLISHING" | "PUBLI
 type TikTokPrivacyLevel = "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY";
 
 export interface CalendarPostData {
+  commentAutoReplySince?: string | null;
   isAiDraft?: boolean;
   updatedAt?: string;
   creativeBrief?: CreativeBrief | null;
@@ -565,6 +567,7 @@ function PostTile({ post, onClick, canDelete, onDelete }: { post: CalendarPostDa
 
 function AddPostPanel({
   calendarId,
+  commentAutomationAvailable,
   canUpload = true,
   date,
   theme,
@@ -573,6 +576,7 @@ function AddPostPanel({
 }: {
   calendarId: string;
   canUpload?: boolean;
+  commentAutomationAvailable: boolean;
   date: Date;
   theme: Theme;
   onClose: () => void;
@@ -584,6 +588,7 @@ function AddPostPanel({
   // same content going out everywhere, one post gets created per
   // platform chosen here, instead of repeating this whole form once
   // per platform.
+  const [commentAutoReply, setCommentAutoReply] = useState(false);
   const [platforms, setPlatforms] =
     useState<Platform[]>([]);
 
@@ -905,6 +910,7 @@ function AddPostPanel({
           body: JSON.stringify({
             postDate: fullDate.toISOString(),
             platforms,
+            commentAutoReply: commentAutomationAvailable && commentAutoReply && platforms.some(platform => ["FACEBOOK", "INSTAGRAM"].includes(platform)),
             postType,
             category: finalCategory,
             caption,
@@ -1501,6 +1507,12 @@ function AddPostPanel({
                   it can never be silently decided by this app, and
                   which levels are even available differs per
                   account (checked for real right before publish). */}
+              {commentAutomationAvailable && platforms.some(platform => ["FACEBOOK", "INSTAGRAM"].includes(platform)) && (
+                <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={commentAutoReply} onChange={event => setCommentAutoReply(event.target.checked)} />
+                  Auto-reply to new comments on Instagram and Facebook
+                </label>
+              )}
               {platforms.includes("TIKTOK") && <TikTokPrivacySelect calendarId={calendarId} value={tikTokPrivacyLevel} onChange={setTikTokPrivacyLevel} />}
             </section>
 
@@ -2658,6 +2670,7 @@ function AddPostPanel({
 
 function PostDetailPanel({
   calendarId,
+  commentAutomationAvailable,
   initialReview,
   post,
   posts,
@@ -2669,6 +2682,7 @@ function PostDetailPanel({
   onUpdated,
 }: {
   calendarId: string;
+  commentAutomationAvailable: boolean;
   initialReview: "internal" | "client" | null;
   post: CalendarPostData;
   posts: CalendarPostData[];
@@ -4734,6 +4748,12 @@ caption: draftDetails.caption,
                 post has actually been scheduled, published, or
                 failed; a post that's never been through that at all
                 shows nothing here. */}
+            {commentAutomationAvailable && canPublish && ["INSTAGRAM", "FACEBOOK"].includes(post.platform) && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <CommentAutoReplyToggle calendarId={calendarId} postId={post.id} enabled={!!post.commentAutoReplySince}
+                  onChange={(_enabled, since) => onUpdated({ ...post, commentAutoReplySince: since })} />
+              </div>
+            )}
             {post.platform === "INSTAGRAM" &&
               post.instagramPublishStatus !== "NOT_SCHEDULED" && (
                 <section>
@@ -4900,9 +4920,11 @@ export default function CalendarGrid({
   permissions,
   clientName,
   isOwner = false,
+  commentAutomationAvailable = false,
 }: {
   calendarId: string;
   isOwner?: boolean;
+  commentAutomationAvailable?: boolean;
   planStatus: string;
   initialPosts: CalendarPostData[];
   userRole: "VIEW_ONLY" | "ADD_CONTENT" | "EDIT_CALENDAR";
@@ -6157,6 +6179,7 @@ export default function CalendarGrid({
 
       {addingDate && (
         <AddPostPanel
+          commentAutomationAvailable={commentAutomationAvailable}
           canUpload={!permissions || permissions.includes("creatives.upload")}
           calendarId={calendarId}
           date={addingDate}
@@ -6178,6 +6201,7 @@ export default function CalendarGrid({
 
       {selectedPost && (
         <PostDetailPanel
+          commentAutomationAvailable={commentAutomationAvailable}
           key={selectedPost.id}
           initialReview={linkedReview}
           calendarId={calendarId}

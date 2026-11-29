@@ -1,0 +1,97 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { load } = require('./helpers/load-typescript.cjs');
+
+const direct = {
+  id: 'connection', calendarId: 'workspace', platform: 'INSTAGRAM', platformAccountId: '123',
+  tokenScopes: 'instagram_business_basic,instagram_business_manage_comments',
+  accessToken: 'test-token', status: 'CONNECTED',
+};
+
+test('reads comment threads and publishes to the right edge for all Meta connection types', async t => {
+  const original = global.fetch;
+  t.after(() => { global.fetch = original; });
+  const requests = [];
+  global.fetch = async (url, init) => {
+    requests.push({ url: new URL(url), init });
+    if (init.method === 'POST') return Response.json({ id: 'reply' });
+    return Response.json({ data: [{ id: 'comment', timestamp: '2026-11-29T08:00:00Z', text: 'Delivery?', replies: { data: [{ id: 'reply', timestamp: '2026-11-29T09:00:00Z', text: 'Yes' }] } }] });
+  };
+  const { readMetaCommentThreads, replyToMetaComment } = load('lib/socialComments/meta.ts');
+  const result = await readMetaCommentThreads(direct, 'post');
+  assert.equal(result.threads[0].replies[0].text, 'Yes');
+  assert.equal(requests[0].url.hostname, 'graph.instagram.com');
+  const facebookLinked = { ...direct, tokenScopes: 'instagram_basic,instagram_manage_comments' };
+  const facebookPage = { ...direct, platform: 'FACEBOOK', tokenScopes: 'pages_read_engagement,pages_read_user_content,pages_manage_engagement' };
+  for (const [connection, host, edge] of [[direct, 'graph.instagram.com', 'replies'], [facebookLinked, 'graph.facebook.com', 'replies'], [facebookPage, 'graph.facebook.com', 'comments']]) {
+    assert.equal((await replyToMetaComment(connection, 'comment', 'Answer')).id, 'reply');
+    assert.equal(requests.at(-1).url.hostname, host);
+    assert.ok(requests.at(-1).url.pathname.endsWith('/comment/' + edge));
+  }
+  await assert.rejects(replyToMetaComment({ ...direct, tokenScopes: 'instagram_business_basic' }, 'comment', 'Answer'), /grant comment access/);
+  assert.equal(requests.length, 4);
+});
+
+test('auto-reply rechecks the per-post setting and replies, and never retries an ambiguous send', async () => {
+  const since = new Date();
+  let state = 'NONE', answered = true, enabled = true, sends = 0;
+  const db = {
+    socialPostComment: {
+      updateMany: async ({ where, data }) => {
+        if (state !== where.sendState) return { count: 0 };
+        state = data.sendState;
+        return { count: 1 };
+      },
+      update: async ({ data }) => { state = data.sendState; },
+    },
+    socialConnection: { findUniqueOrThrow: async () => direct },
+    publishedSocialPost: { findFirst: async () => ({ calendarPost: { commentAutoReplySince: enabled ? since : null } }) },
+  };
+  const { sendSocialPostComment } = load('lib/socialComments/service.ts', {
+    '@/lib/db': { db },
+    '@/lib/metaCommentScopes': { canPreviewWorkspaceComments: async () => true },
+    '@/lib/calendarPermissions': {}, '@/lib/contentWorkspaceUsage': {}, '@/lib/knowledge/context': {}, '@/lib/openai': {},
+    '@/lib/socialMessaging/handoff': {},
+    './meta': {
+      commentProviderReady: () => true, hasMetaCommentReplies: async () => answered,
+      replyToMetaComment: async () => { sends++; throw Error('provider timed out'); },
+    },
+  });
+  const comment = { id: 'saved', text: 'Delivery?', platformPostId: 'post', providerCommentId: 'comment' };
+  await sendSocialPostComment(comment, direct, 'Yes, delivery is available.', since);
+  assert.equal(sends, 0);
+  answered = false;
+  enabled = false;
+  await sendSocialPostComment(comment, direct, 'Yes, delivery is available.', since);
+  assert.equal(sends, 0);
+  enabled = true;
+  await assert.rejects(sendSocialPostComment(comment, direct, 'Yes, delivery is available.', since), /did not confirm delivery/);
+  assert.equal(state, 'UNKNOWN');
+  await assert.rejects(sendSocialPostComment(comment, direct, 'Yes, delivery is available.'), /already tracked/);
+  assert.equal(sends, 1);
+});
+
+test('comment preview requires the flag, an allowlisted workspace owner and an allowlisted interactive actor', async t => {
+  const keys = ['META_COMMENTS_ENABLED', 'INSTAGRAM_LOGIN_PREVIEW_CREATOR_IDS'];
+  const original = keys.map(key => process.env[key]);
+  t.after(() => keys.forEach((key, i) => {
+    if (original[i] === undefined) delete process.env[key];
+    else process.env[key] = original[i];
+  }));
+  const { canPreviewWorkspaceComments, metaCommentScopes } = load('lib/metaCommentScopes.ts', {
+    '@/lib/db': { db: { socialCalendar: { findUnique: async ({ where }) => ({ managerId: where.id }) } } },
+  });
+  process.env.META_COMMENTS_ENABLED = 'true';
+  delete process.env.INSTAGRAM_LOGIN_PREVIEW_CREATOR_IDS;
+  assert.equal(await canPreviewWorkspaceComments('owner'), false);
+  process.env.INSTAGRAM_LOGIN_PREVIEW_CREATOR_IDS = ' owner, reviewer ';
+  assert.equal(await canPreviewWorkspaceComments('owner'), true);
+  assert.equal(await canPreviewWorkspaceComments('owner', 'reviewer'), true);
+  assert.equal(await canPreviewWorkspaceComments('owner', 'customer'), false);
+  assert.equal(await canPreviewWorkspaceComments('customer', 'reviewer'), false);
+  assert.deepEqual(metaCommentScopes('facebook'), []);
+  assert.deepEqual(metaCommentScopes('facebook', await canPreviewWorkspaceComments('owner', 'reviewer')),
+    ['pages_read_user_content', 'pages_manage_engagement']);
+  process.env.META_COMMENTS_ENABLED = 'false';
+  assert.equal(await canPreviewWorkspaceComments('owner', 'reviewer'), false);
+});

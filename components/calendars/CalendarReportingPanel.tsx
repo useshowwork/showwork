@@ -10,6 +10,7 @@ import PlatformBrandIcon from "./PlatformBrandIcon";
 import ReportingLeadMetrics from "./ReportingLeadMetrics";
 import ReportingVisuals from "./ReportingVisuals";
 import ReportingChannels from "./ReportingChannels";
+import ReportingComments from "./ReportingComments";
 import ReportingInsights from "./ReportingInsights";
 import dashboardStyles from "./ReportingDashboard.module.css";
 
@@ -81,7 +82,7 @@ function Trend({ metric, followers = false }: { metric: Change; followers?: bool
   return <div><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${metric.delta === 0 ? "bg-slate-100 text-slate-600" : metric.delta > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}><Icon aria-hidden="true" className="h-3.5 w-3.5" />{metric.delta > 0 ? "+" : metric.delta < 0 ? "−" : ""}{followers && metric.delta === 0 ? "No net follower change recorded" : `${metric.delta === 0 ? "0" : number(Math.abs(metric.delta))}${followers ? " followers" : ""}`}{metric.percent != null && !(followers && metric.delta === 0) && <span className="font-normal">({Math.abs(metric.percent).toFixed(1)}%)</span>}<span className="sr-only">{metric.delta > 0 ? "increase" : metric.delta < 0 ? "decrease" : "no change"}</span></span>{metric.note && <p className="mt-2 text-[10px] leading-4 text-slate-500">{renderMetricNote(metric.note)}</p>}</div>;
 }
 
-export default function CalendarReportingPanel({ calendarId, isManager, canAnalyze, canApplyRecommendations, canViewLeads = true, clientSlug, onOpenLeads, advancedAccess = true, recommendationsAccess = true }: { calendarId: string; isManager: boolean; canAnalyze: boolean; canApplyRecommendations: boolean; canViewLeads?: boolean; clientSlug?: string; onOpenLeads?:()=>void; advancedAccess?: boolean; recommendationsAccess?: boolean }) {
+export default function CalendarReportingPanel({ calendarId, isManager, canAnalyze, canApplyRecommendations, canViewLeads = true, clientSlug, onOpenLeads, advancedAccess = true, recommendationsAccess = true, commentsAccess = false }: { calendarId: string; isManager: boolean; canAnalyze: boolean; canApplyRecommendations: boolean; canViewLeads?: boolean; clientSlug?: string; onOpenLeads?:()=>void; advancedAccess?: boolean; recommendationsAccess?: boolean; commentsAccess?: boolean }) {
   const [from, setFrom] = useState(() => dateInput(new Date(Date.now() - 29 * 86400000)));
   const [to, setTo] = useState(() => dateInput(new Date()));
   const [platform, setPlatform] = useState("");
@@ -323,10 +324,12 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
     {syncNotice && <p role="status" className={dashboardStyles.infoNotice}>{syncNotice}</p>}
 
     {(!advancedAccess || report?.advancedAccess === false) && <WorkspaceFeatureNotice compact feature="advancedAnalytics" />}
-    <nav className={dashboardStyles.simpleTabs} aria-label="Analytics sections" role="tablist">{[["performance", "Overview"], ["channel-detail", "Posts"], ["ai-insights", "Recommendations"]].map(([id, title], index, tabs) => <button type="button" key={id} id={`analytics-tab-${id}`} role="tab" aria-selected={reportSection === id} aria-controls={`analytics-panel-${id}`} tabIndex={reportSection === id ? 0 : -1} onClick={() => showSection(id)} onKeyDown={event => {
+    <nav className={dashboardStyles.simpleTabs} aria-label="Analytics sections" role="tablist">{[["performance", "Overview"], ["channel-detail", "Posts"], ...(commentsAccess && !clientSlug ? [["comments", "Comments"]] : []), ["ai-insights", "Recommendations"]].map(([id, title], index, tabs) => <button type="button" key={id} id={`analytics-tab-${id}`} role="tab" aria-selected={reportSection === id} aria-controls={`analytics-panel-${id}`} tabIndex={reportSection === id ? 0 : -1} onClick={() => showSection(id)} onKeyDown={event => {
       const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next != null) { event.preventDefault(); showSection(tabs[next][0]); document.getElementById(`analytics-tab-${tabs[next][0]}`)?.focus(); }
     }}>{title}</button>)}</nav>
+    {commentsAccess && !clientSlug && <div id="analytics-panel-comments" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-comments" hidden={reportSection !== "comments"}>{reportSection === "comments" && <ReportingComments calendarId={calendarId} platform={platform} />}</div>}
+    <div hidden={reportSection === "comments"}>
     {loading && !report ? <div className={dashboardStyles.empty}>Loading your results…</div> : report && <>
       {!connected && !hasObservations && <div className={dashboardStyles.firstResults}><BarChart3 size={26} aria-hidden="true"/><h2>Your results start here</h2><p>Connect your social channels. We’ll collect the available metrics automatically.</p>{!clientSlug && <button type="button" onClick={openChannels}>Connect channels <ArrowUpRight size={15}/></button>}</div>}
       {connected > 0 && !hasObservations && <div className={dashboardStyles.firstResults} role="status"><RefreshCw size={24} aria-hidden="true"/><h2>{report.updating ? "Preparing your analytics" : "Your first results are on their way"}</h2><p>Available results will appear automatically. Some metrics need additional channel permissions.</p></div>}
@@ -353,5 +356,6 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
       <div id="analytics-panel-channel-detail" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-channel-detail" hidden={reportSection !== "channel-detail"}><ReportingChannels report={report} expanded={postsExpanded} onToggle={() => setPostsExpanded(value => !value)} /></div>
       <div id="analytics-panel-ai-insights" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-ai-insights" hidden={reportSection !== "ai-insights"}><ReportingInsights insights={shownInsights} total={report.insights.length} analyzing={analyzing} loading={loading && !report} canAnalyze={canAnalyze} canApply={canApply} access={recommendationsAccess} client={Boolean(clientSlug)} onAnalyze={() => void analyzePerformance()} onApply={applyRecommendation} objective={strategyObjective} onObjective={value => { setStrategyObjective(value); setStrategyDirty(true); }} goalChanged={strategyDirty}/></div>
     </>}
+    </div>
   </section>;
 }

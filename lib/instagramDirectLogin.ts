@@ -1,3 +1,4 @@
+import { metaCommentScopes } from "@/lib/metaCommentScopes";
 import { INSTAGRAM_LOGIN_SCOPES } from "@/lib/instagramLoginScopes";
 import { appUrl } from "@/lib/url";
 
@@ -13,7 +14,7 @@ export function canPreviewInstagramLogin(actorId: string) {
   return !!config() && (process.env.INSTAGRAM_LOGIN_PREVIEW_CREATOR_IDS ?? "").split(",").some(id => id.trim() === actorId);
 }
 
-export function buildInstagramDirectLoginUrl(state: string) {
+export function buildInstagramDirectLoginUrl(state: string, commentPreview = false) {
   const settings = config();
   if (!settings) throw new Error("Instagram Login is not configured.");
   const url = new URL("https://www.instagram.com/oauth/authorize");
@@ -21,7 +22,7 @@ export function buildInstagramDirectLoginUrl(state: string) {
     client_id: settings.appId,
     redirect_uri: settings.callback,
     response_type: "code",
-    scope: INSTAGRAM_LOGIN_SCOPES.join(","),
+    scope: [...INSTAGRAM_LOGIN_SCOPES, ...metaCommentScopes("instagram-login", commentPreview)].join(","),
     enable_fb_login: "0",
     force_authentication: "1",
     state,
@@ -29,7 +30,7 @@ export function buildInstagramDirectLoginUrl(state: string) {
   return url;
 }
 
-export async function exchangeInstagramDirectLogin(code: string) {
+export async function exchangeInstagramDirectLogin(code: string, commentPreview = false) {
   const settings = config();
   if (!settings) throw new Error("Instagram Login is not configured.");
   const request = { cache: "no-store" as const, signal: AbortSignal.timeout(15000) };
@@ -55,7 +56,7 @@ export async function exchangeInstagramDirectLogin(code: string) {
   const grant = Array.isArray(received.data) && received.data.length === 1 ? received.data[0] : received;
   const { access_token: shortToken, user_id: userId, permissions } = grant;
   const granted = Array.isArray(permissions) ? permissions : typeof permissions === "string" ? permissions.split(/[\s,]+/) : [];
-  const scopes = INSTAGRAM_LOGIN_SCOPES.filter(scope => granted.includes(scope));
+  const scopes = [...INSTAGRAM_LOGIN_SCOPES, ...metaCommentScopes("instagram-login", commentPreview)].filter(scope => granted.includes(scope));
   const subjectId = typeof userId === "string" && /^\d+$/.test(userId)
     ? userId
     : Number.isSafeInteger(userId) && userId > 0 ? String(userId) : null;

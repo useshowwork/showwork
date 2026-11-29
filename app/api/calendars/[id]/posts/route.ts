@@ -1,3 +1,5 @@
+import { canPreviewMetaComments, canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
+import { canUseCalendarFeature } from "@/lib/calendarPermissions";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
@@ -34,6 +36,7 @@ export async function GET(
   }
   // Saved content remains readable when subscription access is locked.
 
+  const commentsAccess = await canPreviewWorkspaceComments(id, creator.id);
   const posts = await db.calendarPost.findMany({
     where: { calendarId: id, deletedAt: null },
     orderBy: { postDate: "asc" },
@@ -47,6 +50,7 @@ export async function GET(
   return NextResponse.json(
     {
       posts: posts.map((post) => ({
+        ...(commentsAccess ? { commentAutoReplySince: post.commentAutoReplySince?.toISOString() ?? null } : {}),
         id: post.id,
         updatedAt: post.updatedAt.toISOString(),
         creativeBrief: post.creativeBrief,
@@ -160,6 +164,12 @@ export async function POST(
     )
       throw new Error("At least one valid platform is required.");
     const platforms = [...new Set(platformList)] as SocialPlatform[];
+    if (body.commentAutoReply === true && (
+      !canPreviewMetaComments(creator.id) || !canPreviewMetaComments(calendar.managerId) ||
+      !(await hasCalendarPermission(creator.id, id, "publishing.manage")) ||
+      !(await canUseCalendarFeature(id, "aiAutoReplies"))
+    )) return NextResponse.json({ error: "Automatic comment replies are unavailable for this workspace or role." }, { status: 403 });
+
     data = platforms.map((platform) => calendarPostData(id, body, platform));
   } catch (error) {
     return NextResponse.json(

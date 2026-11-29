@@ -1,3 +1,4 @@
+import { syncSocialPostComments } from "@/lib/socialComments/service";
 import { refreshInstagramLoginConnection } from "@/lib/instagramLoginConnection";
 import { usesInstagramLogin } from "@/lib/instagramLoginScopes";
 import { Prisma, type SocialConnection } from "@prisma/client";
@@ -195,6 +196,9 @@ async function syncConnection(initialConnection: SocialConnection & {
         ].join("; ").slice(0, 2000) || null,
       },
     });
+    if (process.env.META_COMMENTS_ENABLED === "true" && ["FACEBOOK", "INSTAGRAM"].includes(connection.platform)) {
+      await syncSocialPostComments(connection).catch(() => console.warn("Social comments sync deferred."));
+    }
     return { connectionId: connection.id, status: "SYNCED" as const, postsUpdated: postMetrics.size };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Social reporting sync failed.";

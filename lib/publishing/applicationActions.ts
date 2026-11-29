@@ -1,3 +1,4 @@
+import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { trialPaidAiNotice, trialContentDraftCost, WORKSPACE_TRIAL_MAX_DRAFTS, WORKSPACE_TRIAL_INSTRUCTION_LIMIT } from "../contentWorkspaceEntitlements";
 import { channelNames, recordWorkspaceNotice } from "../workspaceNotifications";
 import { clientRevisionNote } from "../clientPostReview";
@@ -73,6 +74,13 @@ export function createCanonicalApplicationActions(deps:{database:OwnershipDataba
    if(input.fields){const data=calendarPostData(input.calendarId,{...input.fields,postDate:(input.postDate??new Date()).toISOString()},input.platform as SocialPlatform),values:unknown[]=[input.id],assignments:string[]=[];
     for(const field of [...POST_TEXT_FIELDS,'tikTokPrivacyLevel'] as const){values.push(data[field]??null);assignments.push(`"${field}"=$${values.length}`);}
     await tx.query(`UPDATE "CalendarPost" SET ${assignments.join(',')},"updatedAt"=clock_timestamp() WHERE id=$1`,values);
+    if(data.commentAutoReplySince){
+     if(!canPreviewMetaComments(input.actor))throw Error('COMMENT_AUTO_REPLY_UNAVAILABLE');
+     await v.validateWorkspacePermission(tx,{actor:input.actor,calendarId:input.calendarId,permission:'publishing.manage'});
+     const owner=(await tx.query(`SELECT c.* FROM "Creator" c JOIN "SocialCalendar" w ON w."managerId"=c.id WHERE w.id=$1`,[input.calendarId])).rows[0] as ContentWorkspaceAccount;
+     if(!owner||!canPreviewMetaComments(owner.id)||!canUseContentWorkspaceFeature(owner,'aiAutoReplies'))throw Error('COMMENT_AUTO_REPLY_UNAVAILABLE');
+     await tx.query(`UPDATE "CalendarPost" SET "commentAutoReplySince"=$2 WHERE id=$1`,[input.id,data.commentAutoReplySince]);
+    }
     const custom=(data.customFields as {create:{label:string;value:string}[]}).create;for(const field of custom)await tx.query(`INSERT INTO "CalendarPostCustomField"(id,"postId",label,value) VALUES($1,$2,$3,$4)`,[randomUUID(),input.id,field.label,field.value]);
     if(input.fields.creativeBrief){const brief=parseCreativeBrief(input.fields.creativeBrief);await tx.query(`UPDATE "CalendarPost" SET "creativeBrief"=$2::jsonb WHERE id=$1`,[input.id,JSON.stringify(brief)]);await tx.query(`INSERT INTO "CalendarPostAiGeneration"(id,"postId","generationNumber","postDate",platform,"postType",category,hook,script,caption,"contentIdea",cta,hashtags,"creativeBrief") SELECT $2,id,1,"postDate",platform,"postType",category,hook,script,caption,"contentIdea",cta,hashtags,"creativeBrief" FROM "CalendarPost" WHERE id=$1`,[input.id,randomUUID()]);}
    }return {ok:true,postId:input.id};

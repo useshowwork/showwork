@@ -1,3 +1,4 @@
+import { metaCommentScopes } from "@/lib/metaCommentScopes";
 import { instagramGraphOrigin } from "@/lib/instagramLoginScopes";
 import { metaBusinessManagementScopes } from "@/lib/metaOAuthScopes";
 import { discoverMetaPages, inspectMetaPageAccess, type MetaPageDiscoveryResult } from "@/lib/metaPageDiscovery";
@@ -114,10 +115,12 @@ export function buildInstagramAuthUrl({
   redirectUri,
   state,
   creatorId,
+  commentPreview,
 }: {
   redirectUri: string;
   state: string;
   creatorId?: string;
+  commentPreview?: boolean;
 }): string {
   const { APP_ID } = requireAppCredentials();
 
@@ -127,6 +130,7 @@ export function buildInstagramAuthUrl({
     scope: [INSTAGRAM_BASE_OAUTH_SCOPES,
       ...(instagramInsightsEnabledForCreator(creatorId) ? ["instagram_manage_insights"] : []),
       ...metaBusinessManagementScopes("instagram"),
+      ...metaCommentScopes("instagram", commentPreview),
     ].join(","),
     auth_type: "rerequest",
     state,

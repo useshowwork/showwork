@@ -1,3 +1,4 @@
+import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { ENGAGE_CHANNEL_PLATFORMS } from "@/lib/engagePolicy";
 import EngageReplyAllowance from "@/components/engage/EngageReplyAllowance";
 import EngageSettings from "@/components/engage/EngageSettings";
@@ -235,8 +236,10 @@ compedUntil: true,
 
 const aiActive = workspaceActive;
 
+  const commentsAccess = canPreviewMetaComments(creator.id) && canPreviewMetaComments(calendar.managerId);
   const calendarPosts = calendar.posts.map((p) => ({
     id: p.id,
+    commentAutoReplySince: commentsAccess ? p.commentAutoReplySince?.toISOString() ?? null : null,
     isAiDraft: p.isAiDraft,
     postDate: p.postDate.toISOString(),
     platform: requirePostPlatform(p.platform),
@@ -318,6 +321,7 @@ contentIdea: p.contentIdea,
             userRole={userRole}
             clientName={calendar.clientName}
             permissions={permissions}
+            commentAutomationAvailable={commentsAccess && can("publishing.manage") && featureAccess("aiAutoReplies")}
             initialPosts={calendarPosts}
           />
         </div>
@@ -339,6 +343,7 @@ contentIdea: p.contentIdea,
       content: (
         <div className="space-y-6">
           <CalendarReportingPanel
+            commentsAccess={commentsAccess}
             calendarId={calendar.id}
             isManager={can("analytics.manage")}
             canViewLeads={can("leads.view")}

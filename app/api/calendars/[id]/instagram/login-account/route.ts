@@ -4,7 +4,8 @@ import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { db } from "@/lib/db";
 import { activateInstagramLogin, disconnectInstagramLogin } from "@/lib/instagramLoginConnection";
 import { instagramLoginScopeMarker, hasInstagramScope } from "@/lib/instagramLoginScopes";
-import { subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
+import { canPreviewWorkspaceComments, hasMetaCommentAccess } from "@/lib/metaCommentScopes";
+import { subscribeMetaCommentAccount, subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
 import { publishingIntegrationInstalled } from "@/lib/publishing/applicationBoundary";
 import { canPreviewInstagramLogin } from "@/lib/instagramDirectLogin";
 
@@ -82,6 +83,10 @@ async function account(request: NextRequest, { params }: { params: Promise<{ id:
       where: { id: connection.id, status: "CONNECTED", accessToken: connection.accessToken, tokenScopes: { contains: instagramLoginScopeMarker } },
       data: { messagingWebhookSubscribedAt: messaging ? new Date() : null, messagingWebhookError: messaging ? null : "Reconnect Instagram Login to enable message delivery." },
     }).catch(() => { messaging = false; });
+  }
+  if (await canPreviewWorkspaceComments(calendarId, actor.id) && connection?.accessToken && hasMetaCommentAccess(connection)) {
+    await subscribeMetaCommentAccount(connection.platformAccountId, connection.accessToken, "INSTAGRAM", true, messaging)
+      .catch(() => console.warn("Instagram Login comment webhook subscription deferred."));
   }
   if (connection) {
     try {

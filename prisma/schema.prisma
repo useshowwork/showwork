@@ -2015,6 +2015,7 @@ model SocialConnection {
   reportingSyncJob             ReportingSyncJob?
   accountMetricSnapshots       SocialAccountMetricSnapshot[]
   leadConversations            SocialLeadConversation[]
+  publicComments               SocialPostComment[]
 
   @@unique([calendarId, platform, platformAccountId])
   @@index([calendarId, platform, status])
@@ -2227,6 +2228,7 @@ model SocialAccountMetricSnapshot {
 // independent of CalendarPost/PublishedSocialPost so reporting includes
 // posts published outside Showwork.
 model SocialAccountPost {
+  commentAutoReplySince DateTime?
   id                 String           @id @default(uuid())
   connection         SocialConnection @relation(fields: [socialConnectionId], references: [id], onDelete: Cascade)
   socialConnectionId String
@@ -2327,6 +2329,7 @@ enum PostApprovalStatus {
 }
 
 model CalendarPost {
+  commentAutoReplySince DateTime?
   // Removed from calendars immediately; active provider evidence is retained.
   deletedAt DateTime?
   @@index([calendarId, deletedAt])
@@ -3110,4 +3113,27 @@ model InstagramLoginConnection {
   @@unique([calendarId, slot])
   @@index([subjectId])
   @@index([accountId])
+}
+
+model SocialPostComment {
+  id                 String           @id @default(uuid())
+  socialConnectionId String
+  connection         SocialConnection @relation(fields: [socialConnectionId], references: [id], onDelete: Cascade)
+  platformPostId     String
+  providerCommentId  String
+  author             String?
+  text               String           @db.Text
+  commentedAt        DateTime
+  replies            Json
+  sentiment          String?
+  intent             String?
+  topic              String?
+  suggestedReply     String?
+  requiresReview     Boolean          @default(false)
+  autoReplyAllowed   Boolean          @default(false)
+  sendState          String           @default("NONE")
+  sentReply          Json?
+
+  @@unique([socialConnectionId, platformPostId, providerCommentId], map: "SocialPostComment_connection_post_provider_key")
+  @@index([socialConnectionId, platformPostId, commentedAt], map: "SocialPostComment_connection_post_commented_idx")
 }

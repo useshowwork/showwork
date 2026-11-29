@@ -1,3 +1,4 @@
+import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
 import { type NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const authorizedAt = new Date();
-    const account = await exchangeInstagramDirectLogin(code);
+    const account = await exchangeInstagramDirectLogin(code, await canPreviewWorkspaceComments(calendarId, actor.id));
     const data = { ...account, authorizedAt, actorId: actor.id, confirmBy: new Date(Date.now() + 10 * 60 * 1000) };
     const pending = await db.instagramLoginConnection.upsert({
       where: { calendarId_slot: { calendarId, slot: "PENDING" } },

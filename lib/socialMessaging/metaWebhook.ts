@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { instagramLoginScopeMarker } from "@/lib/instagramLoginScopes";
+import { canAccessCalendarById } from "@/lib/calendarPermissions";
+import { syncSocialPostComments } from "@/lib/socialComments/service";
+import { hasMetaCommentAccess } from "@/lib/metaCommentScopes";
 import { db } from "@/lib/db";
 import { getFacebookMessengerProfile, getInstagramMessagingProfile, metaWebhookPlatform } from "@/lib/socialMessaging/meta";
 import { ingestSocialMessage } from "@/lib/socialMessaging/ingest";
@@ -39,6 +42,7 @@ export async function ingestMetaMessagingWebhook(req: NextRequest, direct = fals
     object?: string;
     entry?: Array<{
       id?: string;
+      changes?: Array<{ field?: string; value?: { item?: string; post_id?: string; media?: { id?: string } } }>;
       messaging?: Array<{
         sender?: { id?: string; name?: string; username?: string };
         recipient?: { id?: string };
@@ -50,6 +54,33 @@ export async function ingestMetaMessagingWebhook(req: NextRequest, direct = fals
   try { body = JSON.parse(rawBody); } catch { return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 }); }
   const platform = body.object ? metaWebhookPlatform(body.object) : null;
   if (!platform || (direct && platform !== "INSTAGRAM") || !Array.isArray(body.entry)) return NextResponse.json({ received: true });
+
+  if (process.env.META_COMMENTS_ENABLED === "true") {
+    const updates = new Map<string, { accountId: string; postId: string }>();
+    for (const entry of body.entry) {
+      if (!entry.id || !Array.isArray(entry.changes)) continue;
+      for (const change of entry.changes) {
+        const postId = platform === "INSTAGRAM" && change.field === "comments" ? change.value?.media?.id
+          : platform === "FACEBOOK" && change.field === "feed" && change.value?.item === "comment" ? change.value?.post_id : undefined;
+        if (typeof postId === "string" && /^[0-9_]{1,100}$/.test(postId)) {
+          updates.set(JSON.stringify([entry.id, postId]), { accountId: entry.id, postId });
+        }
+      }
+    }
+    if (updates.size) after(async () => {
+      await Promise.allSettled([...updates.values()].slice(0, 8).map(async ({ accountId, postId }) => {
+        const connections = await db.socialConnection.findMany({
+          where: {
+            platform, status: "CONNECTED",
+            ...(direct ? { tokenScopes: { contains: instagramLoginScopeMarker }, OR: [{ platformAccountId: accountId }, { instagramLoginSubjectId: accountId }] }
+              : { platformAccountId: accountId, OR: [{ tokenScopes: null }, { NOT: { tokenScopes: { contains: instagramLoginScopeMarker } } }] }),
+          }, take: 2,
+        });
+        if (connections.length !== 1 || !hasMetaCommentAccess(connections[0]) || !(await canAccessCalendarById(connections[0].calendarId))) return;
+        await syncSocialPostComments(connections[0], postId);
+      }));
+    });
+  }
 
   // Log before database access so processing failures cannot look like an
   // absent delivery. Do not include message contents, IDs, or credentials.

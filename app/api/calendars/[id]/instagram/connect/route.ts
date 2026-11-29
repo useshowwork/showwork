@@ -1,3 +1,4 @@
+import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { redirectWithinChannelFlow } from "@/lib/channelOAuthRedirect";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import {publishingIntegrationInstalled,invokePublishingEntrypoint} from '@/lib/publishing/applicationBoundary';
@@ -27,7 +28,7 @@ export async function GET(
 
   try {
     const state = createChannelOAuthState("instagram", id);
-    const authUrl = buildInstagramAuthUrl({ redirectUri, state: state.state, creatorId: creator.id });
+    const authUrl = buildInstagramAuthUrl({ redirectUri, state: state.state, creatorId: creator.id, commentPreview: canPreviewMetaComments(creator.id) && canPreviewMetaComments(calendar.managerId) });
     const response = NextResponse.redirect(authUrl);
     response.cookies.set(state.cookieName, state.nonce, channelOAuthCookieOptions("instagram", state.maxAge));
     return response;

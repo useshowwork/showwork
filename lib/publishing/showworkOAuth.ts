@@ -1,3 +1,4 @@
+import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
 import { MetaDiscoveryError } from "../metaPageDiscovery";
 import { linkedInCapabilities } from "@/lib/linkedin/capabilities";
 /** Existing signed OAuth/selection services, joined to canonical account actions. */
@@ -73,7 +74,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
   }
   if(path.endsWith('/instagram/connect/route.ts')){
    await deps.database.transaction(tx=>validation.validateWorkspacePermission(tx,{actor:creator.id,calendarId:params.id,permission:'channels.manage'}));
-   const state=createChannelOAuthState('instagram',params.id),response=NextResponse.redirect(buildInstagramAuthUrl({redirectUri:appUrl()+'/api/calendars/instagram/callback',state:state.state,creatorId:creator.id}));response.cookies.set(state.cookieName,state.nonce,channelOAuthCookieOptions('instagram',state.maxAge));return response;
+   const state=createChannelOAuthState('instagram',params.id),response=NextResponse.redirect(buildInstagramAuthUrl({redirectUri:appUrl()+'/api/calendars/instagram/callback',state:state.state,creatorId:creator.id,commentPreview:await canPreviewWorkspaceComments(params.id,creator.id)}));response.cookies.set(state.cookieName,state.nonce,channelOAuthCookieOptions('instagram',state.maxAge));return response;
   }
   if(path==='app/api/calendars/instagram/callback/route.ts'||path==='app/api/calendars/tiktok/callback/route.ts'){
    const channel=path.includes('/instagram/')?'instagram':'tiktok',state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value),code=request.nextUrl.searchParams.get('code');

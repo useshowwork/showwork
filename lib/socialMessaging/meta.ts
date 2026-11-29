@@ -159,3 +159,16 @@ export async function subscribeMetaMessagingAccount(accountId: string, accessTok
   const data = await response.json().catch(() => ({})) as { success?: boolean; error?: { message?: string } };
   if (!response.ok || data.error || data.success !== true) throw new Error(data.error?.message || `Meta webhook subscription was not confirmed (${response.status}).`);
 }
+
+export async function subscribeMetaCommentAccount(accountId: string, accessToken: string, platform: "FACEBOOK" | "INSTAGRAM", direct = false, messaging = false) {
+  const version = process.env.META_GRAPH_API_VERSION || "v26.0";
+  const fields = platform === "FACEBOOK" ? (messaging ? "feed,messages,messaging_postbacks" : "feed") : (messaging ? "comments,messages" : "comments");
+  const response = await fetch(`${instagramGraphOrigin(direct)}/${version}/${encodeURIComponent(accountId)}/subscribed_apps`, {
+    method: "POST", redirect: "error", cache: "no-store",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: new URLSearchParams({ subscribed_fields: fields }),
+    signal: AbortSignal.timeout(8000),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data?.success !== true) throw new Error("Meta did not confirm the comment webhook subscription.");
+}

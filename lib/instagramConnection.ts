@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { getInstagramUsername, listManagedPages } from "@/lib/instagram";
 import { upsertSocialConnection } from "@/lib/socialReporting";
-import { subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
+import { canPreviewWorkspaceComments, hasMetaCommentAccess } from "@/lib/metaCommentScopes";
+import { subscribeMetaCommentAccount, subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
 
 // Shared by the legacy callback and explicit account picker. Preserve both
 // publishing credentials and the existing Page + Instagram webhook registration.
@@ -36,6 +37,7 @@ export async function completeInstagramConnection(calendarId: string,
       accessTokenExpiresAt: expiresAt,
       tokenScopes: grantedPermissions.join(","),
     });
+    let messaging = false;
     try {
       // Meta requires the Page user behind this token to have the
       // MESSAGING task for Instagram Messaging on the linked Page.
@@ -58,6 +60,7 @@ export async function completeInstagramConnection(calendarId: string,
       // subscribed_apps empty and incoming DMs undelivered.
       await subscribeMetaMessagingAccount(pageWithInstagram.id, pageWithInstagram.access_token, "INSTAGRAM");
       await subscribeMetaMessagingAccount(igUserId, pageWithInstagram.access_token, "INSTAGRAM");
+      messaging = true;
       await db.socialConnection.update({
         where: { id: socialConnection.id },
         data: {
@@ -71,6 +74,11 @@ export async function completeInstagramConnection(calendarId: string,
     } catch (error) {
       await db.socialConnection.update({ where: { id: socialConnection.id }, data: { messagingWebhookError: error instanceof Error ? error.message.replaceAll(pageWithInstagram.access_token, "[redacted]").slice(0, 1500) : "Meta webhook subscription failed." } });
       console.warn("Instagram connected; messaging webhook registration needs attention.");
+    } finally {
+      if (actorId && await canPreviewWorkspaceComments(calendarId, actorId) && hasMetaCommentAccess(socialConnection)) {
+        await subscribeMetaCommentAccount(igUserId, pageWithInstagram.access_token, "INSTAGRAM", false, messaging)
+          .catch(() => console.warn("Instagram comment webhook subscription deferred."));
+      }
     }
 
 }

@@ -58,6 +58,7 @@ export function calendarPostData(
     calendar: { connect: { id: calendarId } },
     postDate: new Date(input.postDate),
     platform,
+    ...(input.commentAutoReply === true && ["INSTAGRAM", "FACEBOOK"].includes(platform) ? { commentAutoReplySince: new Date() } : {}),
   };
   for (const field of POST_TEXT_FIELDS) {
     const value = input[field];

@@ -1,3 +1,4 @@
+import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { redirectWithinChannelFlow } from "@/lib/channelOAuthRedirect";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { NextRequest, NextResponse } from "next/server";
@@ -55,6 +56,7 @@ export async function GET(
       linkedInPages: channel === "linkedin" && (_req.nextUrl.searchParams.get("pages") === "true" || !!currentLinkedIn?.platformAccountId.startsWith("urn:li:organization:")),
       redirectUri,
       state: oauthState.state,
+      commentPreview: canPreviewMetaComments(creator.id) && canPreviewMetaComments(calendar.managerId),
       codeChallenge: verifier ? createXCodeChallenge(verifier) : undefined,
     });
 

@@ -1,3 +1,4 @@
+import { metaCommentScopes } from "@/lib/metaCommentScopes";
 import { metaBusinessManagementScopes } from "@/lib/metaOAuthScopes";
 import { discoverMetaPages } from "@/lib/metaPageDiscovery";
 import { linkedInMessagingConfigured } from "@/lib/linkedin/messagingAccess";
@@ -48,6 +49,7 @@ export function buildChannelAuthorizationUrl({
   redirectUri,
   state,
   codeChallenge,
+  commentPreview = false,
   linkedInPages = false,
   linkedInAnalytics = false,
 }: {
@@ -55,6 +57,7 @@ export function buildChannelAuthorizationUrl({
   redirectUri: string;
   state: string;
   codeChallenge?: string;
+  commentPreview?: boolean;
   linkedInPages?: boolean;
   linkedInAnalytics?: boolean;
 }) {
@@ -67,7 +70,7 @@ export function buildChannelAuthorizationUrl({
   });
 
   if (channel === "facebook") {
-    params.set("scope", ["pages_show_list,pages_read_engagement,pages_manage_posts,read_insights,pages_messaging,pages_manage_metadata", ...metaBusinessManagementScopes("facebook")].join(","));
+    params.set("scope", ["pages_show_list,pages_read_engagement,pages_manage_posts,read_insights,pages_messaging,pages_manage_metadata", ...metaBusinessManagementScopes("facebook"), ...metaCommentScopes("facebook", commentPreview)].join(","));
     params.set("auth_type", "rerequest");
     return `https://www.facebook.com/${process.env.META_GRAPH_API_VERSION || "v26.0"}/dialog/oauth?${params}`;
   }
