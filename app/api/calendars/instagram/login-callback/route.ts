@@ -19,12 +19,12 @@ export async function GET(request: NextRequest) {
   if (!actor) return redirect("/login");
   const calendarId = verifyChannelOAuthState("instagram-login", request.nextUrl.searchParams.get("state"), request.cookies.get(cookie)?.value, actor.id);
   if (!calendarId) return redirect("/dashboard/calendars");
-  const settings = `/dashboard/calendars/${encodeURIComponent(calendarId)}?view=channels`;
+  const settings = `/dashboard/calendars/${encodeURIComponent(calendarId)}/instagram/confirm`;
   if (!canPreviewInstagramLogin(actor.id) || !(await hasCalendarPermission(actor.id, calendarId, "channels.manage"))) {
-    return redirect(`${settings}&instagramError=not_found`);
+    return redirect(`${settings}?error=not_found`);
   }
   const code = request.nextUrl.searchParams.get("code");
-  if (!code || request.nextUrl.searchParams.has("error")) return redirect(`${settings}&instagramError=denied`);
+  if (!code || request.nextUrl.searchParams.has("error")) return redirect(`${settings}?error=denied`);
 
   try {
     const authorizedAt = new Date();
@@ -36,13 +36,13 @@ export async function GET(request: NextRequest) {
       update: { ...data, id: crypto.randomUUID() },
       select: { id: true },
     });
-    return redirect(`${settings}&instagramLoginAttempt=${pending.id}`);
+    return redirect(`${settings}?attempt=${pending.id}`);
   } catch (error) {
     if (error instanceof InstagramDirectLoginError) {
       console.error("Instagram Login provider request failed", { stage: error.stage, status: error.status });
-      return redirect(`${settings}&instagramError=direct_${error.stage}_failed`);
+      return redirect(`${settings}?error=${error.stage}`);
     }
     console.error("Instagram Login preview callback failed.");
-    return redirect(`${settings}&instagramError=connection_failed`);
+    return redirect(`${settings}?error=connection_failed`);
   }
 }

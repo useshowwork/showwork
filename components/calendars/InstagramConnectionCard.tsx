@@ -24,12 +24,14 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default function InstagramConnectionCard({
   calendarId,
   username,
+  directUsername,
   connectedAt,
   isManager,
   instagramLoginPreview = false,
 }: {
   calendarId: string;
   username: string | null;
+  directUsername?: string | null;
   connectedAt: string | null;
   isManager: boolean;
   instagramLoginPreview?: boolean;
@@ -78,6 +80,7 @@ export default function InstagramConnectionCard({
   };
 
   const isConnected = !!username;
+  const connectedUsername = username || directUsername;
 
   return (
     <div className={channelStyles.connectionCard}>
@@ -93,9 +96,9 @@ export default function InstagramConnectionCard({
             </div>
           </div>
 
-          {isConnected ? (<span className="shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#398D78]">
-              {instagramLoginPreview ? "Connected through Facebook" : "Connected"}
-            </span>) : !instagramLoginPreview && <span className={channelStyles.disconnected}>Not connected</span>}
+          {connectedUsername ? (<span className="shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#398D78]">
+              Connected
+            </span>) : <span className={channelStyles.disconnected}>Not connected</span>}
         </div>
 
         {justConnected && (
@@ -110,9 +113,9 @@ export default function InstagramConnectionCard({
         )}
 
         <ChannelCapabilities platform="instagram"/>
-        {isConnected ? (
+        {connectedUsername ? (
           <>
-            <p className="mt-4 text-sm font-medium text-white">@{username}</p>
+            <p className="mt-4 text-sm font-medium text-white">@{connectedUsername}</p>
             <p className="mt-1 max-w-sm text-[11px] leading-5 text-[#71849E]">
               Internally and client-approved content can publish at its scheduled time when auto-publish and required permissions are enabled.
               {connectedAt && ` Connected ${new Date(connectedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`}
@@ -163,7 +166,7 @@ export default function InstagramConnectionCard({
         </button>
       )
     ) : (
-      <div className="grid gap-3">
+      !directUsername && <div className="grid gap-3">
         <a
           href={`/api/calendars/${calendarId}/instagram/connect`}
           className="flex min-h-11 w-full items-center justify-center rounded-xl bg-[#155fc7] px-4 text-center text-sm font-semibold text-white transition-colors hover:bg-[#124fa6]"
@@ -188,7 +191,7 @@ export default function InstagramConnectionCard({
     )
   ) : (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-[11px] font-medium text-[#8295AF]">
-      {isConnected
+      {connectedUsername
         ? "Connected. An active workspace and channel-management permission are required to manage this account."
         : "An active workspace and channel-management permission are required to connect this account."}
     </div>

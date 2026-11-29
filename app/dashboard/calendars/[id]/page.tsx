@@ -1,3 +1,4 @@
+import { instagramLoginScopeMarker } from "@/lib/instagramLoginScopes";
 import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { ENGAGE_CHANNEL_PLATFORMS } from "@/lib/engagePolicy";
 import EngageReplyAllowance from "@/components/engage/EngageReplyAllowance";
@@ -141,9 +142,10 @@ function IconChevronRight({ className = "", style }: { className?: string; style
 }
 
 export default async function CalendarDetailPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ instagramLoginAttempt?: string }>;
 }) {
   const creator = await getCurrentCreator();
 
@@ -152,6 +154,10 @@ export default async function CalendarDetailPage({
   }
 
   const { id } = await params;
+  const { instagramLoginAttempt } = await searchParams;
+  if (typeof instagramLoginAttempt === "string" && canPreviewInstagramLogin(creator.id)) {
+    redirect(`/dashboard/calendars/${encodeURIComponent(id)}/instagram/confirm?attempt=${encodeURIComponent(instagramLoginAttempt)}`);
+  }
 
   const calendar = await db.socialCalendar.findUnique({
     where: { id },
@@ -218,6 +224,10 @@ compedUntil: true,
 
   const workspaceActive = await canAccessCalendarById(calendar.id);
   const canManageChannels = workspaceActive && can("channels.manage");
+  const directInstagram = !calendar.instagramUsername ? await db.socialConnection.findFirst({
+    where: { calendarId: calendar.id, platform: "INSTAGRAM", status: "CONNECTED", tokenScopes: { contains: instagramLoginScopeMarker }, accessTokenExpiresAt: { gt: new Date() } },
+    select: { username: true },
+  }) : null;
   const connectedAccounts = isEngage ? await db.socialConnection.count({ where: { calendarId: calendar.id, platform: { in: [...ENGAGE_CHANNEL_PLATFORMS] }, status: { not: "DISCONNECTED" } } }) : 0;
   const freeTrial = isFreeWorkspaceTrial(calendar.manager);
   const agencyTrial = !isEngage && isContentWorkspaceTrialActive(calendar.manager);
@@ -431,6 +441,7 @@ contentIdea: p.contentIdea,
                 <InstagramConnectionCard
   calendarId={calendar.id}
   username={calendar.instagramUsername}
+  directUsername={directInstagram?.username ?? null}
   connectedAt={calendar.instagramConnectedAt?.toISOString() ?? null}
   isManager={canManageChannels}
   instagramLoginPreview={canPreviewInstagramLogin(creator.id)}
