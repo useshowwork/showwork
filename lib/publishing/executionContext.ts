@@ -34,7 +34,7 @@ export async function publishingFetch(input: string | URL | Request, init?: Requ
   const legacyMutation = legacyMethod !== "GET" && legacyMethod !== "HEAD" || legacyHeaders.has("x-http-method-override") || [...legacyUrl.searchParams.keys()].some(k => k.toLowerCase().includes("method"));
   let legacyPayload: Record<string, unknown> = {};
   if (typeof init?.body === "string") { try { const parsed = JSON.parse(init.body); if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) legacyPayload = parsed; } catch { /* Unknown payload never proves preparation-only. */ } }
-  const retiredCreation = legacyUrl.hostname === "graph.facebook.com" && (
+  const retiredCreation = ["graph.facebook.com", "graph.instagram.com"].includes(legacyUrl.hostname) && (
     legacyUrl.pathname.endsWith("/media_publish") || legacyUrl.pathname.endsWith("/feed") ||
     legacyUrl.pathname.endsWith("/photos") && legacyPayload.published !== false ||
     legacyUrl.pathname.endsWith("/video_reels") && legacyPayload.upload_phase !== "start"
@@ -73,6 +73,7 @@ export async function publishingFetch(input: string | URL | Request, init?: Requ
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   const body = typeof init?.body === "string" ? init.body : "";
   const publication = method === "POST" && (
+    url.hostname === "graph.instagram.com" && url.pathname.endsWith("/media_publish") ||
     url.hostname === "graph.facebook.com" && (url.pathname.endsWith("/media_publish") || url.pathname.endsWith("/feed") || url.pathname.endsWith("/video_reels") && body.includes('"finish"')) ||
     url.hostname === "graph-video.facebook.com" && url.pathname.endsWith("/videos") ||
     url.hostname === "api.x.com" && url.pathname === "/2/tweets" ||

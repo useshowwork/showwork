@@ -1,3 +1,4 @@
+import { hasInstagramScope, instagramGraphOrigin, usesInstagramLogin } from "@/lib/instagramLoginScopes";
 import type { SocialConnection, SocialPlatform } from "@prisma/client";
 
 export class MetaMessagingWindowClosedError extends Error {
@@ -28,7 +29,9 @@ export async function sendMetaInboxMessage({
   if (!connection.accessToken) throw new Error("Reconnect this account to enable replies.");
   if (connection.status !== "CONNECTED" || (connection.accessTokenExpiresAt && connection.accessTokenExpiresAt.getTime() <= Date.now())) throw new Error("Reconnect this account before replying.");
   if (!recipientId.trim() || !text.trim()) throw new Error("Select a recipient and enter a reply.");
-  const endpointId = connection.platform === "INSTAGRAM"
+  const direct = usesInstagramLogin(connection);
+  if (direct && !hasInstagramScope(connection.tokenScopes, "instagram_business_manage_messages")) throw new Error("Reconnect Instagram Login and grant messaging access.");
+  const endpointId = connection.platform === "INSTAGRAM" && !direct
     ? instagramPageId
     : connection.platformAccountId;
   if (!endpointId) {
@@ -37,12 +40,12 @@ export async function sendMetaInboxMessage({
       : "Reconnect this account to enable replies.");
   }
   const version = process.env.META_GRAPH_API_VERSION || "v26.0";
-  const response = await fetch(`https://graph.facebook.com/${version}/${endpointId}/messages`, {
+  const response = await fetch(`${instagramGraphOrigin(direct)}/${version}/${endpointId}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       recipient: { id: recipientId },
-      ...(connection.platform === "INSTAGRAM" ? { messaging_type: "RESPONSE" } : {}),
+      ...(connection.platform === "INSTAGRAM" && !direct ? { messaging_type: "RESPONSE" } : {}),
       message: { text, ...(offerHandoff && connection.platform === "FACEBOOK" ? {quick_replies:[{content_type:"text",title:"Yes, connect me",payload:"SHOWWORK_TEAM_YES"},{content_type:"text",title:"No, keep helping",payload:"SHOWWORK_TEAM_NO"}]} : {}) },
       access_token: connection.accessToken,
     }),
@@ -112,12 +115,14 @@ export async function getFacebookMessengerProfile({
 export async function getInstagramMessagingProfile({
   instagramScopedUserId,
   pageAccessToken,
+  direct = false,
 }: {
   instagramScopedUserId: string;
   pageAccessToken: string;
+  direct?: boolean;
 }): Promise<{ name: string | null; username: string | null } | null> {
   const version = process.env.META_GRAPH_API_VERSION || "v26.0";
-  const url = new URL(`https://graph.facebook.com/${version}/${encodeURIComponent(instagramScopedUserId)}`);
+  const url = new URL(`${instagramGraphOrigin(direct)}/${version}/${encodeURIComponent(instagramScopedUserId)}`);
   url.searchParams.set("fields", "name,username");
   url.searchParams.set("access_token", pageAccessToken);
   try {
@@ -140,12 +145,12 @@ export function metaWebhookPlatform(object: string): SocialPlatform | null {
   return null;
 }
 
-export async function subscribeMetaMessagingAccount(accountId: string, accessToken: string, platform: "FACEBOOK" | "INSTAGRAM") {
+export async function subscribeMetaMessagingAccount(accountId: string, accessToken: string, platform: "FACEBOOK" | "INSTAGRAM", direct = false) {
   const version = process.env.META_GRAPH_API_VERSION || "v26.0";
   // Instagram DMs only need the `messages` event. Keep Facebook's
   // established subscription fields unchanged.
   const fields = platform === "FACEBOOK" ? "messages,messaging_postbacks" : "messages";
-  const response = await fetch(`https://graph.facebook.com/${version}/${accountId}/subscribed_apps`, {
+  const response = await fetch(`${instagramGraphOrigin(direct)}/${version}/${accountId}/subscribed_apps`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ subscribed_fields: fields, access_token: accessToken }),

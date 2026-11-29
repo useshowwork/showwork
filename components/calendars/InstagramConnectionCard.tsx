@@ -1,6 +1,7 @@
 "use client";
 import { notifyReportingChannelChange } from "@/lib/reporting/channelChanges";
 import channelStyles from "./ChannelsStudio.module.css";
+import InstagramLoginPreview from "./InstagramLoginPreview";
 import ChannelCapabilities from "./ChannelCapabilities";
 import PlatformBrandIcon from "./PlatformBrandIcon";
 import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
@@ -22,11 +23,13 @@ export default function InstagramConnectionCard({
   username,
   connectedAt,
   isManager,
+  instagramLoginPreview = false,
 }: {
   calendarId: string;
   username: string | null;
   connectedAt: string | null;
   isManager: boolean;
+  instagramLoginPreview?: boolean;
 }) {  
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -88,8 +91,8 @@ export default function InstagramConnectionCard({
           </div>
 
           {isConnected ? (<span className="shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#398D78]">
-              Connected
-            </span>) : <span className={channelStyles.disconnected}>Not connected</span>}
+              {instagramLoginPreview ? "Connected through Facebook" : "Connected"}
+            </span>) : !instagramLoginPreview && <span className={channelStyles.disconnected}>Not connected</span>}
         </div>
 
         {justConnected && (
@@ -112,7 +115,7 @@ export default function InstagramConnectionCard({
               {connectedAt && ` Connected ${new Date(connectedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`}
             </p>
           </>
-        ) : (
+        ) : !instagramLoginPreview && (
           <p className="mt-4 max-w-sm text-[11px] leading-5 text-[#71849E]">
             Connect a linked Instagram professional account for content publishing. Analytics and messaging require their own permissions and setup.
           </p>
@@ -122,7 +125,7 @@ export default function InstagramConnectionCard({
       <div className="border-t border-[#E4EBF6] bg-[#F7FAFF] p-4 sm:p-5">
         {isManager && isConnected && !confirming && (
           <a href={`/api/calendars/${calendarId}/instagram/connect`} className="mb-3 flex justify-center rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-white">
-            Reauthorize Instagram
+            Reauthorize through Facebook
           </a>
         )}
   {isManager ? (
@@ -157,37 +160,28 @@ export default function InstagramConnectionCard({
         </button>
       )
     ) : (
-    <a
-  href={`/api/calendars/${calendarId}/instagram/connect`}
-  className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-transform hover:-translate-y-0.5"
-  style={{
-    background:
-      "linear-gradient(135deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)",
-  }}>
-  Connect Instagram
-
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          className="h-3.5 w-3.5 opacity-70"
-          aria-hidden="true"
+      <div className="grid gap-3">
+        <a
+          href={`/api/calendars/${calendarId}/instagram/connect`}
+          className="flex min-h-11 w-full items-center justify-center rounded-xl bg-[#155fc7] px-4 text-center text-sm font-semibold text-white transition-colors hover:bg-[#124fa6]"
+          style={{ color: "#fff" }}
         >
-          <path
-            d="M14 5h5v5M19 5l-8 8"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M18 13v4.5A1.5 1.5 0 0 1 16.5 19h-10A1.5 1.5 0 0 1 5 17.5v-10A1.5 1.5 0 0 1 6.5 6H11"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </a>
+          Connect through Facebook
+        </a>
+        {!instagramLoginPreview && <div>
+          <button
+            type="button"
+            disabled
+            aria-describedby={`instagram-login-status-${calendarId}`}
+            className="min-h-11 w-full cursor-not-allowed rounded-xl border border-[#DCE5F2] bg-white px-4 text-sm font-semibold text-[#526780]"
+          >
+            Connect with Instagram Login
+          </button>
+          <p id={`instagram-login-status-${calendarId}`} className="mt-2 text-xs leading-5 text-[#526780]">
+            Instagram Login is still in development. Use Facebook to connect for now.
+          </p>
+        </div>}
+      </div>
     )
   ) : (
     <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-center text-[11px] font-medium text-[#8295AF]">
@@ -196,6 +190,7 @@ export default function InstagramConnectionCard({
         : "An active workspace and channel-management permission are required to connect this account."}
     </div>
   )}
+  {isManager && instagramLoginPreview && !confirming && <InstagramLoginPreview calendarId={calendarId} />}
 </div>
     </div>
   );

@@ -1,11 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export type PublishingChannel = "facebook" | "linkedin" | "x";
-export type OAuthChannel = PublishingChannel | "tiktok-messaging" | "tiktok" | "instagram";
+export type OAuthChannel = PublishingChannel | "tiktok-messaging" | "tiktok" | "instagram" | "instagram-login";
 
 type OAuthStatePayload = {
   channel: OAuthChannel;
   calendarId: string;
+  actorId?: string;
   nonce: string;
   expiresAt: number;
 };
@@ -22,11 +23,12 @@ function cookieName(channel: OAuthChannel) {
   return `showwork_${channel}_oauth_state`;
 }
 
-export function createChannelOAuthState(channel: OAuthChannel, calendarId: string) {
+export function createChannelOAuthState(channel: OAuthChannel, calendarId: string, actorId?: string) {
   const nonce = randomBytes(32).toString("base64url");
   const payload: OAuthStatePayload = {
     channel,
     calendarId,
+    actorId,
     nonce,
     expiresAt: Math.floor(Date.now() / 1000) + STATE_TTL_SECONDS,
   };
@@ -44,6 +46,7 @@ export function verifyChannelOAuthState(
   channel: OAuthChannel,
   state: string | null,
   cookieNonce: string | undefined,
+  actorId?: string,
 ): string | null {
   if (!state || !cookieNonce) return null;
   const [encoded, suppliedSignature, extra] = state.split(".");
@@ -62,6 +65,7 @@ export function verifyChannelOAuthState(
       timingSafeEqual(Buffer.from(payload.nonce), Buffer.from(cookieNonce));
     if (
       payload.channel !== channel ||
+      (actorId !== undefined && payload.actorId !== actorId) ||
       !payload.calendarId ||
       !nonceMatches ||
       !Number.isFinite(payload.expiresAt) ||
@@ -79,7 +83,7 @@ export function channelOAuthCookieOptions(channel: OAuthChannel, maxAge: number)
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
-    path: channel === "tiktok" ? "/api/calendars/tiktok/callback" : channel==='instagram'?'/api/calendars/instagram/callback':`/api/calendars/channels/${channel}/callback`,
+    path: channel === "tiktok" ? "/api/calendars/tiktok/callback" : channel==='instagram'?'/api/calendars/instagram/callback':channel==='instagram-login'?'/api/calendars/instagram/login-callback':`/api/calendars/channels/${channel}/callback`,
     maxAge,
   };
 }

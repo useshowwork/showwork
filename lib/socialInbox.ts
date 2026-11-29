@@ -1,3 +1,4 @@
+import { hasInstagramScope, usesInstagramLogin } from "@/lib/instagramLoginScopes";
 import { isHandoffAcknowledgement, withoutDuplicateHandoffEchoes } from "@/lib/socialMessaging/handoffEcho";
 import { visibleInboxConnection } from "@/lib/socialMessaging/visibility";
 import { reconcileStaleInboxSends } from "@/lib/socialMessaging/outbound";
@@ -53,7 +54,7 @@ export async function getSocialInbox(calendarId: string, params: URLSearchParams
       include: {
         outboundOperations: { where: { state: { in: ["PENDING", "SENDING", "UNCONFIRMED"] } }, select: { id: true, messageId: true, state: true, reviewedAt: true } },
         messages: { orderBy: { platformCreatedAt: "desc" }, take: 50 },
-        connection: { select: { id: true, accountName: true, username: true, status: true, accessToken: true, connectedAt: true, tikTokMessagingBusinessId: true } },
+        connection: { select: { id: true, accountName: true, username: true, status: true, accessToken: true, tokenScopes: true, platform: true, connectedAt: true, tikTokMessagingBusinessId: true } },
       },
     }),
     db.socialLeadConversation.count({ where: { calendarId, ...visibleInboxConnection, leadStatus: { not: "NOT_A_LEAD" } } }),
@@ -75,7 +76,7 @@ export async function getSocialInbox(calendarId: string, params: URLSearchParams
       include: {
         outboundOperations: { where: { state: { in: ["PENDING", "SENDING", "UNCONFIRMED"] } }, select: { id: true, messageId: true, state: true, reviewedAt: true } },
         messages: { orderBy: { platformCreatedAt: "desc" }, take: 50 },
-        connection: { select: { id: true, accountName: true, username: true, status: true, accessToken: true, connectedAt: true, tikTokMessagingBusinessId: true } },
+        connection: { select: { id: true, accountName: true, username: true, status: true, accessToken: true, tokenScopes: true, platform: true, connectedAt: true, tikTokMessagingBusinessId: true } },
       },
     });
     if (linkedConversation) conversations.push(linkedConversation);
@@ -112,6 +113,7 @@ export async function getSocialInbox(calendarId: string, params: URLSearchParams
       ? await getInstagramMessagingProfile({
           instagramScopedUserId: conversation.participantPlatformId,
           pageAccessToken: conversation.connection!.accessToken!,
+          ...(usesInstagramLogin(conversation.connection!) ? { direct: true } : {}),
         })
       : await getFacebookMessengerProfile({
           pageScopedUserId: conversation.participantPlatformId,
@@ -142,17 +144,17 @@ export async function getSocialInbox(calendarId: string, params: URLSearchParams
       messagingAvailable: account.platform === "WHATSAPP" ? whatsappMessagingAccess(account).available : account.platform === "TIKTOK" ? tikTokMessagingAccess({ ...account, tikTokMessagingScopes }).available : account.platform === "LINKEDIN" ? linkedInMessagingAccess({ ...account, tokenScopes }).available : account.platform === "FACEBOOK"
         ? Boolean(account.status === "CONNECTED" && tokenScopes?.split(/[\s,]+/).includes("pages_messaging") && account.messagingWebhookSubscribedAt && !account.messagingWebhookError)
         : account.platform === "INSTAGRAM"
-          ? Boolean(account.status === "CONNECTED" && tokenScopes?.split(/[\s,]+/).includes("instagram_manage_messages") && account.messagingWebhookSubscribedAt && (!account.messagingWebhookError || account.messagingWebhookError.startsWith("The Facebook Page subscription succeeded.")))
+          ? Boolean(account.status === "CONNECTED" && hasInstagramScope(tokenScopes, usesInstagramLogin({ ...account, tokenScopes }) ? "instagram_business_manage_messages" : "instagram_manage_messages") && account.messagingWebhookSubscribedAt && (!account.messagingWebhookError || account.messagingWebhookError.startsWith("The Facebook Page subscription succeeded.")))
           : account.platform === "X" && account.status === "CONNECTED" && ["dm.read", "dm.write", "tweet.read", "users.read"].every(scope => tokenScopes?.split(/[\s,]+/).includes(scope)),
       messagingNote: account.platform === "WHATSAPP" ? whatsappMessagingAccess(account).reason : account.platform === "LINKEDIN" ? linkedInMessagingAccess({ ...account, tokenScopes }).reason : account.platform === "FACEBOOK" || account.platform === "INSTAGRAM"
         ? account.messagingWebhookError && !(account.platform === "INSTAGRAM" && account.messagingWebhookError.startsWith("The Facebook Page subscription succeeded."))
           ? account.messagingWebhookError
-          : !(account.platform === "FACEBOOK" ? tokenScopes?.includes("pages_messaging") : tokenScopes?.includes("instagram_manage_messages"))
+          : !(account.platform === "FACEBOOK" ? tokenScopes?.includes("pages_messaging") : hasInstagramScope(tokenScopes, usesInstagramLogin({ ...account, tokenScopes }) ? "instagram_business_manage_messages" : "instagram_manage_messages"))
             ? "Reconnect and authorize messaging"
             : !account.messagingWebhookSubscribedAt
               ? "Reconnect this account to subscribe its messaging webhook"
               : account.platform === "INSTAGRAM"
-                ? "Page subscription succeeded. Meta must also enable this app’s Instagram `messages` webhook field for inbound DMs."
+                ? usesInstagramLogin({ ...account, tokenScopes }) ? "Instagram Login messaging enabled" : "Page subscription succeeded. Meta must also enable this app’s Instagram `messages` webhook field for inbound DMs."
               : "Messaging enabled"
         : account.platform === "TIKTOK"
           ? tikTokMessagingAccess({ ...account, tikTokMessagingScopes }).reason

@@ -1,3 +1,4 @@
+import { usesInstagramLogin } from "@/lib/instagramLoginScopes";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import type { Prisma, PrismaClient, SocialConnection } from "@prisma/client";
 import { createInstagramPublisher } from "@/lib/instagramPublishing";
@@ -228,7 +229,7 @@ export function createPlatformIntegration(port: Port, options: { verifyPublicati
       return { reference: existing, reportingComplete: port.reportingComplete(post.id) };
     }
     if (job.platform === "INSTAGRAM") {
-      const permalink = await getMediaPermalink(existing, connection.accessToken);
+      const permalink = await getMediaPermalink(existing, connection.accessToken, usesInstagramLogin(connection));
       if (!permalink) return null;
       await db.calendarPost.update({ where: { id: post.id }, data: { instagramPublishStatus: "PUBLISHED", instagramMediaId: existing, instagramPermalink: permalink, instagramPublishedAt: new Date(), instagramPublishError: null } });
       try { await report({ calendarId: post.calendarId, calendarPostId: post.id, platform: "INSTAGRAM", platformAccountId: connection.platformAccountId, platformPostId: existing, permalink, publishedAt: new Date(), platformPostType: post.postType }); } catch { /* reporting repair must not republish */ }

@@ -1,3 +1,4 @@
+import { instagramGraphOrigin } from "@/lib/instagramLoginScopes";
 import { metaBusinessManagementScopes } from "@/lib/metaOAuthScopes";
 import { discoverMetaPages, inspectMetaPageAccess, type MetaPageDiscoveryResult } from "@/lib/metaPageDiscovery";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
@@ -19,7 +20,6 @@ import { publishingFetch as fetch } from "@/lib/publishing/executionContext";
 // ─────────────────────────────────────────────────────────────
 
 const GRAPH_API_VERSION = process.env.META_GRAPH_API_VERSION || "v26.0";
-const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
 
 const APP_ID = process.env.INSTAGRAM_APP_ID;
 const APP_SECRET = process.env.INSTAGRAM_APP_SECRET;
@@ -142,10 +142,11 @@ export function buildInstagramAuthUrl({
 
 async function graphGet<T>(
   path: string,
-  params: Record<string, string>
+  params: Record<string, string>,
+  direct = false,
 ): Promise<T> {
   const query = new URLSearchParams(params).toString();
-  const url = `${GRAPH_BASE}${path}?${query}`;
+  const url = `${instagramGraphOrigin(direct)}/${GRAPH_API_VERSION}${path}?${query}`;
 
   const response = await fetch(url, {
     method: "GET",
@@ -189,9 +190,10 @@ async function graphGet<T>(
 
 async function graphPost<T>(
   path: string,
-  params: Record<string, string>
+  params: Record<string, string>,
+  direct = false,
 ): Promise<T> {
-  const url = `${GRAPH_BASE}${path}`;
+  const url = `${instagramGraphOrigin(direct)}/${GRAPH_API_VERSION}${path}`;
 
   const response = await fetch(url, {
     method: "POST",
@@ -363,6 +365,7 @@ export async function createMediaContainer({
   caption,
   isCarouselItem = false,
   mediaType,
+  direct = false,
 }: {
   igUserId: string;
   pageAccessToken: string;
@@ -371,6 +374,7 @@ export async function createMediaContainer({
   caption?: string;
   isCarouselItem?: boolean;
   mediaType?: InstagramVideoMediaType;
+  direct?: boolean;
 }): Promise<string> {
   if (!imageUrl && !videoUrl) {
     throw new Error(
@@ -410,7 +414,7 @@ export async function createMediaContainer({
 
   const result = await graphPost<MediaContainerResponse>(
     `/${igUserId}/media`,
-    params
+    params, direct
   );
 
   if (!result.id) {
@@ -431,10 +435,12 @@ export async function createCarouselContainer({
   pageAccessToken,
   childContainerIds,
   caption,
+  direct = false,
 }: {
   igUserId: string;
   pageAccessToken: string;
   childContainerIds: string[];
+  direct?: boolean;
   caption?: string;
 }): Promise<string> {
   if (childContainerIds.length < 2) {
@@ -461,7 +467,7 @@ export async function createCarouselContainer({
 
   const result = await graphPost<MediaContainerResponse>(
     `/${igUserId}/media`,
-    params
+    params, direct
   );
 
   if (!result.id) {
@@ -480,7 +486,8 @@ export async function createCarouselContainer({
 export async function waitForContainerReady(
   containerId: string,
   pageAccessToken: string,
-  maxAttempts = 5
+  maxAttempts = 5,
+  direct = false
 ): Promise<void> {
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const result =
@@ -489,7 +496,7 @@ export async function waitForContainerReady(
         {
           fields: "status_code,status",
           access_token: pageAccessToken,
-        }
+        }, direct
       );
 
     const status = result.status_code;
@@ -533,7 +540,8 @@ export async function waitForContainerReady(
 export async function publishContainer(
   igUserId: string,
   containerId: string,
-  pageAccessToken: string
+  pageAccessToken: string,
+  direct = false
 ): Promise<string> {
   /* canonical-integration-boundary */ if (publishingIntegrationInstalled()) { await assertLegacyPublishingAllowed("lib/instagram.ts#publishContainer@537"); } /* end-canonical-integration-boundary */
 
@@ -542,7 +550,7 @@ export async function publishContainer(
     {
       creation_id: containerId,
       access_token: pageAccessToken,
-    }
+    }, direct
   );
 
   if (!result.id) {
@@ -560,7 +568,8 @@ export async function publishContainer(
 
 export async function getMediaPermalink(
   mediaId: string,
-  pageAccessToken: string
+  pageAccessToken: string,
+  direct = false
 ): Promise<string | null> {
   try {
     const result = await graphGet<{
@@ -568,7 +577,7 @@ export async function getMediaPermalink(
     }>(`/${mediaId}`, {
       fields: "permalink",
       access_token: pageAccessToken,
-    });
+    }, direct);
 
     return result.permalink ?? null;
   } catch {

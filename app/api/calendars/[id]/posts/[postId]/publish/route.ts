@@ -1,3 +1,4 @@
+import { hasInstagramScope, usesInstagramLogin } from "@/lib/instagramLoginScopes";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
@@ -32,7 +33,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (body.action !== "cancel") {
     if (post.approvalStatus !== "APPROVED" || post.internalReviewStatus !== "APPROVED" || post.isAiDraft) return NextResponse.json({ error: "Internal and client approval are required before publishing." }, { status: 409 });
     if (status === "FAILED" && (body.action !== "retry" || body.confirmedNotPublished !== true)) return NextResponse.json({ error: "Check the platform first and confirm this post has not already published." }, { status: 409 });
-    if (!await db.socialConnection.findFirst({ where: { calendarId: id, platform: post.platform, status: "CONNECTED" } })) return NextResponse.json({ error: "Connect this channel first." }, { status: 409 });
+    const connection = await db.socialConnection.findFirst({ where: { calendarId: id, platform: post.platform, status: "CONNECTED" } });
+    if (!connection) return NextResponse.json({ error: "Connect this channel first." }, { status: 409 });
+    if (usesInstagramLogin(connection) && !hasInstagramScope(connection.tokenScopes, "instagram_business_content_publish")) {
+      return NextResponse.json({ error: "Reconnect Instagram Login and grant publishing access." }, { status: 409 });
+    }
     try {
       validatePublishContent(post.platform, post.assets, buildCaption(post), post.postType, !post.creativeBrief || !!post.caption?.trim());
     } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid content" }, { status: 400 }); }

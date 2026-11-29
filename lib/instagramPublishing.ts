@@ -1,3 +1,5 @@
+import { refreshInstagramLoginConnection } from "@/lib/instagramLoginConnection";
+import { usesInstagramLogin, hasInstagramScope } from "@/lib/instagramLoginScopes";
 import { buildCaption } from "@/lib/publishing/state";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import type { Prisma } from "@prisma/client";
@@ -42,7 +44,6 @@ export function createInstagramPublisher(database: typeof defaultDb, reporting: 
           socialConnections: {
             where: { platform: "INSTAGRAM", status: "CONNECTED" },
             take: 1,
-            select: { platformAccountId: true, accessToken: true, accessTokenExpiresAt: true },
           },
         },
       },
@@ -65,7 +66,15 @@ export function createInstagramPublisher(database: typeof defaultDb, reporting: 
     });
   };
 
-  const normalizedConnection = post.calendar.socialConnections[0];
+  let normalizedConnection = post.calendar.socialConnections[0];
+  if (!preload && normalizedConnection && usesInstagramLogin(normalizedConnection)) {
+    try {
+      normalizedConnection = await refreshInstagramLoginConnection(normalizedConnection, db);
+    } catch {
+      return fail("Instagram Login could not be renewed. Reconnect the account.");
+    }
+  }
+  const direct = !!normalizedConnection && usesInstagramLogin(normalizedConnection);
   const instagramAccountId = normalizedConnection?.platformAccountId ?? post.calendar.instagramAccountId;
   const instagramAccessToken = normalizedConnection?.accessToken ?? post.calendar.instagramAccessToken;
   const instagramTokenExpiresAt = normalizedConnection?.accessTokenExpiresAt ?? post.calendar.instagramTokenExpiresAt;
@@ -75,6 +84,9 @@ export function createInstagramPublisher(database: typeof defaultDb, reporting: 
   }
   if (instagramTokenExpiresAt && instagramTokenExpiresAt.getTime() <= Date.now()) {
     return fail("Instagram connection has expired — reconnect Instagram on this calendar to keep publishing.");
+  }
+  if (direct && !hasInstagramScope(normalizedConnection?.tokenScopes, "instagram_business_content_publish")) {
+    return fail("Reconnect Instagram Login and grant publishing access.");
   }
   if (post.assets.length === 0) {
     return fail("This post has no uploaded content to publish.");
@@ -93,13 +105,14 @@ export function createInstagramPublisher(database: typeof defaultDb, reporting: 
       const containerId = await createMediaContainer({
         igUserId: instagramAccountId,
         pageAccessToken: instagramAccessToken,
+        ...(direct ? { direct } : {}),
         imageUrl: isVideo ? undefined : publicUrlFor(asset.fileKey),
         videoUrl: isVideo ? publicUrlFor(asset.fileKey) : undefined,
         caption,
       });
-      if (isVideo) await waitForContainerReady(containerId, instagramAccessToken);
+      if (isVideo) await waitForContainerReady(containerId, instagramAccessToken, 5, direct);
       publishRequested = true;
-      mediaId = await publishContainer(instagramAccountId, containerId, instagramAccessToken);
+      mediaId = await publishContainer(instagramAccountId, containerId, instagramAccessToken, direct);
     } else {
       // Carousel — one child container per asset (no caption on any
       // of them), then a parent container that groups them together
@@ -110,24 +123,26 @@ export function createInstagramPublisher(database: typeof defaultDb, reporting: 
         const childId = await createMediaContainer({
           igUserId: instagramAccountId,
           pageAccessToken: instagramAccessToken,
+        ...(direct ? { direct } : {}),
           imageUrl: isVideo ? undefined : publicUrlFor(asset.fileKey),
           videoUrl: isVideo ? publicUrlFor(asset.fileKey) : undefined,
           isCarouselItem: true,
         });
-        if (isVideo) await waitForContainerReady(childId, instagramAccessToken);
+        if (isVideo) await waitForContainerReady(childId, instagramAccessToken, 5, direct);
         childContainerIds.push(childId);
       }
       const carouselContainerId = await createCarouselContainer({
         igUserId: instagramAccountId,
         pageAccessToken: instagramAccessToken,
+        ...(direct ? { direct } : {}),
         childContainerIds,
         caption,
       });
       publishRequested = true;
-      mediaId = await publishContainer(instagramAccountId, carouselContainerId, instagramAccessToken);
+      mediaId = await publishContainer(instagramAccountId, carouselContainerId, instagramAccessToken, direct);
     }
 
-    const permalink = await getMediaPermalink(mediaId, instagramAccessToken);
+    const permalink = await getMediaPermalink(mediaId, instagramAccessToken, direct);
 
     onConfirmed?.({ instagramPublishStatus: "PUBLISHED", instagramPublishedAt: new Date().toISOString(), instagramMediaId: mediaId, ...(permalink ? { instagramPermalink: permalink } : {}) });
     await complete(async () => {

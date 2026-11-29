@@ -35,6 +35,7 @@ import CalendarGrid from "@/components/calendars/CalendarGrid";
 import InviteCollaboratorForm from "@/components/calendars/InviteCollaboratorForm";
 import CalendarSettingsMenu from "@/components/calendars/CalendarSettingsMenu";
 import ClientSharingPanel from "@/components/calendars/ClientSharingPanel";
+import { canPreviewInstagramLogin } from "@/lib/instagramDirectLogin";
 import InstagramConnectionCard from "@/components/calendars/InstagramConnectionCard";
 import TikTokConnectionCard from "@/components/calendars/TikTokConnectionCard";
 import AdditionalChannelCard from "@/components/calendars/AdditionalChannelCard";
@@ -427,6 +428,7 @@ contentIdea: p.contentIdea,
   username={calendar.instagramUsername}
   connectedAt={calendar.instagramConnectedAt?.toISOString() ?? null}
   isManager={canManageChannels}
+  instagramLoginPreview={canPreviewInstagramLogin(creator.id)}
 />
 
 {!isEngage && (<TikTokConnectionCard

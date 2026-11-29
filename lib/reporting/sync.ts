@@ -1,3 +1,5 @@
+import { refreshInstagramLoginConnection } from "@/lib/instagramLoginConnection";
+import { usesInstagramLogin } from "@/lib/instagramLoginScopes";
 import { Prisma, type SocialConnection } from "@prisma/client";
 import { canAccessCalendarById } from "@/lib/calendarPermissions";
 import { SYNC_REPORTING_PLATFORMS } from "./capabilities";
@@ -66,7 +68,8 @@ async function syncConnection(initialConnection: SocialConnection & {
   try {
     let connection: SocialConnection = initialConnection;
     const expiring = connection.accessTokenExpiresAt && connection.accessTokenExpiresAt.getTime() <= Date.now() + 60_000;
-    if (expiring && adapter.refreshConnection) connection = await adapter.refreshConnection(connection);
+    if (usesInstagramLogin(connection)) connection = await refreshInstagramLoginConnection(connection);
+    else if (expiring && adapter.refreshConnection) connection = await adapter.refreshConnection(connection);
     else if (expiring) throw new Error(`${connection.platform} connection has expired. Reconnect the account to continue reporting.`);
 
     // Account-level analytics and the native platform feed are the source

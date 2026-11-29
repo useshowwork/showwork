@@ -1721,6 +1721,7 @@ enum CalendarBillingStatus {
 }
 
 model SocialCalendar {
+  instagramLoginConnections InstagramLoginConnection[]
   workspaceNotifications WorkspaceNotification[]
   randyConversations WorkspaceRandyConversation[]
   researchPlan Json?
@@ -1987,6 +1988,8 @@ model SocialConnection {
   accessTokenExpiresAt         DateTime?
   refreshTokenExpiresAt        DateTime?
   tokenScopes                  String?                       @db.Text
+  instagramLoginSubjectId      String?
+  instagramLoginAuthorizedAt   DateTime?
   status                       SocialConnectionStatus        @default(CONNECTED)
   connectedAt                  DateTime                      @default(now())
   disconnectedAt               DateTime?
@@ -2016,6 +2019,7 @@ model SocialConnection {
   @@unique([calendarId, platform, platformAccountId])
   @@index([calendarId, platform, status])
   @@index([platform, status])
+  @@index([instagramLoginSubjectId])
   @@index([status, lastReportingCheckAt])
 }
 
@@ -3085,4 +3089,25 @@ model AccountBillingDetails {
   email     String?
   address   String?
   taxId     String?
+}
+
+/// Instagram Login preview credentials are isolated from Facebook-backed channels.
+model InstagramLoginConnection {
+  id             String         @id @default(uuid())
+  calendarId     String
+  calendar       SocialCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  slot           String
+  actorId        String
+  accountId      String
+  subjectId      String?
+  authorizedAt   DateTime       @default(now())
+  tokenScopes    String         @default("instagram_business_basic")
+  username       String
+  accessToken    String         @db.Text
+  tokenExpiresAt DateTime
+  confirmBy      DateTime?
+
+  @@unique([calendarId, slot])
+  @@index([subjectId])
+  @@index([accountId])
 }
