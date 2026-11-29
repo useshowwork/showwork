@@ -49,10 +49,12 @@ export default function ImportCalendar({
   calendarId,
   theme: _theme,
   onImported,
+  onReturnToCalendar,
 }: {
   calendarId: string;
   theme: "dark" | "light";
   onImported: (posts: CalendarPostData[], firstDate: string | null) => void;
+  onReturnToCalendar?: () => void;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -108,6 +110,7 @@ export default function ImportCalendar({
     dialog.current?.close();
     setOpen(false);
     if (result) {
+      onReturnToCalendar?.();
       window.dispatchEvent(
         new CustomEvent("showwork-workspace-navigate", { detail: { id: "content" } }),
       );
@@ -358,7 +361,8 @@ export default function ImportCalendar({
       </button>
       <dialog
         ref={dialog}
-        onCancel={(event) => { event.preventDefault(); if (!busy) dismiss(); }}
+        onCancel={(event) => { event.preventDefault(); event.stopPropagation(); if (!busy) dismiss(); }}
+        onKeyDown={event => { if (event.key === "Tab") event.stopPropagation(); }}
         onClose={() => setOpen(false)}
         aria-labelledby="import-calendar-title"
         className="fixed inset-0 m-auto h-[min(94dvh,950px)] max-h-[94dvh] w-[calc(100%_-_16px)] max-w-[1160px] overflow-hidden rounded-[24px] border border-white/70 bg-[#F7F9FC] p-0 text-[#142033] shadow-[0_32px_120px_rgba(7,22,53,.35)] backdrop:bg-[#07152A]/70 backdrop:backdrop-blur-[8px] sm:rounded-[30px]"

@@ -383,6 +383,7 @@ export default function AiDraftReviewModal({
       setBusy(false);
     }
   }
+  const draftPickerId = `generated-draft-picker-${calendarId}`;
   const remaining = drafts?.length || 0,
     total = remaining + reviewed.length,
     index = drafts?.findIndex((row) => row.id === selectedId) ?? -1;
@@ -437,9 +438,12 @@ export default function AiDraftReviewModal({
           </div>
         </header>
         <div className={styles.mobilePicker}>
-          <span>{remaining ? `${index + 1} of ${remaining}` : "Drafts"}</span>
+          <label htmlFor={draftPickerId}>
+            <span>Generated drafts</span>
+            {index >= 0 && <strong>Post {index + 1} of {remaining}</strong>}
+          </label>
           <select
-            aria-label="Choose a draft"
+            id={draftPickerId}
             disabled={locked || !remaining}
             value={selectedId || ""}
             onChange={(event) => choose(event.target.value)}
@@ -449,9 +453,9 @@ export default function AiDraftReviewModal({
                 {jobRunning ? "Preparing drafts…" : "Review complete"}
               </option>
             )}
-            {drafts?.map((row) => (
+            {drafts?.map((row, position) => (
               <option key={row.id} value={row.id}>
-                {draftTitle(row)}
+                {position + 1}. {draftTitle(row)}
               </option>
             ))}
           </select>
@@ -688,7 +692,7 @@ export default function AiDraftReviewModal({
           <div className={`${styles.actions} ${styles.postNavigation}`}>
             <button type="button" className={styles.button} disabled={locked || index <= 0} onClick={() => choose(drafts![index - 1].id)}><ArrowLeft size={15} aria-hidden="true"/>Previous post</button>
             <button type="button" className={`${styles.button} ${styles.nextPost}`} disabled={locked || index < 0 || index >= remaining - 1} onClick={() => choose(drafts![index + 1].id)}>
-              <span><strong>Next post</strong><small>{drafts?.[index + 1] ? draftTitle(drafts[index + 1]) : "You’re on the last post"}</small></span><ArrowRight size={16} aria-hidden="true"/>
+              <span><strong>Next post</strong><small>{drafts?.[index + 1] ? draftTitle(drafts[index + 1]) : "You’re on the last draft"}</small></span><ArrowRight size={16} aria-hidden="true"/>
             </button>
             <button type="button" className={`${styles.primary} ${styles.acceptPost}`} disabled={!selected || locked || (!editorState.dirty && editorState.needsContext)} onClick={() => editorState.dirty ? saveAction.current?.() : void markReviewed()}>
               {editorState.dirty ? "Save changes" : remaining === 1 && !jobRunning ? "Add post & open calendar" : "Add post to calendar"}<Check size={15} aria-hidden="true"/>

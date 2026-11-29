@@ -51,17 +51,18 @@ export default function EngageReplyAllowance({
   if (sidebar) {
     if (!usage.trialEndsAt) return null;
     const used = usage.used ?? Math.max(0, usage.limit - usage.remaining);
-    return (
-      <section aria-label="Trial AI credits" className={menuStyles.trialCredits}>
-        <p className={menuStyles.trialCreditsLabel}>Trial AI credits</p>
-        <p role="status" className={menuStyles.trialCreditsCount}>
-          <span className={menuStyles.trialCreditsFull}>{used} of {usage.limit} used</span>
-          <span className={menuStyles.trialCreditsCompact} aria-hidden="true">{used}/{usage.limit}</span>
-        </p>
-        <progress aria-label="Trial AI credits used" value={Math.min(used, usage.limit)} max={usage.limit} className={menuStyles.trialCreditsProgress} />
-        {canSubscribe && <Link href={plansHref} className={menuStyles.trialCreditsLink}>View plans</Link>}
-      </section>
-    );
+    const summary = <>
+      <span className={menuStyles.trialCreditsLabel}>Trial AI credits</span>
+      <span role="status" className={menuStyles.trialCreditsCount}>
+        <span className="sr-only">{used} of {usage.limit} credits used</span>
+        <span aria-hidden="true">{used}/{usage.limit}</span>
+      </span>
+    </>;
+    return canSubscribe ? (
+      <Link href={plansHref} className={menuStyles.trialCredits} title="View plans">
+        {summary}<span className="sr-only">View plans</span>
+      </Link>
+    ) : <div className={menuStyles.trialCredits}>{summary}</div>;
   }
   return (
     <div

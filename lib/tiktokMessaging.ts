@@ -25,7 +25,10 @@ export async function tikTokBusinessRequest<T>(path: string, options: { token?: 
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     signal: AbortSignal.timeout(15_000), cache: "no-store",
   });
-  const result = await response.json();
+  const result = path.startsWith("/business/comment/") ? JSON.parse(await response.text(),
+    (field: string, value: unknown, context?: { source?: string }) =>
+      ["comment_id", "parent_comment_id"].includes(field) && typeof value === "number" && /^\d+$/.test(context?.source ?? "")
+        ? context?.source : value) : await response.json();
   // Provider messages can contain submitted values; do not expose them or tokens.
   if (!response.ok || result.code !== 0 || !result.data) throw new Error(`TikTok Business request failed (HTTP ${response.status}, code ${typeof result.code === "number" ? result.code : "unknown"}). Check Business Messaging approval and account permissions.`);
   return result.data as T;

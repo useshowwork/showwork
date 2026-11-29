@@ -1,3 +1,4 @@
+import { formatImportedRow } from "./formatting";
 import { Temporal } from "@js-temporal/polyfill";
 
 
@@ -262,7 +263,7 @@ const aliases: Record<ImportField, string[]> = {
 
   cta: ["cta", "calltoaction"],
 
-  hashtags: ["hashtags", "tags"],
+  hashtags: ["hashtag", "hashtags", "tags"],
 
   taggedAccounts: ["taggedaccounts", "mentions", "accounts"],
 
@@ -388,7 +389,7 @@ export function mapItems(
 
     if (!row.platform.trim()) row.platform = options.defaultPlatform;
 
-    return row;
+    return formatImportedRow(row);
 
   });
 
@@ -430,7 +431,7 @@ export function parsePlatforms(value: string): string[] {
 
     .toLowerCase()
 
-    .split(/[,;|/&+\n]+|\band\b/)
+    .split(/[,;|/&+•·\r\n]+|\band\b/)
 
     .map((p) => p.trim())
 
@@ -438,23 +439,21 @@ export function parsePlatforms(value: string): string[] {
 
   if (!parts.length) throw new Error("Choose a platform.");
 
-  return [
+  const platforms = new Set<string>();
+  for (const part of parts) {
+    const tokens = part
+      .replace(/\b(tik\s+tok|linked\s+in|you\s+tube|face\s+book|insta\s+gram)\b/g, (name) => name.replace(/\s+/g, ""))
+      .split(/\s+/);
 
-    ...new Set(
+    for (const token of tokens) {
+      if (!Object.prototype.hasOwnProperty.call(names, token)) {
+        throw new Error(`Unsupported platform: ${token}.`);
+      }
+      platforms.add(names[token]);
+    }
+  }
 
-      parts.map((p) => {
-
-        const platform = names[p.replace(/\s/g, "")];
-
-        if (!platform) throw new Error(`Unsupported platform: ${p}.`);
-
-        return platform;
-
-      }),
-
-    ),
-
-  ];
+  return [...platforms];
 
 }
 

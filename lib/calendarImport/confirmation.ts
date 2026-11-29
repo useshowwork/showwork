@@ -1,3 +1,4 @@
+import { formatImportedRow } from "./formatting";
 import { notifyCalendarWorkflow } from "@/lib/calendarWorkflowEmails";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import { createHash, randomUUID } from "node:crypto";
@@ -77,7 +78,8 @@ export async function confirmImport(
       const posts: Prisma.CalendarPostCreateManyInput[] = [];
       const fields: Prisma.CalendarPostCustomFieldCreateManyInput[] = [];
       let firstDate: string | null = null;
-      for (const row of input.rows) {
+      for (const rawRow of input.rows) {
+        const row = formatImportedRow(rawRow);
         const postDate = rowIssues(row, input.options).iso!;
         for (const platform of parsePlatforms(row.platform)) {
           const candidate: ExistingPost = {

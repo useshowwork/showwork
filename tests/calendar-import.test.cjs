@@ -201,6 +201,7 @@ test("daylight-saving repeated and nonexistent local times are rejected", () => 
 
 test("unsupported/missing platforms block import; source statuses never imply publishing", () => {
   assert.throws(() => mapping.parsePlatforms("Pinterest"), /Unsupported/);
+  assert.throws(() => mapping.parsePlatforms("Instagram Pinterest"), /Unsupported platform: pinterest/);
   assert.throws(() => mapping.parsePlatforms(""), /Choose/);
   assert.deepEqual(
     mapping.parsePlatforms("Instagram, IG & Twitter and YouTube"),
@@ -679,7 +680,7 @@ test("confirmation creates normal posts per platform with hooks/scripts/notes an
     "creator-1",
     request([
       row({
-        platform: "IG, LinkedIn",
+        platform: "IG LinkedIn",
         hook: "Hook",
         script: "Script",
         notes: "Film outdoors",
@@ -964,4 +965,31 @@ test("replacement time clears validation and replaces embedded dates and offsets
   for (const date of ["2026-10-01 09:30", "2026-10-01T08:15:00+02:00"]) {
     assert.equal(mapping.resolveDate(date, corrected.time, options).iso, "2026-10-01T13:30:00Z");
   }
+});
+
+test("HTML calendar cells retain paragraphs, line breaks and strategy lists", async () => {
+  const { items } = await extractor().extractImport(Buffer.from(`<html><body><table>
+    <tr><th>Date</th><th>Platform</th><th>Caption</th><th>Strategy</th></tr>
+    <tr><td>2026-10-01</td><td><span>LinkedIn</span> <span>Instagram</span></td><td><p>First thought.</p><p>Second thought.<br>Call us.</p></td>
+    <td><p>Focus on returning customers.</p><ul><li>Share an example</li><li>Ask a question</li></ul></td></tr>
+  </table></body></html>`), "calendar.html");
+  const [post] = mapping.mapItems(items, mapping.suggestMapping(items), options);
+  assert.deepEqual(mapping.parsePlatforms(post.platform), ["LINKEDIN", "INSTAGRAM"]);
+  assert.equal(post.caption, "First thought.\n\nSecond thought.\nCall us.");
+  assert.deepEqual(post.customFields, [{ label: "Strategy", value: "Focus on returning customers.\n\n• Share an example\n• Ask a question" }]);
+});
+
+test("import moves unique hashtags out of captions, notes and strategy while preserving copy", () => {
+  const { formatImportedRow } = load("lib/calendarImport/formatting.ts");
+  const post = formatImportedRow(row({
+    caption: "First thought.\r\n\r\nRead https://example.com/page#faq for details.\n\nHashtags: #Launch #Lágos",
+    hashtags: "#launch, #Launch PartnerTips",
+    notes: "Keep the quote.\n#partnerTips",
+    customFields: [{ label: "Strategy", value: "First paragraph.\n\nSecond paragraph. #Brand" }],
+  }));
+  assert.equal(post.caption, "First thought.\n\nRead https://example.com/page#faq for details.");
+  assert.equal(post.hashtags, "#launch #PartnerTips #Lágos #Brand");
+  assert.equal(post.notes, "Keep the quote.");
+  assert.equal(post.customFields[0].value, "First paragraph.\n\nSecond paragraph.");
+  assert.deepEqual(formatImportedRow(post), post);
 });

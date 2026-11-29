@@ -331,6 +331,7 @@ contentIdea: p.contentIdea,
             userRole={userRole}
             clientName={calendar.clientName}
             permissions={permissions}
+            tikTokCommentsEnabled={process.env.TIKTOK_COMMENTS_ENABLED === "true"}
             commentAutomationAvailable={commentsAccess && can("publishing.manage") && featureAccess("aiAutoReplies")}
             initialPosts={calendarPosts}
           />

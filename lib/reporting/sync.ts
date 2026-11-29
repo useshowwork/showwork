@@ -196,7 +196,7 @@ async function syncConnection(initialConnection: SocialConnection & {
         ].join("; ").slice(0, 2000) || null,
       },
     });
-    if (process.env.META_COMMENTS_ENABLED === "true" && ["FACEBOOK", "INSTAGRAM"].includes(connection.platform)) {
+    if (process.env.META_COMMENTS_ENABLED === "true" && (["INSTAGRAM", "FACEBOOK"].includes(connection.platform) || connection.platform === "TIKTOK" && process.env.TIKTOK_COMMENTS_ENABLED === "true")) {
       await syncSocialPostComments(connection).catch(() => console.warn("Social comments sync deferred."));
     }
     return { connectionId: connection.id, status: "SYNCED" as const, postsUpdated: postMetrics.size };

@@ -169,24 +169,11 @@ export default function InstagramConnectionCard({
       !directUsername && <div className="grid gap-3">
         <a
           href={`/api/calendars/${calendarId}/instagram/connect`}
-          className="flex min-h-11 w-full items-center justify-center rounded-xl bg-[#155fc7] px-4 text-center text-sm font-semibold text-white transition-colors hover:bg-[#124fa6]"
-          style={{ color: "#fff" }}
+          className={channelStyles.instagramConnect}
         >
-          Connect through Facebook
+          <PlatformBrandIcon platform="INSTAGRAM" size={19} />
+          Connect Instagram
         </a>
-        {!instagramLoginPreview && <div>
-          <button
-            type="button"
-            disabled
-            aria-describedby={`instagram-login-status-${calendarId}`}
-            className="min-h-11 w-full cursor-not-allowed rounded-xl border border-[#DCE5F2] bg-white px-4 text-sm font-semibold text-[#526780]"
-          >
-            Connect with Instagram Login
-          </button>
-          <p id={`instagram-login-status-${calendarId}`} className="mt-2 text-xs leading-5 text-[#526780]">
-            Instagram Login is still in development. Use Facebook to connect for now.
-          </p>
-        </div>}
       </div>
     )
   ) : (

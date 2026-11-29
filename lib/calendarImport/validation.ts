@@ -1,3 +1,4 @@
+import { formatImportedRow } from "./formatting";
 import {calendarPostData,POST_TEXT_FIELDS} from "@/lib/calendarPosts";
 import {approvalFor,parsePlatforms,rowIssues,type ImportOptions,type ImportRow} from "./mapping";
 import type {SocialPlatform} from "@prisma/client";
@@ -46,7 +47,8 @@ export function validateConfirm(input: unknown): ConfirmInput {
   if (!Array.isArray(body.rows) || !body.rows.length || body.rows.length > 200)
     throw new ImportError("Choose between 1 and 200 items to import.");
   const ids = new Set<string>();
-  for (const row of body.rows) {
+  for (const rawRow of body.rows) {
+    let row = rawRow;
     if (
       !row ||
       typeof row !== "object" ||
@@ -75,6 +77,7 @@ export function validateConfirm(input: unknown): ConfirmInput {
       row.warnings.some((value) => typeof value !== "string")
     )
       throw new ImportError("Invalid content item details.");
+    row = formatImportedRow(row);
     const issues = rowIssues(row, body.options);
     if (issues.errors.length)
       throw new ImportError(

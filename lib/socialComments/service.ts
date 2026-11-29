@@ -1,3 +1,4 @@
+import { hasTikTokCommentAccess, readTikTokCommentThreads, hasTikTokCommentReplies, replyToTikTokComment } from "./tiktok";
 import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
 import type { SocialConnection, SocialPostComment } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -13,8 +14,14 @@ function unanswered(comment: SocialPostComment) {
   return Array.isArray(comment.replies) && !comment.replies.length && comment.sendState === "NONE";
 }
 
+export function publicCommentProviderReady(connection: SocialConnection) {
+  return connection.platform === "TIKTOK"
+    ? connection.status === "CONNECTED" && !!connection.tikTokMessagingAccessToken && hasTikTokCommentAccess(connection)
+    : commentProviderReady(connection);
+}
+
 export async function sendSocialPostComment(comment: SocialPostComment, connection: SocialConnection, text: string, autoSince?: Date) {
-  if (!commentProviderReady(connection)) throw new Error("Reconnect this channel and grant comment access.");
+  if (!publicCommentProviderReady(connection)) throw new Error("Reconnect this channel and grant comment access.");
   if (!(await canPreviewWorkspaceComments(connection.calendarId))) throw new Error("Comment preview is unavailable.");
   if (isSensitiveMessage(text)) throw new Error("Remove sensitive details before sending a public reply.");
   // A lost provider acknowledgment must not cause a second public reply.
@@ -24,14 +31,18 @@ export async function sendSocialPostComment(comment: SocialPostComment, connecti
   });
   if (!claimed.count) throw new Error("A reply is already tracked. Check the post before trying again.");
 
+  let current: SocialConnection;
   try {
-    const current = await db.socialConnection.findUniqueOrThrow({ where: { id: connection.id } });
-    if (current.accessToken !== connection.accessToken || current.status !== "CONNECTED") {
+    current = await db.socialConnection.findUniqueOrThrow({ where: { id: connection.id } });
+    if (current.accessToken !== connection.accessToken || current.status !== "CONNECTED" ||
+      current.tikTokMessagingBusinessId !== connection.tikTokMessagingBusinessId) {
       await db.socialPostComment.update({ where: { id: comment.id }, data: { sendState: "NONE" } });
       throw new Error("Connection changed. Refresh the comments.");
     }
     if (autoSince) {
-      const alreadyAnswered = await hasMetaCommentReplies(current, comment.providerCommentId);
+      const alreadyAnswered = current.platform === "TIKTOK"
+        ? await hasTikTokCommentReplies(current, comment.platformPostId, comment.providerCommentId)
+        : await hasMetaCommentReplies(current, comment.providerCommentId);
       const published = await db.publishedSocialPost.findFirst({
         where: {
           socialConnectionId: current.id, platformPostId: comment.platformPostId, status: "PUBLISHED",
@@ -54,16 +65,24 @@ export async function sendSocialPostComment(comment: SocialPostComment, connecti
   }
 
   try {
-    const reply = await replyToMetaComment(connection, comment.providerCommentId, text);
+    const reply = connection.platform === "TIKTOK"
+      ? await replyToTikTokComment(current, comment.platformPostId, comment.providerCommentId, text)
+      : await replyToMetaComment(connection, comment.providerCommentId, text);
     await db.socialPostComment.update({ where: { id: comment.id }, data: { sendState: "SENT", sentReply: reply, requiresReview: false } });
   } catch {
     await db.socialPostComment.updateMany({ where: { id: comment.id, sendState: "SENDING" }, data: { sendState: "UNKNOWN", requiresReview: true } });
-    throw new Error("Meta did not confirm delivery. Check the post for the reply before sending another.");
+    throw new Error("The channel did not confirm delivery. Check the post for the reply before sending another.");
   }
 }
 
 export async function syncSocialPostComments(connection: SocialConnection, onlyPostId?: string) {
-  if (!commentProviderReady(connection) || !(await canPreviewWorkspaceComments(connection.calendarId))) return { synced: 0, failed: 0 };
+  if (!publicCommentProviderReady(connection) || !(await canPreviewWorkspaceComments(connection.calendarId))) return { synced: 0, failed: 0 };
+  if (connection.platform === "TIKTOK") {
+    const { freshTikTokBusinessConnection } = await import("@/lib/socialMessaging/tiktok");
+    try { connection = await freshTikTokBusinessConnection(connection); }
+    catch { return { synced: 0, failed: 1 }; }
+    if (!publicCommentProviderReady(connection)) return { synced: 0, failed: 1 };
+  }
   const [published, imported] = await Promise.all([
     db.publishedSocialPost.findMany({
       where: { socialConnectionId: connection.id, status: "PUBLISHED", platformPostId: onlyPostId ?? { not: null }, calendarPost: { deletedAt: null } },
@@ -81,7 +100,9 @@ export async function syncSocialPostComments(connection: SocialConnection, onlyP
   const fresh = new Map<string, { row: SocialPostComment; since?: Date; noReplies: boolean }>();
   for (const platformPostId of postIds) {
     try {
-      const { threads, complete } = await readMetaCommentThreads(connection, platformPostId);
+      const { threads, complete } = connection.platform === "TIKTOK"
+        ? await readTikTokCommentThreads(connection, platformPostId)
+        : await readMetaCommentThreads(connection, platformPostId);
       const linked = published.find(post => post.platformPostId === platformPostId);
       const since = (linked ? linked.calendarPost.commentAutoReplySince :
         imported.find(post => post.platformPostId === platformPostId)?.commentAutoReplySince) ?? undefined;

@@ -66,6 +66,20 @@ async function htmlImport(buffer: Buffer, filename: string, interpretDocument: t
   const $ = load(html, { xmlMode: false });
   $("script, style, noscript, template, iframe, object, embed, svg, canvas").remove();
 
+  // HTML whitespace inside text nodes collapses, while block boundaries and <br>
+  // are visually meaningful. Convert them to plain text breaks before extraction.
+  $("body, body *").contents().each((_, node) => {
+    if (node.type === "text" && !$(node).parents("pre").length) node.data = node.data.replace(/\s+/g, " ");
+  });
+  $("br").replaceWith("\n");
+  $("p, div, section, article, h1, h2, h3, h4, h5, h6, blockquote, pre, ul, ol").after("\n\n");
+  $("li").each((_, item) => {
+    const list = $(item).parent();
+    const marker = list.is("ol") ? `${(Number(list.attr("start")) || 1) + $(item).index()}. ` : "• ";
+    $(item).prepend(marker).after("\n");
+  });
+  const readableText = (value: string) => value.replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+
   const tables = $("table").toArray();
   if (tables.length > 20) throw new Error("At most 20 HTML tables are supported.");
   const items: SourceItem[] = [];
@@ -75,7 +89,7 @@ async function htmlImport(buffer: Buffer, filename: string, interpretDocument: t
       const cells = $(tr).children("th, td").toArray();
       if (!cells.length) return;
       if (cells.length > 50) throw new Error("At most 50 columns are supported.");
-      matrix.push(cells.map(cell => $(cell).text().replace(/\s+/g, " ").trim()));
+      matrix.push(cells.map(cell => readableText($(cell).text())));
       if (matrix.length > 2000) throw new Error("This HTML table exceeds the row limit.");
     });
     if (matrix.length) {
@@ -90,7 +104,7 @@ async function htmlImport(buffer: Buffer, filename: string, interpretDocument: t
   if (items.length) return checkItems(items, "HTML table extraction");
 
   const text = $("body").length ? $("body").text() : $.root().text();
-  const readable = text.replace(/\s+/g, " ").trim();
+  const readable = readableText(text);
   if (!readable) throw new Error("No readable content found in this HTML file.");
   if (readable.length > MAX_TEXT) throw new Error("This HTML document is too large to interpret reliably. Split it into smaller files.");
   return checkItems(await interpretDocument(readable, filename),

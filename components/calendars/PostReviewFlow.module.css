@@ -63,6 +63,49 @@
 /* The editor has one section navigation and contextual actions in its header. */
 .editorHeader{position:relative;z-index:30;background:var(--review-surface);padding-top:max(16px,env(safe-area-inset-top))}
 .headerRow{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.postHeading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+.closePost {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.closePost:hover { background: #fecaca; }
+.closePost:focus-visible { outline: 2px solid #dc2626; outline-offset: 2px; }
+.postNavigation {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  border: 1px solid var(--review-border);
+  border-radius: 10px;
+  background: var(--review-soft);
+  color: var(--review-text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.postNavigation button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+.postNavigation button:hover:not(:disabled) { background: var(--review-surface); }
+.postNavigation button:focus-visible { outline: 2px solid #2478ff; outline-offset: -2px; }
+.postNavigation button:disabled { opacity: .35; }
+@media (max-width: 767px) {
+  .postHeading { width: 100%; gap: 8px; }
+}
 .headerTools{display:flex;align-items:center;gap:8px}
 .headerTools .next{min-height:42px;padding:10px 16px;font-size:12px;gap:12px}
 .headerTools .feedbackButton{min-height:42px;border-color:transparent;background:transparent;box-shadow:none;color:var(--review-muted)}

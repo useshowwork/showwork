@@ -95,3 +95,35 @@ test('comment preview requires the flag, an allowlisted workspace owner and an a
   process.env.META_COMMENTS_ENABLED = 'false';
   assert.equal(await canPreviewWorkspaceComments('owner', 'reviewer'), false);
 });
+
+test('TikTok comments use the Business grant, preserve IDs and require a public unanswered comment for auto-reply', async t => {
+  const original = process.env.TIKTOK_COMMENTS_ENABLED;
+  process.env.TIKTOK_COMMENTS_ENABLED = 'true';
+  t.after(() => {
+    if (original === undefined) delete process.env.TIKTOK_COMMENTS_ENABLED;
+    else process.env.TIKTOK_COMMENTS_ENABLED = original;
+  });
+  const connection = { tikTokMessagingBusinessId: 'business', tikTokMessagingScopes: 'comment.list,comment.list.manage', tikTokMessagingAccessToken: 'business-token' };
+  const requests = [];
+  let replies = 0;
+  t.mock.method(global, 'fetch', async (url, init) => {
+    requests.push({ url: new URL(url), init });
+    if (init.method === 'POST') return new Response('{"code":0,"data":{"comment_id":6990565363377392903}}');
+    return new Response(`{"code":0,"data":{"has_more":false,"comments":[{"comment_id":6990565363377392901,"create_time":"1795920000","owner":false,"status":"PUBLIC","text":"Price?","replies":${replies}},{"comment_id":"123","create_time":"1795920000","status":"HIDDEN"},{"comment_id":"124","create_time":"1795920000","status":"PUBLIC","owner":true}]}}`);
+  });
+  const adapter = load('lib/socialComments/tiktok.ts', {
+    '@/lib/socialMessaging/tiktok': { freshTikTokBusinessConnection: async row => row },
+  });
+  const commentId = '6990565363377392901';
+  const result = await adapter.readTikTokCommentThreads(connection, 'video');
+  assert.deepEqual(result.threads.map(row => row.id), [commentId]);
+  assert.equal(requests[0].init.headers['Access-Token'], 'business-token');
+  assert.equal(await adapter.hasTikTokCommentReplies(connection, 'video', commentId), false);
+  replies = 1;
+  assert.equal(await adapter.hasTikTokCommentReplies(connection, 'video', commentId), true);
+  const sent = await adapter.replyToTikTokComment(connection, 'video', commentId, 'Price details');
+  assert.equal(sent.id, '6990565363377392903');
+  assert.deepEqual(JSON.parse(requests.at(-1).init.body),
+    { business_id: 'business', video_id: 'video', comment_id: commentId, text: 'Price details' });
+  await assert.rejects(adapter.readTikTokCommentThreads({ ...connection, tikTokMessagingScopes: 'comment.list' }, 'video'), /grant comment access/);
+});

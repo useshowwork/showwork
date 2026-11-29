@@ -187,11 +187,12 @@ export default function CalendarSettingsMenu({
   };
 
   return (
-    <div className="relative">
+    <div className={headerStyles.settingsAnchor}>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Workspace settings"
+        aria-haspopup="dialog"
         aria-expanded={open}
         className={onBrand ? `${headerStyles.settingsTrigger} ${open ? headerStyles.settingsOpen : ""}` : `flex h-10 items-center gap-2 rounded-xl border px-3.5 text-[11px] font-semibold transition-all duration-150 ${
           open
@@ -213,7 +214,7 @@ export default function CalendarSettingsMenu({
           />
 
           <div
-            className="absolute right-0 top-[calc(100%+10px)] z-50 w-[min(320px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-[#E4E7EC] bg-white p-1.5 shadow-[0_24px_70px_rgba(15,23,42,0.18)]"
+            className={`${headerStyles.settingsPanel} z-50 rounded-[20px] border border-[#E4E7EC] bg-white p-1.5 shadow-[0_24px_70px_rgba(15,23,42,0.18)]`}
             role="dialog"
             aria-label="Workspace settings"
           >

@@ -13,7 +13,7 @@ type Post = {
   id: string; calendarPostId: string | null; platformPostId: string; platform: string;
   caption: string | null; publishedAt: string | null; permalink: string | null; autoReply: boolean; comments: Comment[];
 };
-type Report = { configured: boolean; canManage: boolean; canReply: boolean; canSync: boolean; channels: { platform: string; available: boolean }[]; posts: Post[] };
+type Report = { tikTokEnabled: boolean; configured: boolean; canManage: boolean; canReply: boolean; canSync: boolean; channels: { platform: string; available: boolean }[]; posts: Post[] };
 
 function ReplyEditor({ comment, onSend }: { comment: Comment; onSend: (text: string) => Promise<void> }) {
   const [draft, setDraft] = useState(comment.suggestedReply ?? "");
@@ -78,13 +78,13 @@ export default function ReportingComments({ calendarId, platform }: { calendarId
 
   return <section className="grid min-w-0 gap-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className="text-lg font-semibold text-slate-900">Comments</h2><p className="text-sm text-slate-600">Instagram and Facebook comments and replies grouped by post.</p></div>
+      <div><h2 className="text-lg font-semibold text-slate-900">Comments</h2><p className="text-sm text-slate-600">{report?.tikTokEnabled ? "Instagram, Facebook and TikTok comments and replies grouped by post." : "Instagram and Facebook comments and replies grouped by post."}</p></div>
       {report?.configured && report.canSync && <button type="button" disabled={syncing} onClick={() => void sync()} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-50">{syncing ? "Syncing…" : "Sync comments"}</button>}
     </header>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {!report && !error && <p role="status" className="text-sm text-slate-600">Loading comments…</p>}
     {report && !report.configured && <p className="rounded-lg bg-white p-3 text-sm text-slate-700">Comment access is still being set up.</p>}
-    {report?.configured && !report.channels.some(channel => channel.available) && <p className="rounded-lg bg-white p-3 text-sm text-slate-700">Connect or reconnect Instagram or Facebook and grant comment access.</p>}
+    {report?.configured && !report.channels.some(channel => channel.available) && <p className="rounded-lg bg-white p-3 text-sm text-slate-700">Connect or reconnect a channel and grant comment access.{report.tikTokEnabled && " TikTok requires TikTok Business authorization."}</p>}
     {comments.length > 0 && <>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[["Synced comments", comments.length], ["Enquiries", comments.filter(comment => comment.intent === "ENQUIRY").length], ["Positive", comments.filter(comment => comment.sentiment === "POSITIVE").length], ["Needs review", comments.filter(comment => comment.requiresReview).length]].map(([label, count]) => (
@@ -103,7 +103,7 @@ export default function ReportingComments({ calendarId, platform }: { calendarId
     {report?.posts.filter(post => (!reviewOnly && !topicFilter) || post.comments.some(visible)).map(post => (
       <details key={post.id} className="rounded-xl border border-slate-200 bg-white p-4" open={reviewOnly || topicFilter ? true : undefined}>
         <summary className="cursor-pointer text-sm font-medium text-slate-900">
-          {post.platform === "INSTAGRAM" ? "Instagram" : "Facebook"} · {post.caption?.slice(0, 100) || "Published post"} · {post.comments.length} synced comments
+          {post.platform === "TIKTOK" ? "TikTok" : post.platform === "INSTAGRAM" ? "Instagram" : "Facebook"} · {post.caption?.slice(0, 100) || "Published post"} · {post.comments.length} synced comments
         </summary>
         <div className="mt-3 grid gap-3">
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
@@ -117,7 +117,7 @@ export default function ReportingComments({ calendarId, platform }: { calendarId
             const replies = [...comment.replies];
             if (comment.sentReply && !replies.some(reply => reply.id === comment.sentReply?.id)) replies.push(comment.sentReply);
             return <article key={comment.id} className="rounded-lg border border-slate-200 p-3">
-              <p className="text-xs text-slate-600">{comment.author || "Instagram or Facebook user"} · <time dateTime={comment.commentedAt}>{new Date(comment.commentedAt).toLocaleString()}</time></p>
+              <p className="text-xs text-slate-600">{comment.author || "Commenter"} · <time dateTime={comment.commentedAt}>{new Date(comment.commentedAt).toLocaleString()}</time></p>
               <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">{comment.text || "Comment without text"}</p>
               {(comment.intent || comment.sentiment || comment.requiresReview) && <p className="mt-2 text-xs text-slate-600">{[comment.intent?.toLowerCase(), comment.sentiment?.toLowerCase(), comment.requiresReview ? "Needs review" : null].filter(Boolean).join(" · ")}</p>}
               {replies.length > 0 && <ul className="mt-3 grid gap-2 border-l-2 border-slate-200 pl-3">{replies.map(reply => <li key={reply.id} className="text-sm"><span className="font-medium">{reply.author || "Reply"}</span><p className="whitespace-pre-wrap break-words">{reply.text}</p></li>)}</ul>}
@@ -128,6 +128,6 @@ export default function ReportingComments({ calendarId, platform }: { calendarId
         </div>
       </details>
     ))}
-    {report && !report.posts.length && <p className="text-sm text-slate-600">Published Instagram and Facebook posts will appear here after reporting sync.</p>}
+    {report && !report.posts.length && <p className="text-sm text-slate-600">Published posts from connected channels will appear here after reporting sync.</p>}
   </section>;
 }

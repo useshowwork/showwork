@@ -2,7 +2,7 @@
 import CommentAutoReplyToggle from "./CommentAutoReplyToggle";
 import MobileDrawer from "@/components/navigation/MobileDrawer";
 function CalendarFilterPanel({ mobile, open, onClose, children, label = "Filters & search" }: { mobile: boolean; open: boolean; onClose: () => void; children: ReactNode; label?: string }) {
-  return mobile ? <MobileDrawer breakpoint="md" placement="bottom" open={open} onClose={onClose} label={label} panelClassName={contentStyles.mobileSheet}>{children}</MobileDrawer> : <>{children}</>;
+  return <MobileDrawer breakpoint={null} placement={mobile ? "bottom" : "right"} open={open} onClose={onClose} label={label} panelClassName={contentStyles.mobileSheet}>{children}</MobileDrawer>;
 }
 
 import type { ReactNode } from "react";
@@ -14,7 +14,7 @@ import BulkApprovalBubble from "./BulkApprovalBubble";
 import ReusePostMedia from "./ReusePostMedia";
 import reviewStyles from "./PostReviewFlow.module.css";
 import type { CreativeBrief, CreativeDevelopment } from "@/lib/content/brief";
-import { Upload, FilePenLine, ShieldCheck, MessageSquare, X, Plus, CalendarDays, Layers3, Sparkles, SlidersHorizontal, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Upload, FilePenLine, ShieldCheck, MessageSquare, X, Plus, CalendarDays, Layers3, Sparkles, SlidersHorizontal, LocateFixed, Ellipsis, ChevronLeft, ChevronRight } from "lucide-react";
 import { calendarWorkflow, matchesCalendarStage, type CalendarStageFilter } from "@/lib/calendarWorkflow";
 import { calendarUploadBatch } from "@/lib/calendarUploadNoticeClient";
 import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
@@ -568,6 +568,7 @@ function PostTile({ post, onClick, canDelete, onDelete }: { post: CalendarPostDa
 function AddPostPanel({
   calendarId,
   commentAutomationAvailable,
+  tikTokCommentsEnabled,
   canUpload = true,
   date,
   theme,
@@ -577,6 +578,7 @@ function AddPostPanel({
   calendarId: string;
   canUpload?: boolean;
   commentAutomationAvailable: boolean;
+  tikTokCommentsEnabled: boolean;
   date: Date;
   theme: Theme;
   onClose: () => void;
@@ -910,7 +912,7 @@ function AddPostPanel({
           body: JSON.stringify({
             postDate: fullDate.toISOString(),
             platforms,
-            commentAutoReply: commentAutomationAvailable && commentAutoReply && platforms.some(platform => ["FACEBOOK", "INSTAGRAM"].includes(platform)),
+            commentAutoReply: commentAutomationAvailable && commentAutoReply && platforms.some(platform => (["INSTAGRAM", "FACEBOOK"].includes(platform) || (tikTokCommentsEnabled && platform === "TIKTOK"))),
             postType,
             category: finalCategory,
             caption,
@@ -1507,10 +1509,10 @@ function AddPostPanel({
                   it can never be silently decided by this app, and
                   which levels are even available differs per
                   account (checked for real right before publish). */}
-              {commentAutomationAvailable && platforms.some(platform => ["FACEBOOK", "INSTAGRAM"].includes(platform)) && (
+              {commentAutomationAvailable && platforms.some(platform => (["INSTAGRAM", "FACEBOOK"].includes(platform) || (tikTokCommentsEnabled && platform === "TIKTOK"))) && (
                 <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
                   <input type="checkbox" checked={commentAutoReply} onChange={event => setCommentAutoReply(event.target.checked)} />
-                  Auto-reply to new comments on Instagram and Facebook
+                  Auto-reply to new comments
                 </label>
               )}
               {platforms.includes("TIKTOK") && <TikTokPrivacySelect calendarId={calendarId} value={tikTokPrivacyLevel} onChange={setTikTokPrivacyLevel} />}
@@ -2671,9 +2673,11 @@ function AddPostPanel({
 function PostDetailPanel({
   calendarId,
   commentAutomationAvailable,
+  tikTokCommentsEnabled,
   initialReview,
   post,
   posts,
+  postNavigation,
   onOtherPostUpdated,
   userRole,
   permissions,
@@ -2683,9 +2687,17 @@ function PostDetailPanel({
 }: {
   calendarId: string;
   commentAutomationAvailable: boolean;
+  tikTokCommentsEnabled: boolean;
   initialReview: "internal" | "client" | null;
   post: CalendarPostData;
   posts: CalendarPostData[];
+  postNavigation?: {
+    position: number;
+    total: number;
+    previous?: CalendarPostData;
+    next?: CalendarPostData;
+    onNavigate: (post: CalendarPostData) => void;
+  };
   onOtherPostUpdated: (post: CalendarPostData) => void;
   userRole: "VIEW_ONLY" | "ADD_CONTENT" | "EDIT_CALENDAR";
   permissions?: readonly TeamPermission[];
@@ -2787,6 +2799,8 @@ const [aiEditFields, setAiEditFields] = useState<string[]>([]);
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [resubmitting, setResubmitting] = useState(false);
+  const navigationBlocked = briefState.dirty || briefState.busy || editingDetails ||
+    savingDetails || reviewSaving || uploading || editingWithAI || aiEditing || resubmitting;
 
   const [draftDetails, setDraftDetails] = useState({
   postDate: "",
@@ -3167,7 +3181,10 @@ caption: draftDetails.caption,
           }}
         >
           <div className={reviewStyles.headerRow}>
-            <div className="flex min-w-0 items-center gap-3">
+            <div className={reviewStyles.postHeading}>
+              <button type="button" onClick={onClose} aria-label="Close post editor" className={reviewStyles.closePost}>
+                <X size={19} strokeWidth={2.5} aria-hidden="true" />
+              </button>
               <div
                 className="
                   flex h-10 w-10
@@ -3278,6 +3295,30 @@ caption: draftDetails.caption,
                   )}
                 </p>
               </div>
+            {postNavigation && (
+              <div className={reviewStyles.postNavigation} role="group" aria-label="Browse posts">
+                <button
+                  type="button"
+                  aria-label="Previous post"
+                  title="Previous post"
+                  disabled={navigationBlocked || !postNavigation.previous}
+                  onClick={() => postNavigation.previous && postNavigation.onNavigate(postNavigation.previous)}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <span aria-hidden="true">{postNavigation.position}/{postNavigation.total}</span>
+                <span className="sr-only">Post {postNavigation.position} of {postNavigation.total}</span>
+                <button
+                  type="button"
+                  aria-label="Next post"
+                  title="Next post"
+                  disabled={navigationBlocked || !postNavigation.next}
+                  onClick={() => postNavigation.next && postNavigation.onNavigate(postNavigation.next)}
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             </div>
 
             <div className={reviewStyles.headerActions}><div className={reviewStyles.headerTools}>
@@ -3290,26 +3331,6 @@ caption: draftDetails.caption,
                 : detailTab === "client" ? <button type="button" disabled={!isApproved} onClick={() => setDetailTab("publishing")} className={reviewStyles.next}>Publishing<span aria-hidden="true">→</span></button>
                 : null}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="
-                flex h-9 w-9
-                flex-shrink-0
-                items-center justify-center
-                rounded-full
-                text-lg
-                transition-all
-                active:scale-95
-              "
-              style={{
-                background: t.pillBg,
-                color: t.textMuted,
-              }}
-            >
-              <X size={18} />
-            </button>
             </div>
           </div>
           {confirmApproval && detailTab === "internal" && <div className={reviewStyles.approvalConfirm}><span>Make this post available for client review? Approval does not publish it.</span><button type="button" onClick={() => setConfirmApproval(false)}>Cancel</button><button type="button" disabled={reviewSaving || briefState.dirty || briefState.busy || editingDetails || savingDetails} onClick={() => saveInternalReview("approve")} className={reviewStyles.feedbackButton}>Confirm approval</button></div>}
@@ -4557,7 +4578,7 @@ caption: draftDetails.caption,
 
                           <span
                             className="
-                            break-words
+                            whitespace-pre-wrap break-words
                             text-xs
                           "
                             style={{
@@ -4748,7 +4769,7 @@ caption: draftDetails.caption,
                 post has actually been scheduled, published, or
                 failed; a post that's never been through that at all
                 shows nothing here. */}
-            {commentAutomationAvailable && canPublish && ["INSTAGRAM", "FACEBOOK"].includes(post.platform) && (
+            {commentAutomationAvailable && canPublish && (["INSTAGRAM", "FACEBOOK"].includes(post.platform) || (tikTokCommentsEnabled && post.platform === "TIKTOK")) && (
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <CommentAutoReplyToggle calendarId={calendarId} postId={post.id} enabled={!!post.commentAutoReplySince}
                   onChange={(_enabled, since) => onUpdated({ ...post, commentAutoReplySince: since })} />
@@ -4921,10 +4942,12 @@ export default function CalendarGrid({
   clientName,
   isOwner = false,
   commentAutomationAvailable = false,
+  tikTokCommentsEnabled = false,
 }: {
   calendarId: string;
   isOwner?: boolean;
   commentAutomationAvailable?: boolean;
+  tikTokCommentsEnabled?: boolean;
   planStatus: string;
   initialPosts: CalendarPostData[];
   userRole: "VIEW_ONLY" | "ADD_CONTENT" | "EDIT_CALENDAR";
@@ -5188,6 +5211,11 @@ export default function CalendarGrid({
     return true;
   }), [posts, stageFilter, searchQuery, platformFilter, statusFilter, typeFilter, categoryFilter, contentFilter]);
 
+  const orderedPosts = useMemo(() => [...filteredPosts].sort(
+    (a, b) => new Date(a.postDate).getTime() - new Date(b.postDate).getTime()
+  ), [filteredPosts]);
+  const selectedPostIndex = selectedPost ? orderedPosts.findIndex(post => post.id === selectedPost.id) : -1;
+
   const activeFilterCount = [
     stageFilter !== "all",
     platformFilter !== "ALL",
@@ -5346,24 +5374,6 @@ export default function CalendarGrid({
 
       <div className={contentStyles.compactHeader}>
         <div className={contentStyles.calendarHeading}>
-          {viewMode !== "calendar" && (
-            <p
-              className="
-                mb-0.5
-                text-[8px]
-                font-bold
-                uppercase
-                tracking-[0.14em]
-                sm:text-[9px]
-              "
-              style={{
-                color: t.textFaint,
-              }}
-            >
-              Content calendar
-            </p>
-          )}
-
           <h2
             className="
               truncate
@@ -5388,11 +5398,11 @@ export default function CalendarGrid({
         </div>
 
         <div className={contentStyles.calendarActions}>
-          {(permissions ? permissions.includes("ai.generate") : userRole === "EDIT_CALENDAR") && <button type="button" className={contentStyles.aiShortcut} onClick={() => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "generate" } }))}><Sparkles size={15}/><span>Generate calendar</span><small>~2 min</small></button>}
+          {(permissions ? permissions.includes("ai.generate") : userRole === "EDIT_CALENDAR") && <button type="button" className={contentStyles.aiShortcut} aria-label="Generate calendar" title="Generate calendar" onClick={() => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "generate" } }))}><Sparkles size={15}/><span>Generate</span></button>}
           <label className={contentStyles.previewControl}><span className="sr-only">Preview</span><select aria-label="Preview calendar or social channel" value={viewMode} onChange={event => { setViewMode(event.target.value as typeof viewMode); setPlatformFilter("ALL"); }}>{([['calendar','Calendar'],['instagram','Instagram'],['tiktok','TikTok'],['linkedin','LinkedIn'],['facebook','Facebook'],['x','X']] as const).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <div className={contentStyles.calendarOptions}><button type="button" className={contentStyles.optionsTrigger} onClick={() => setToolbarOptionsOpen(true)} aria-haspopup="dialog" aria-expanded={toolbarOptionsOpen}><SlidersHorizontal size={15}/>Options<ChevronDown size={14}/></button><CalendarFilterPanel mobile={isMobileLayout} open={toolbarOptionsOpen} onClose={() => setToolbarOptionsOpen(false)} label="Calendar options"><div className={contentStyles.calendarOptionsBody}><p className={contentStyles.optionsIntro}>Manage publishing, import content and choose your appearance.</p>
+          <div className={contentStyles.calendarOptions}><button type="button" className={contentStyles.optionsTrigger} onClick={() => setToolbarOptionsOpen(true)} aria-haspopup="dialog" aria-expanded={toolbarOptionsOpen} aria-label="Calendar options" title="Calendar options"><Ellipsis size={18} aria-hidden="true"/></button><CalendarFilterPanel mobile={isMobileLayout} open={toolbarOptionsOpen} onClose={() => setToolbarOptionsOpen(false)} label="Calendar options"><div className={contentStyles.calendarOptionsBody}>
           <AutoPublishToggle compact calendarId={calendarId} canManage={isOwner || (permissions ? permissions.includes("publishing.manage") : userRole === "EDIT_CALENDAR")} />
-          {userRole === "EDIT_CALENDAR" && <ImportCalendar calendarId={calendarId} theme={theme} onImported={(importedPosts, firstDate) => {
+          {userRole === "EDIT_CALENDAR" && <ImportCalendar calendarId={calendarId} theme={theme} onReturnToCalendar={() => setToolbarOptionsOpen(false)} onImported={(importedPosts, firstDate) => {
             setPosts(importedPosts.map(normalize));
             clearFilters();
             if (firstDate) {
@@ -5406,28 +5416,48 @@ export default function CalendarGrid({
         </div>
       </div>
 
-      <button type="button" className={contentStyles.mobileFilterToggle} onClick={() => setFilterOpen(open => !open)} aria-expanded={filterOpen} aria-controls="calendar-filter-controls"><SlidersHorizontal size={15}/> Filters & search {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}</button>
-      {/* =====================================================
-          SMART FILTER / SEARCH BAR
-          ===================================================== */}
+      <div className={contentStyles.periodToolbar}>
+        {viewMode === "calendar" && <>
+            <label className={contentStyles.mobilePeriodSelect}><span className="sr-only">Calendar view</span><select value={calendarPeriod} onChange={event => changeCalendarPeriod(event.target.value as "day" | "week" | "month")}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
+            <div className={contentStyles.periodSelector} role="group" aria-label="Calendar view">
+              {(["day", "week", "month"] as const).map(period => <button key={period} type="button" aria-pressed={calendarPeriod === period} onClick={() => changeCalendarPeriod(period)}>{period === "day" ? "Day" : period === "week" ? "Week" : "Month"}</button>)}
+            </div>
+            <div className={contentStyles.periodNavigation} role="group" aria-label="Calendar date navigation">
+              <button type="button" aria-label={`Previous ${calendarPeriod}`} onClick={() => goToPeriod(-1)}>
+                <ChevronLeft size={20} aria-hidden="true" />
+              </button>
+              <label className={contentStyles.periodDate}>
+                <span aria-live="polite" aria-atomic="true" title={periodLabel}>{periodLabel}</span>
+                <input
+                  type={calendarPeriod === "month" ? "month" : "date"}
+                  value={calendarPeriod === "month" ? monthInputValue : `${year}-${String(month + 1).padStart(2,"0")}-${String(currentMonth.getDate()).padStart(2,"0")}`}
+                  onChange={event => {
+                    if (!event.target.value) return;
+                    const [y, m, d = 1] = event.target.value.split("-").map(Number);
+                    setCurrentMonth(new Date(y, m - 1, d));
+                  }}
+                  aria-label={calendarPeriod === "month" ? "Choose month" : "Choose date"}
+                />
+              </label>
+              <button type="button" aria-label={`Next ${calendarPeriod}`} onClick={() => goToPeriod(1)}>
+                <ChevronRight size={20} aria-hidden="true" />
+              </button>
+            </div>
+        </>}
+        <div className={contentStyles.periodTools}>
+          {viewMode === "calendar" && <button type="button" onClick={jumpToToday} aria-label="Go to today" title="Today" className={contentStyles.toolbarIcon}><LocateFixed size={16} aria-hidden="true"/></button>}
+          <button type="button" onClick={() => setFilterOpen(true)} aria-label={`Search and filter posts${activeFilterCount ? `, ${activeFilterCount} active` : ""}`} title="Search and filter posts" aria-haspopup="dialog" aria-expanded={filterOpen} data-active={filtersActive || undefined} className={contentStyles.toolbarIcon}>
+            <SlidersHorizontal size={17} aria-hidden="true"/>
+            {activeFilterCount > 0 && <span aria-hidden="true" className={contentStyles.filterCount}>{activeFilterCount}</span>}
+          </button>
+        </div>
+      </div>
       <CalendarFilterPanel mobile={isMobileLayout} open={filterOpen} onClose={() => setFilterOpen(false)}>
       <div
         id="calendar-filter-controls"
-        className={`${contentStyles.filterBar} ${filterOpen ? contentStyles.mobileFiltersOpen : ""}`}
-        style={{
-          background:
-            theme === "dark"
-              ? "rgba(255,255,255,0.028)"
-              : "rgba(0,0,0,0.018)",
-          borderColor: t.cardBorder,
-          boxShadow:
-            theme === "dark"
-              ? "0 12px 40px rgba(0,0,0,0.12)"
-              : "0 12px 40px rgba(0,0,0,0.045)",
-        }}
+        className={contentStyles.findPanel}
       >
-        <div className={contentStyles.mobileFilterSheetHeading}><strong>Find your content</strong><button type="button" onClick={() => setFilterOpen(false)} aria-label="Close filters">×</button></div>
-        <div className={contentStyles.mobileFilterRow}>
+        <div className={contentStyles.findFields}>
           <div
             className="
               flex min-w-0 flex-1 items-center gap-2.5
@@ -5483,101 +5513,6 @@ export default function CalendarGrid({
           <select className={contentStyles.stageSelect} aria-label="Filter by workflow stage" value={stageFilter} onChange={event => setStageFilter(event.target.value as CalendarStageFilter)}>{([
             { id: "all", label: "All stages" }, { id: "internal", label: "Internal review" }, { id: "client", label: "Client review" }, { id: "publishing", label: "Publishing" },
           ] as const).map(item => <option key={item.id} value={item.id}>{item.label} ({posts.filter(post => matchesCalendarStage(post, item.id)).length})</option>)}</select>
-          {viewMode === "calendar" && (
-            <>
-              <label className={contentStyles.monthPicker}
-                style={{
-                  background: t.inputBg,
-                  borderColor: t.inputBorder,
-                }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-4 w-4 flex-shrink-0"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <rect x="3" y="4" width="18" height="17" rx="3" />
-                  <path d="M8 2.5v4M16 2.5v4M3 9h18" strokeLinecap="round" />
-                </svg>
-                <span className={contentStyles.mobileMonthLabel} aria-hidden="true">{currentMonth.toLocaleDateString("en-US",{month:"short",...(calendarPeriod === "month" ? {year:"numeric" as const} : {day:"numeric" as const})})}</span>
-                <input
-                  type={calendarPeriod === "month" ? "month" : "date"}
-                  value={calendarPeriod === "month" ? monthInputValue : `${year}-${String(month + 1).padStart(2,"0")}-${String(currentMonth.getDate()).padStart(2,"0")}`}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    const [y, m, d = 1] = e.target.value.split("-").map(Number);
-                    setCurrentMonth(new Date(y, m - 1, d));
-                  }}
-                  aria-label={calendarPeriod === "month" ? "Choose month" : "Choose date"}
-                  className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none"
-                  style={{ color: t.text }}
-                />
-              </label>
-
-              <button
-                type="button"
-                onClick={jumpToToday}
-                className="
-                  h-10 rounded-xl border px-3 text-[11px]
-                  font-semibold transition-all active:scale-[0.98]
-                "
-                style={{
-                  background: t.pillBg,
-                  borderColor: t.inputBorder,
-                  color: t.textMuted,
-                }}
-              >
-                Today
-              </button>
-            </>
-          )}
-
-          {!isMobileLayout && <button
-            type="button"
-            aria-label="Filters"
-            onClick={() => setFilterOpen((open) => !open)}
-            aria-expanded={filterOpen}
-            className="
-              flex h-10 items-center justify-center gap-2
-              rounded-xl border px-3.5 text-xs font-semibold
-              transition-all active:scale-[0.98]
-            "
-            style={{
-              background: filterOpen || filtersActive
-                ? "rgba(36,120,255,0.10)"
-                : t.pillBg,
-              borderColor: filterOpen || filtersActive
-                ? "rgba(36,120,255,0.35)"
-                : t.inputBorder,
-              color: filterOpen || filtersActive
-                ? "#2478FF"
-                : t.textMuted,
-            }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-            >
-              <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
-            </svg>
-            <span className={contentStyles.filterText}>Filters</span>
-            {activeFilterCount > 0 && (
-              <span
-                className="
-                  flex h-5 min-w-5 items-center justify-center
-                  rounded-full px-1.5 text-[9px] font-bold text-white
-                "
-                style={{ background: "#2478FF" }}
-              >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>}
         </div>
 
         {filterOpen && (
@@ -5741,14 +5676,13 @@ export default function CalendarGrid({
             </div>
           </div>
         )}
-        <div className={contentStyles.mobileFilterFooter}><button type="button" onClick={clearFilters}>Clear filters</button><button type="button" onClick={() => setFilterOpen(false)}>Show results</button></div>
+        <div className={contentStyles.findFooter}><button type="button" onClick={clearFilters}>Clear all</button><button type="button" onClick={() => setFilterOpen(false)}>Show results</button></div>
       </div>
 
       </CalendarFilterPanel>
       {filtersActive && (
         <div className="
-          mb-4 flex flex-wrap items-center gap-2
-          sm:mb-5
+          mb-2 flex flex-wrap items-center gap-2
         ">
           <span
             className="text-[10px] font-semibold"
@@ -5844,25 +5778,6 @@ export default function CalendarGrid({
 
       {viewMode === "calendar" && (
         <>
-          {/* =====================================================
-          DESKTOP / TABLET CALENDAR
-          ===================================================== */}
-
-          <div className={contentStyles.periodToolbar}>
-            <label className={contentStyles.mobilePeriodSelect}><span className="sr-only">Calendar view</span><select value={calendarPeriod} onChange={event => changeCalendarPeriod(event.target.value as "day" | "week" | "month")}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
-            <div className={contentStyles.periodSelector} role="group" aria-label="Calendar view">
-              {(["day", "week", "month"] as const).map(period => <button key={period} type="button" aria-pressed={calendarPeriod === period} onClick={() => changeCalendarPeriod(period)}>{period === "day" ? "Day" : period === "week" ? "Week" : "Month"}</button>)}
-            </div>
-            <div className={contentStyles.periodNavigation} role="group" aria-label="Calendar date navigation">
-              <button type="button" aria-label={`Previous ${calendarPeriod}`} onClick={() => goToPeriod(-1)}>
-                <ChevronLeft size={20} aria-hidden="true" />
-              </button>
-              <span aria-live="polite" aria-atomic="true">{periodLabel}</span>
-              <button type="button" aria-label={`Next ${calendarPeriod}`} onClick={() => goToPeriod(1)}>
-                <ChevronRight size={20} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
           {isMobileLayout && calendarPeriod === "week" && <div className={contentStyles.weekStrip} aria-label="Select a day this week">
             {weekDates.map(date => <button key={date.getTime()} type="button" aria-pressed={date.toDateString() === currentMonth.toDateString()} aria-label={date.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"})} onClick={() => setCurrentMonth(date)}><span>{date.toLocaleDateString("en-US",{weekday:"short"})}</span><strong>{date.getDate()}</strong><small>{postsForDate(date).length || "·"}</small></button>)}
           </div>}
@@ -6180,6 +6095,7 @@ export default function CalendarGrid({
       {addingDate && (
         <AddPostPanel
           commentAutomationAvailable={commentAutomationAvailable}
+          tikTokCommentsEnabled={tikTokCommentsEnabled}
           canUpload={!permissions || permissions.includes("creatives.upload")}
           calendarId={calendarId}
           date={addingDate}
@@ -6202,11 +6118,22 @@ export default function CalendarGrid({
       {selectedPost && (
         <PostDetailPanel
           commentAutomationAvailable={commentAutomationAvailable}
+          tikTokCommentsEnabled={tikTokCommentsEnabled}
           key={selectedPost.id}
           initialReview={linkedReview}
           calendarId={calendarId}
           post={selectedPost}
           posts={posts}
+          postNavigation={selectedPostIndex >= 0 && orderedPosts.length > 1 ? {
+            position: selectedPostIndex + 1,
+            total: orderedPosts.length,
+            previous: orderedPosts[selectedPostIndex - 1],
+            next: orderedPosts[selectedPostIndex + 1],
+            onNavigate: (post) => {
+              setLinkedReview(null);
+              setSelectedPost(post);
+            },
+          } : undefined}
           onOtherPostUpdated={updated => setPosts(previous => previous.map(item => item.id === updated.id ? normalize(updated) : item))}
           userRole={userRole}
           permissions={permissions}
@@ -6227,7 +6154,7 @@ export default function CalendarGrid({
               )
             );
 
-            setSelectedPost(safe);
+            setSelectedPost(current => current?.id === safe.id ? safe : current);
           }}
         />
       )}

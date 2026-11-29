@@ -112,7 +112,7 @@ async function fetchHtml(startUrl: URL) {
       });
     } catch (error) {
       if (error instanceof Error && error.name === "TimeoutError") throw new Error("That website took too long to respond. Try again shortly.");
-      throw error;
+      throw new Error("Showwork couldn't reach that website. Check the address and try again, or upload a document.");
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("location");
@@ -120,7 +120,15 @@ async function fetchHtml(startUrl: URL) {
       current = new URL(location, current);
       continue;
     }
-    if (!response.ok) throw new Error(`A website page returned HTTP ${response.status}.`);
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(`The website denied access (HTTP ${response.status}). Try a public About or Services page, or upload a document.`);
+      }
+      if (response.status === 404) {
+        throw new Error("The website page wasn't found (HTTP 404). Check the address or try its homepage.");
+      }
+      throw new Error(`The website returned HTTP ${response.status}. Try again shortly or use another public page.`);
+    }
     const contentType = response.headers.get("content-type") ?? "";
     if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) throw new Error("That website page is not HTML content.");
     return { url: current, html: await readLimited(response) };

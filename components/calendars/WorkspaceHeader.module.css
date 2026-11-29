@@ -13,6 +13,19 @@
 .client { display: inline-flex; align-items: center; gap: 7px; min-height: 37px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 10px; color: #c9def9; background: #ffffff08; font-size: 11px; font-weight: 500; transition: background .18s,color .18s; }.client:hover { background: #ffffff16; color: #fff; }
 .create { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px; border: 1px solid #fff7; border-radius: 11px; background: linear-gradient(125deg,#f4f8ff,#deebff); color: #2863a8; font-size: 11px; font-weight: 600; box-shadow: 0 5px 13px -7px #08224660,inset 0 1px 0 #fff; transition: box-shadow .18s,background .18s; }.create:hover { background: #fff; box-shadow: 0 7px 18px -8px #08224680; }
 .settingsTrigger { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 11px; border: 1px solid #ffffff25; border-radius: 11px; background: #ffffff0c; color: #c8defa; font-size: 11px; font-weight: 500; transition: color .18s,background .18s; }.settingsTrigger:hover,.settingsOpen { color: #fff; background: #ffffff1c; border-color: #ffffff40; }
+.settingsAnchor { position:relative; flex-shrink:0; }
+.settingsPanel { position:absolute; inset-block-start:calc(100% + 10px); inset-inline-end:0; width:min(320px,calc(100vw - 32px)); }
+@media (max-width:1023px) {
+  .settingsAnchor { position:static; }
+  .settingsPanel {
+    inset-block-start:calc(100% + 6px);
+    inset-inline-end:max(12px,env(safe-area-inset-right));
+    width:min(320px,calc(100% - max(12px,env(safe-area-inset-right)) - max(12px,env(safe-area-inset-left))));
+    max-height:calc(100dvh - 90px - env(safe-area-inset-bottom));
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+}
 .header a:focus-visible,.header button:focus-visible { outline: 2px solid #b3d2ff; outline-offset: 3px; }
 @media (max-width:1100px) { .inner { gap: 11px; padding: 0 18px; }.back > span { display: none; }.client { padding: 0 10px; }.location { font-size: 10px; padding: 6px 9px; } }
 @media (max-width:1023px) { .actions,.location { display: none; }.mobileSection { display: inline; }.desktopSection { display: none; }.inner { gap: 12px; }.divider { display: none; }.name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

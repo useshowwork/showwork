@@ -1,3 +1,4 @@
+import {formatImportedRow} from '../calendarImport/formatting';
 import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { trialPaidAiNotice, trialContentDraftCost, WORKSPACE_TRIAL_MAX_DRAFTS, WORKSPACE_TRIAL_INSTRUCTION_LIMIT } from "../contentWorkspaceEntitlements";
 import { channelNames, recordWorkspaceNotice } from "../workspaceNotifications";
@@ -311,7 +312,7 @@ export function createCanonicalApplicationActions(deps:{database:OwnershipDataba
    const rows=(await tx.query(`SELECT p.*,COALESCE((SELECT jsonb_agg(jsonb_build_object('label',label,'value',value)) FROM "CalendarPostCustomField" f WHERE f."postId"=p.id),'[]'::jsonb) AS "customFields" FROM "CalendarPost" p WHERE "calendarId"=$1`,[calendarId])).rows;
    const duplicates=duplicateIndex(rows as ExistingPost[],input.options.timezone),postIds:string[]=[],skipped:string[]=[];let firstDate:string|null=null;
    const scoped={transaction:<T>(fn:(t:OwnershipTransaction)=>Promise<T>)=>fn(tx)},actions=createCanonicalApplicationActions({...deps,database:scoped});
-   for(const row of input.rows){const iso=rowIssues(row,input.options).iso!;
+   for(const rawRow of input.rows){const row=formatImportedRow(rawRow),iso=rowIssues(row,input.options).iso!;
     for(const platform of parsePlatforms(row.platform)){
      const candidate={...row,id:row.id,postDate:iso,platform} as ExistingPost;
      if(duplicates.exact(candidate)){skipped.push(row.id+':'+platform);continue;}

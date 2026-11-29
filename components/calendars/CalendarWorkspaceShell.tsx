@@ -298,7 +298,7 @@ export default function CalendarWorkspaceShell({
   const trialCredits = showTrialCredits && calendarId && (
     <EngageReplyAllowance calendarId={calendarId} engage={product === "engage"} sidebar canSubscribe={canViewBilling} />
   );
-  const sidebar = <>
+  const sidebar = (mobile = false) => <>
     <nav className={`${menuStyles.navigation} ${product === "engage" ? menuStyles.engageNavigation : ""}`} aria-label="Workspace sections">
       {nav.map(cluster => <div key={cluster.label} className={menuStyles.cluster} data-featured={cluster.featured || undefined}>
         <div className={menuStyles.clusterHeading}><p>{cluster.label}</p>{cluster.featured && <Sparkles size={12} aria-hidden="true"/>}</div>
@@ -311,9 +311,13 @@ export default function CalendarWorkspaceShell({
       </div>)}
     </nav>
     <div className={menuStyles.footer}>
-      {canViewBilling && <Link href={billingHref} className={menuStyles.helpLink}><CreditCard size={16} aria-hidden="true" /><span>Billing</span><ArrowUpRight className="h-3.5 w-3.5" /></Link>}
-      <a href="/help/workspace" target="_blank" rel="noopener noreferrer" className={menuStyles.helpLink}><CircleHelp size={16}/><span>Help & guides</span><span className="sr-only"> (opens in a new tab)</span><ArrowUpRight className="h-3.5 w-3.5"/></a>
-      {clientUrl && active.id !== "access" && <a href={clientUrl} target="_blank" rel="noopener noreferrer" className={menuStyles.clientLink}><span className={menuStyles.clientIcon}><PanelsTopLeft size={17}/></span><span><strong>Preview client page</strong><small>See what your client sees</small></span><ArrowUpRight/></a>}
+      <div className={menuStyles.footerLinks}>
+        {canViewBilling && <Link href={billingHref} className={menuStyles.helpLink}><CreditCard size={15} aria-hidden="true"/><span>Billing</span></Link>}
+        <a href="/help/workspace" target="_blank" rel="noopener noreferrer" className={menuStyles.helpLink}><CircleHelp size={15} aria-hidden="true"/><span>Help & guides</span><span className="sr-only"> (opens in a new tab)</span></a>
+        {clientUrl && active.id !== "access" && <a href={clientUrl} target="_blank" rel="noopener noreferrer" className={menuStyles.helpLink}><PanelsTopLeft size={15} aria-hidden="true"/><span>Client preview</span><span className="sr-only"> (opens in a new tab)</span></a>}
+        {mobile && <Link href="/dashboard/calendars" className={menuStyles.helpLink}><ArrowLeft size={15} aria-hidden="true"/><span>All workspaces</span></Link>}
+      </div>
+      {trialCredits}
       {publishAction}
     </div>
   </>;
@@ -338,7 +342,7 @@ export default function CalendarWorkspaceShell({
         </div>
       </header>
       <MobileDrawer motion="slide" placement={mobileSheet === "more" ? "left" : "bottom"} open={mobileOpen} onClose={() => { setMobileOpen(false); if (tourId && window.innerWidth < 1024) window.dispatchEvent(new Event("showwork-workspace-tour-dismiss")); }} label={mobileSheet === "ai" ? "AI Studio" : "Showwork navigation"} heading={mobileSheet === "more" ? <ShowworkLogo tone="white" width={120} /> : undefined} panelClassName={mobileSheet === "more" ? `${menuStyles.navigationDrawer} ${product === "engage" ? menuStyles.engageDrawer : ""}` : menuStyles.mobilePanel} className={mobileSheet === "more" ? "bg-[#123568] text-white" : "bg-white text-slate-800"}>
-        {tourId || mobileSheet === "more" ? <><div className={menuStyles.drawerBrand}><p>{clientName}</p></div>{sidebar}<Link href="/dashboard/calendars" className={menuStyles.helpLink}><ArrowLeft size={16}/>All workspaces</Link>{trialCredits}</> : <div className={menuStyles.sheetBody}>
+        {tourId || mobileSheet === "more" ? <><div className={menuStyles.drawerBrand}><p>{clientName}</p></div>{sidebar(true)}</> : <div className={menuStyles.sheetBody}>
           {mobileSheet === "ai" && <p className={menuStyles.sheetIntro}>Build your knowledge, explore ideas and create content.</p>}
           <nav aria-label={mobileSheet === "ai" ? "AI Studio tools" : "More workspace sections"} className={menuStyles.sheetGrid}>
             {(mobileSheet === "ai" ? aiSections : moreSections).map(item => <button key={item.id} onClick={() => select(item.id)} aria-current={item.id === active.id ? "page" : undefined} data-section={item.id} className={menuStyles.sheetItem}><span className={menuStyles.iconWell}><SectionIcon name={item.id} className="h-5 w-5"/></span><span className={menuStyles.sheetLabel}>{item.label}</span><ChevronRight size={14} className={menuStyles.sheetChevron} aria-hidden="true"/>{item.id === active.id && <span className={menuStyles.sheetActive}>You’re here</span>}</button>)}
@@ -361,7 +365,7 @@ export default function CalendarWorkspaceShell({
               aria-label={sidebarCollapsed ? "Expand workspace menu" : "Collapse workspace menu"} title={sidebarCollapsed ? "Expand workspace menu" : "Collapse workspace menu"}
               className={menuStyles.collapseButton}>{sidebarCollapsed ? <ChevronsRight size={16} aria-hidden="true"/> : <ChevronsLeft size={16} aria-hidden="true"/>}</button>
           </div>
-          <div id="workspace-desktop-navigation" className="flex min-h-0 flex-1 flex-col">
+          <div id="workspace-desktop-navigation" className={menuStyles.railBody}>
             {sidebarCollapsed ? <>
               <nav aria-label="Workspace sections" className={menuStyles.iconNavigation}>
                 {nav.map(cluster => <div key={cluster.label} className={menuStyles.iconCluster}>
@@ -377,8 +381,8 @@ export default function CalendarWorkspaceShell({
                   className={menuStyles.collapsedAction}><ArrowUpRight className="h-5 w-5" /></a>
               </div>}
               {publishAction && <div className={menuStyles.collapsedFooter}><button type="button" onClick={toggleSidebar} title="Publishing actions" aria-label="Expand menu for publishing actions" className={menuStyles.collapsedAction}><SectionIcon name="publish" className="h-5 w-5"/></button></div>}
-            </> : sidebar}
-            {trialCredits}
+              {trialCredits}
+            </> : sidebar()}
           </div>
         </aside>
 

@@ -188,6 +188,7 @@ export default function BusinessKnowledgeCard({
   const [uploadFile, setUploadFile] = useState<{ index: number; total: number; name: string } | null>(null);
   const [refreshingWebsiteId, setRefreshingWebsiteId] = useState<string | null>(null);
   const [websiteStatus, setWebsiteStatus] = useState<{ id: string; message: string; failed?: boolean } | null>(null);
+  const [websiteError, setWebsiteError] = useState<string | null>(null);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [addingWebsite, setAddingWebsite] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
@@ -357,6 +358,7 @@ if (presignContentType.includes("application/json")) {
     if (source) setRefreshingWebsiteId(source.id);
     else setAddingWebsite(true);
     setWebsiteStatus(null);
+    if (!source) setWebsiteError(null);
     setError(null);
     try {
       const response = await calendarMutationFetch(`/api/calendars/${calendarId}/business-documents/website`, {
@@ -387,7 +389,7 @@ if (presignContentType.includes("application/json")) {
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not read that website.";
       if (source) setWebsiteStatus({ id: source.id, message: `${message} Your last saved version is still available.`, failed: true });
-      else setError(message);
+      else setWebsiteError(message);
     } finally {
       setAddingWebsite(false);
       setRefreshingWebsiteId(null);
@@ -543,6 +545,7 @@ if (presignContentType.includes("application/json")) {
         <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading || addingWebsite || !canEdit} className={knowledgeStyles.upload}><span className={knowledgeStyles.uploadIcon}><UploadCloud size={24}/></span><strong>{uploading ? `Uploading ${uploadPercent}% & reading…` : "Upload documents"}</strong><span>PDF · Word · Excel · CSV · Text</span></button>
         <div className={knowledgeStyles.or}><span/>or<span/></div>
         <form onSubmit={event => void addWebsite(event)} className={knowledgeStyles.websiteForm}><label htmlFor={`knowledge-website-${calendarId}`}>Website address</label><div><Globe2 size={15}/><input id={`knowledge-website-${calendarId}`} type="text" inputMode="url" placeholder="yourbusiness.com" value={websiteUrl} onChange={event => setWebsiteUrl(event.target.value)} disabled={addingWebsite || uploading || !canEdit}/></div><button type="submit" disabled={addingWebsite || !!refreshingWebsiteId || uploading || !canEdit || !websiteUrl.trim()}>{addingWebsite ? "Reading website…" : "Add website"}<Plus size={14}/></button><p>Use your business website or a page about your services.</p></form>
+          {websiteError && <p role="alert" className={`${knowledgeStyles.error} col-span-full`}>{websiteError}</p>}
         {uploadFile && <p role="status" className={knowledgeStyles.uploadProgress}>File {uploadFile.index} of {uploadFile.total} · {uploadFile.name}</p>}
       </aside>
       <details className={knowledgeStyles.sourcesDisclosure}>
