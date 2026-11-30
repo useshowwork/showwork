@@ -1,0 +1,25 @@
+node_modules
+.next
+.next-dev
+.media-bin
+dist-worker*
+.git
+.gitignore
+.DS_Store
+._*
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Exclude all lockfiles
+package-lock.json
+bun.lock
+bun.lockb
+yarn.lock
+pnpm-lock.yaml
+
+# Never bake local .env secrets into the Docker image (pass via --env-file .env at runtime)
+.env
+.env.*
+!.env.example
