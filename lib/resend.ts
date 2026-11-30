@@ -3,7 +3,13 @@ import { CONTENT_WORKSPACE_PLANS } from "@/lib/contentWorkspaceEntitlements";
 import { Resend } from "resend";
 import {nativeApplicationContext} from '@/lib/publishing/nativeApplicationContext';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resendClient: Resend | null = null;
+function getResend(): Resend {
+  if (!resendClient) {
+    resendClient = new Resend(process.env.RESEND_API_KEY);
+  }
+  return resendClient;
+}
 
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL ?? "https://useshowwork.com";
@@ -26,7 +32,7 @@ const SHOWWORK_LOGO_URL =
 const CREATIVO_LOGO_URL =
   "https://useshowwork.com/images/logo/creativo.png";
 
-type EmailPayload = Parameters<typeof resend.emails.send>[0];
+type EmailPayload = Parameters<Resend["emails"]["send"]>[0];
 
 /**
  * Central email sender.
@@ -36,7 +42,7 @@ type EmailPayload = Parameters<typeof resend.emails.send>[0];
 async function sendEmail(input: EmailPayload, idempotencyKey?: string, transport?: NonNullable<ReturnType<typeof nativeApplicationContext>>["notify"]) {
   const scoped=nativeApplicationContext();
   if(scoped&&!scoped.notify&&!transport)throw Error('EXPLICIT_NOTIFICATION_PORT_REQUIRED');
-  const { data, error } = transport ? await transport(input as unknown as Record<string,unknown>,idempotencyKey) : scoped?await scoped.notify!(input as unknown as Record<string,unknown>,idempotencyKey):await resend.emails.send(input, idempotencyKey ? { idempotencyKey } : undefined);
+  const { data, error } = transport ? await transport(input as unknown as Record<string,unknown>,idempotencyKey) : scoped?await scoped.notify!(input as unknown as Record<string,unknown>,idempotencyKey):await getResend().emails.send(input, idempotencyKey ? { idempotencyKey } : undefined);
 
   if (error) {
     console.error("[Showwork email] Resend send failed", {
