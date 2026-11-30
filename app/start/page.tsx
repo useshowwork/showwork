@@ -15,13 +15,6 @@ import {
 import { useRouter } from "next/navigation";
 import { putFileWithProgress } from "@/lib/uploadClient";
 import Link from "next/link";
-import { Plus_Jakarta_Sans } from "next/font/google";
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-jakarta",
-});
 
 /* -------------------------------------------------------------------------- */
 /* Brand                                                                      */
@@ -957,9 +950,9 @@ export default function StartPage() {
   if (phase === "uploading" || phase === "done") {
     return (
       <main
-        className={`${jakarta.variable} min-h-screen bg-[#0A0A0A] text-white`}
+        className="min-h-screen bg-[#0A0A0A] text-white"
         style={{
-          fontFamily: "var(--font-jakarta)",
+          fontFamily: "var(--font-sans)",
         }}
       >
         <div className="mx-auto flex min-h-screen w-full max-w-4xl items-center px-5 py-12 sm:px-8">
@@ -1157,9 +1150,9 @@ export default function StartPage() {
   if (phase === "auth" || phase === "verify") {
     return (
       <main
-        className={`${jakarta.variable} min-h-screen bg-[#F7F7F5] text-[#0A0A0A]`}
+        className="min-h-screen bg-[#F7F7F5] text-[#0A0A0A]"
         style={{
-          fontFamily: "var(--font-jakarta)",
+          fontFamily: "var(--font-sans)",
         }}
       >
         <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-6 sm:px-8">
@@ -1423,9 +1416,9 @@ export default function StartPage() {
 
   return (
     <main
-      className={`${jakarta.variable} min-h-screen bg-[#F7F7F5] text-[#0A0A0A]`}
+      className="min-h-screen bg-[#F7F7F5] text-[#0A0A0A]"
       style={{
-        fontFamily: "var(--font-jakarta)",
+        fontFamily: "var(--font-sans)",
       }}
     >
       <header className="sticky top-0 z-40 border-b border-black/[0.07] bg-[#F7F7F5]/95">
