@@ -22,6 +22,7 @@ import {
 } from "@/lib/instagram";
 
 import { completeInstagramConnection } from "@/lib/instagramConnection";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 const COOKIE = "showwork_instagram_legacy_selection";
 
@@ -110,7 +111,7 @@ async function invoke(
 
   if (
     request.method === "POST" &&
-    request.headers.get("origin") !== request.nextUrl.origin
+    !isSameRequestOrigin(request)
   ) {
     return NextResponse.json(
       {
