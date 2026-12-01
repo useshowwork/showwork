@@ -110,20 +110,32 @@ export async function getCollaboratorCount(
  * Ensures the creator has a usage row.
  */
 export async function getOrCreateContentWorkspaceUsage(creatorId: string, skipCycleReset = false, database: Prisma.TransactionClient = db) {
-  const usage = await database.contentWorkspaceUsage.upsert({
-    where: {
-      creatorId,
-    },
-    create: {
-      creatorId,
-      cycleStart: new Date(),
-      storageBytes: 0,
-      storageReservedBytes: 0,
-      aiGenerationsUsed: 0,
-      aiRegenerationsUsed: 0,
-    },
-    update: {},
-  });
+  let usage;
+  try {
+    usage = await database.contentWorkspaceUsage.upsert({
+      where: {
+        creatorId,
+      },
+      create: {
+        creatorId,
+        cycleStart: new Date(),
+        storageBytes: 0,
+        storageReservedBytes: 0,
+        aiGenerationsUsed: 0,
+        aiRegenerationsUsed: 0,
+      },
+      update: {},
+    });
+  } catch (err) {
+    if (
+      (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") ||
+      (typeof err === "object" && err !== null && "code" in err && (err as { code?: unknown }).code === "P2002")
+    ) {
+      usage = await database.contentWorkspaceUsage.findUniqueOrThrow({ where: { creatorId } });
+    } else {
+      throw err;
+    }
+  }
   if (skipCycleReset) return usage;
   const cycleStart = currentAiCycleStart(usage.cycleStart);
   if (cycleStart.getTime() !== usage.cycleStart.getTime()) {
