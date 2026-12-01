@@ -7,6 +7,7 @@ import { getCurrentCreator } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canAccessCalendarById, getCalendarRole } from "@/lib/calendarPermissions";
 import { validateWhatsAppConnection, whatsappConfigured, whatsappRequest } from "@/lib/socialMessaging/whatsapp";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 export const maxDuration = 60;
 type Context = { params: Promise<{ id: string }> };
@@ -29,6 +30,7 @@ export async function GET(_req: NextRequest, { params }: Context) {
   return NextResponse.json({ configured: whatsappConfigured(), connection });
 }
 export async function POST(req: NextRequest, { params }: Context) {
+  if (!isSameRequestOrigin(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { id } = await params;
   const denied = await owner(id);
   if (denied) return denied;
@@ -72,7 +74,8 @@ export async function POST(req: NextRequest, { params }: Context) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not connect WhatsApp." }, { status: 400 });
   }
 }
-export async function DELETE(_req: NextRequest, { params }: Context) {
+export async function DELETE(req: NextRequest, { params }: Context) {
+  if (!isSameRequestOrigin(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { id } = await params;
   const denied = await owner(id);
   if (denied) return denied;

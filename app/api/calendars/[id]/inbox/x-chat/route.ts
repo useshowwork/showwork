@@ -6,6 +6,7 @@ import { canAccessCalendarById } from "@/lib/calendarPermissions";
 import { chatConnection, chatConversations, hasRecentXInbound, chatRequest, encryptedSendBody, participantForConversation, publicKeys, XChatError } from "@/lib/xChat/provider";
 
 import { syncXChatLeads } from "@/lib/xChat/leads";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 export const maxDuration = 60;
 const json = (value: unknown, status = 200) => NextResponse.json(value, { status, headers: { "Cache-Control": "no-store, private", "Pragma": "no-cache" } });
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest, context: Context) {
 export async function POST(req: NextRequest, context: Context) {
   try {
     // This endpoint never accepts PINs, private keys or plaintext message fields.
-    if (req.headers.get("origin") !== req.nextUrl.origin) throw new XChatError("Invalid request origin.", 403);
+    if (!isSameRequestOrigin(req)) throw new XChatError("Invalid request origin.", 403);
     const syncingLeads = req.nextUrl.searchParams.get("action") === "sync-leads";
     const connection = await authorized(req, context, !syncingLeads);
     if (syncingLeads) {

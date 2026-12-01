@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 const COOKIE = "showwork_tiktok_account_selection";
 const TTL = 600;
@@ -57,7 +58,7 @@ export async function handleTikTokAccountSelection(
   let action: unknown;
   let id: unknown = request.nextUrl.searchParams.get("attempt");
   if (request.method === "POST") {
-    if (request.headers.get("origin") !== request.nextUrl.origin) return reply({ error: "Invalid request origin." }, 403);
+    if (!isSameRequestOrigin(request)) return reply({ error: "Invalid request origin." }, 403);
     const body = await request.json().catch(() => null);
     action = body?.action;
     id = body?.attempt;

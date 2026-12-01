@@ -7,6 +7,7 @@ import {verifyChannelOAuthState,channelOAuthCookieOptions,xPkceCookieName,create
 import {exchangeChannelCode,getXMember,getLinkedInMember,exchangeForLongLivedFacebookToken,getFacebookPages,getFacebookGrantedPermissions} from '../channelOAuth';
 import {createFacebookPageSelection,verifyFacebookPageSelection,facebookPageSelectionCookieName,facebookPageSelectionCookieOptions} from '../facebookPageSelection';
 import {appUrl} from '../url';
+import {isSameRequestOrigin} from '../requestOrigin';
 import {redirectWithinChannelFlow} from '../channelOAuthRedirect';
 import {tikTokRedirectUri} from '../tiktokOAuthConfig';
 import {policyHash} from './eligibilityPolicy';
@@ -51,7 +52,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    const binding=await deps.database.transaction(async tx=>(await tx.query(`SELECT * FROM "PublishingAccountBinding" WHERE "calendarId"=$1 AND platform='INSTAGRAM'`,[params.id])).rows[0]);
    const options=selection.pages.map(page=>({...JSON.parse(page.id) as {pageId:string;accountId:string},name:page.name}));
    if(request.method==='GET')return NextResponse.json({accounts:options,diagnostics:selection.diagnostics,grantedPermissions:selection.grantedPermissions,insightsGranted:selection.grantedPermissions.includes('instagram_manage_insights'),expectedVersion:binding?.currentVersion??0},{headers:{'Cache-Control':'no-store'}});
-   if(request.headers.get('origin')!==request.nextUrl.origin)return NextResponse.json({error:'Invalid request origin.'},{status:403});
+   if(!isSameRequestOrigin(request))return NextResponse.json({error:'Invalid request origin.'},{status:403});
    const body=await request.clone().json(),operationId=request.headers.get('idempotency-key'),index=options.findIndex(option=>option.accountId===body.accountId);
    if(!operationId||!Number.isSafeInteger(body.expectedVersion)||index<0)return NextResponse.json({error:'Select the exact account and current connection revision.'},{status:400});
    const option=options[index],page=selection.pages[index],name=await bounded(()=>services.instagramUsername(option.accountId,page.accessToken));
@@ -66,7 +67,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    if(request.method==='GET'){
     return NextResponse.json({pages:await bounded(()=>services.linkedinPages(stored as SocialConnection))});
    }
-   if(request.headers.get('origin')!==request.nextUrl.origin)return NextResponse.json({error:'Invalid request origin.'},{status:403});
+   if(!isSameRequestOrigin(request))return NextResponse.json({error:'Invalid request origin.'},{status:403});
    const body=await request.clone().json(),operationId=request.headers.get('idempotency-key');if(!operationId)throw Error('Stable operation ID required');
    const member=await bounded(()=>services.linkedinMember(stored.accessToken)),page=body.pageId==='personal'?{id:member.sub,name:member.name??'LinkedIn member'}:(await bounded(()=>services.linkedinPages(stored as SocialConnection))).find(p=>p.id===body.pageId);
    if(!page)return NextResponse.json({error:'Select a Page you currently administer.'},{status:403});
