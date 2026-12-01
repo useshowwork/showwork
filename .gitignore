@@ -54,3 +54,5 @@ dist-vps-native-disabled/
 dump*
 
 /dist-knowledge/
+.vercel
+.env*

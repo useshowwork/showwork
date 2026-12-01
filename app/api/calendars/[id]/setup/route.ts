@@ -4,6 +4,7 @@ import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { db } from "@/lib/db";
 import { getWorkspaceSetup } from "@/lib/workspaceSetupServer";
 import { workspaceSetupStep } from "@/lib/workspaceSetup";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 type Context = { params: Promise<{ id: string }> };
 export async function GET(_request: NextRequest, { params }: Context) {
   const creator = await getCurrentCreator();
@@ -16,7 +17,7 @@ export async function GET(_request: NextRequest, { params }: Context) {
 export async function PATCH(request: NextRequest, { params }: Context) {
   const creator = await getCurrentCreator();
   if (!creator) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  if (!isSameRequestOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const { id } = await params;
   if (!(await hasCalendarPermission(creator.id, id, "workspace.manage"))) return NextResponse.json({ error: "Ask the workspace owner to finish setup." }, { status: 403 });
   const body = await request.json().catch(() => null);

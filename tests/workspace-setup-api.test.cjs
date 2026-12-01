@@ -11,7 +11,7 @@ function harness({state=fresh,creator={id:'owner'},allowed=true}={}){
   '@/lib/workspaceSetupServer':{getWorkspaceSetup:async()=>state},
   '@/lib/db':{db:{socialCalendar:{update:async args=>{writes.push(args);return {};}}}},
  });
- const request=(body,origin='http://localhost:3000')=>new NextRequest('http://localhost:3000/api/calendars/work/setup',{method:'PATCH',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
+ const request=(body,origin='http://localhost:3000',headers={})=>new NextRequest('http://localhost:3000/api/calendars/work/setup',{method:'PATCH',headers:{origin,'content-type':'application/json',...headers},body:JSON.stringify(body)});
  return {api,writes,request,context:{params:Promise.resolve({id:'work'})}};
 }
 test('setup rejects unauthorized changes and invalid origins',async()=>{
@@ -20,6 +20,16 @@ test('setup rejects unauthorized changes and invalid origins',async()=>{
 });
 test('manual publishing is an explicit saved choice, not an unfinished step',async()=>{
  const h=harness();assert.equal((await h.api.PATCH(h.request({action:'publishing',autoPublishEnabled:false}),h.context)).status,200);assert.equal(h.writes[0].data.autoPublishEnabled,false);assert.ok(h.writes[0].data.publishingPreferenceSetAt instanceof Date);
+});
+test('setup accepts its public HTTPS origin behind the VPS proxy',async()=>{
+ const h=harness();
+ const response=await h.api.PATCH(h.request(
+  {action:'publishing',autoPublishEnabled:true},
+  'https://useshowwork.com',
+  {'x-forwarded-proto':'https','x-forwarded-host':'useshowwork.com'},
+ ),h.context);
+ assert.equal(response.status,200);
+ assert.equal(h.writes[0].data.autoPublishEnabled,true);
 });
 test('cannot finish setup before knowledge and content are ready',async()=>{
  const h=harness();assert.equal((await h.api.PATCH(h.request({action:'complete'}),h.context)).status,409);assert.equal(h.writes.length,0);
