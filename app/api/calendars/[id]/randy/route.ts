@@ -7,6 +7,7 @@ import { hasCalendarPermission, canAccessCalendarById, calendarFeatureGate } fro
 import { db } from '@/lib/db';
 import { finishBusinessChat } from '@/lib/knowledge/randy/service';
 import { researchRequested, isAffirmativeGoAhead, type BusinessChatAnswer } from '@/lib/knowledge/randy/answer';
+import { isSameRequestOrigin } from '@/lib/requestOrigin';
 export const runtime = 'nodejs';
 export const maxDuration = 240;
 type Context = { params: Promise<{ id: string }> };
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest, { params }: Context) {
  if (!creator || !await canAccessCalendarById(id)) return reply({ error: 'An active workspace and knowledge access are required.' }, 403);
  const featureGate = await calendarFeatureGate(id, 'randyStudio');
  if (featureGate) return featureGate;
- if (req.headers.get('origin') && req.headers.get('origin') !== req.nextUrl.origin) return reply({ error: 'Open Randy from Showwork.' }, 403);
+ if (req.headers.get('origin') && !isSameRequestOrigin(req)) return reply({ error: 'Open Randy from Showwork.' }, 403);
  if (!req.headers.get('content-type')?.includes('application/json')) return reply({ error: 'Send a JSON message.' }, 415);
  const reader = req.body?.getReader(); if (!reader) return reply({ error: 'Enter a message.' }, 400);
  const decoder = new TextDecoder(); let raw = '', size = 0;

@@ -8,6 +8,7 @@ import { freshConnection } from "@/lib/socialTokens";
 import { linkedInPages } from "@/lib/linkedin/pages";
 import { getLinkedInMember } from "@/lib/channelOAuth";
 import { upsertSocialConnection } from "@/lib/socialReporting";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 type Context = { params: Promise<{ id: string }> };
 async function account(context: Context) {
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest, context: Context) {
 export async function POST(req: NextRequest, context: Context) {
   /* canonical-integration-boundary */ if (publishingIntegrationInstalled()) { return await invokePublishingEntrypoint<never>("app/api/calendars/[id]/channels/linkedin/pages/route.ts#POST@37",Array.from(arguments)); } /* end-canonical-integration-boundary */
 
-  if (req.headers.get("origin") !== req.nextUrl.origin) return json({ error: "Invalid request origin." }, 403);
+  if (!isSameRequestOrigin(req)) return json({ error: "Invalid request origin." }, 403);
   try {
     const { connection, actorId } = await account(context);
     const { pageId } = await req.json();

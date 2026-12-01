@@ -6,6 +6,7 @@ import { hasCalendarPermission, canUseCalendarFeature } from "@/lib/calendarPerm
 import { canPreviewWorkspaceComments, hasMetaCommentAccess } from "@/lib/metaCommentScopes";
 import { db } from "@/lib/db";
 import { sendSocialPostComment, syncSocialPostComments } from "@/lib/socialComments/service";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 export const maxDuration = 300;
 type Context = { params: Promise<{ id: string }> };
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest, context: Context) {
   const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: noStore });
   const actor = await getCurrentCreator();
   const { id: calendarId } = await context.params;
-  if (!actor || request.headers.get("origin") !== request.nextUrl.origin) return reply({ error: "Unauthorized." }, 403);
+  if (!actor || !isSameRequestOrigin(request)) return reply({ error: "Unauthorized." }, 403);
   if (!(await canPreviewWorkspaceComments(calendarId, actor.id))) return reply({ error: "Comment access is not enabled yet." }, 409);
   const body = await request.json().catch(() => null);
   if (body?.action === "auto-reply") {

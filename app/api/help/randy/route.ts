@@ -3,12 +3,13 @@ import {guideAnswer,retrieveRandyGuides,wantsHuman,type RandyTurn} from '@/lib/h
 import {generateRandyAnswer} from '@/lib/help/randyProvider';
 import {allowRandyAI} from '@/lib/help/randyLimit';
 import type {HelpProduct} from '@/lib/help/routes';
+import {isSameRequestOrigin} from '@/lib/requestOrigin';
 export const runtime='nodejs';
 export const maxDuration=30;
 const headers={'Cache-Control':'no-store'};
 export async function POST(req:NextRequest){
  const origin=req.headers.get('origin');
- if(origin&&origin!==req.nextUrl.origin)return NextResponse.json({error:'Open Randy from Showwork to ask a question.'},{status:403,headers});
+ if(origin&&!isSameRequestOrigin(req))return NextResponse.json({error:'Open Randy from Showwork to ask a question.'},{status:403,headers});
  if(!req.headers.get('content-type')?.includes('application/json'))return NextResponse.json({error:'Send a help question as JSON.'},{status:415,headers});
  // Read at most 16 KiB, even when Content-Length is absent or inaccurate.
  const reader=req.body?.getReader();if(!reader)return NextResponse.json({error:'Enter a question.'},{status:400,headers});

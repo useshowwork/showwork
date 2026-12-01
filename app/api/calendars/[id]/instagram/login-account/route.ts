@@ -8,6 +8,7 @@ import { canPreviewWorkspaceComments, hasMetaCommentAccess } from "@/lib/metaCom
 import { subscribeMetaCommentAccount, subscribeMetaMessagingAccount } from "@/lib/socialMessaging/meta";
 import { publishingIntegrationInstalled } from "@/lib/publishing/applicationBoundary";
 import { canPreviewInstagramLogin } from "@/lib/instagramDirectLogin";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 
 async function account(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -38,7 +39,7 @@ async function account(request: NextRequest, { params }: { params: Promise<{ id:
     });
   }
 
-  if (request.headers.get("origin") !== request.nextUrl.origin) return reply({ error: "Invalid request origin." }, 403);
+  if (!isSameRequestOrigin(request)) return reply({ error: "Invalid request origin." }, 403);
   const body = await request.json().catch(() => null);
   if (body?.action === "disconnect") {
     await db.$transaction(tx => disconnectInstagramLogin(tx, { calendarId }));

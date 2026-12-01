@@ -8,8 +8,9 @@ import { freshConnection, requireScopes } from "@/lib/socialTokens";
 import { linkedInMessagingProvider } from "@/lib/linkedin/messagingProvider";
 import { linkedInMessagingConfigured } from "@/lib/linkedin/messagingAccess";
 import { appUrl } from "@/lib/url";
+import { isSameRequestOrigin } from "@/lib/requestOrigin";
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (req.headers.get("origin") !== req.nextUrl.origin) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  if (!isSameRequestOrigin(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
   const creator = await getCurrentCreator();
   const { id } = await context.params;
   if (!creator || !(await hasCalendarPermission(creator.id, id, "channels.manage", "LINKEDIN")) || !(await canAccessCalendarById(id))) return NextResponse.json({ error: "Only a workspace owner or authorized manager can enable messaging." }, { status: 403 });
