@@ -4993,14 +4993,30 @@ export default function CalendarGrid({
     "calendar" | "instagram" | "tiktok" | "linkedin" | "facebook" | "x"
   >("calendar");
   const [isMobileLayout, setIsMobileLayout] = useState(false);
+  const hasResolvedCalendarPeriod = useRef(false);
+
+  const savedCalendarPeriod = () => {
+    try {
+      const saved = localStorage.getItem("showwork:calendar-period");
+      return saved === "day" || saved === "week" || saved === "month" ? saved : "week";
+    } catch { return "week"; }
+  };
 
   useEffect(() => {
+    hasResolvedCalendarPeriod.current = false;
     const mediaQuery = window.matchMedia("(max-width: 639px)");
-    const updateLayout = () => setIsMobileLayout(mediaQuery.matches);
+    const updateLayout = () => {
+      const mobile = mediaQuery.matches;
+      setIsMobileLayout(mobile);
+      if (!hasResolvedCalendarPeriod.current || mobile) {
+        setCalendarPeriod(mobile ? "day" : savedCalendarPeriod());
+        hasResolvedCalendarPeriod.current = true;
+      }
+    };
     updateLayout();
     mediaQuery.addEventListener("change", updateLayout);
     return () => mediaQuery.removeEventListener("change", updateLayout);
-  }, []);
+  }, [calendarId]);
 
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
   useEffect(() => {
@@ -5011,12 +5027,6 @@ export default function CalendarGrid({
   }, []);
 
   const [calendarPeriod, setCalendarPeriod] = useState<"day" | "week" | "month">("week");
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("showwork:calendar-period");
-      if (saved === "day" || saved === "week" || saved === "month") setCalendarPeriod(saved);
-    } catch { /* Use the weekly default when storage is unavailable. */ }
-  }, []);
   const changeCalendarPeriod = (period: "day" | "week" | "month") => {
     setCalendarPeriod(period);
     try { localStorage.setItem("showwork:calendar-period", period); } catch { /* Selection still works. */ }

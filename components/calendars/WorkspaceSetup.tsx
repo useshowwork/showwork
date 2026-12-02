@@ -6,9 +6,9 @@ import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
 import { WORKSPACE_SETUP_STEPS, workspaceSetupStep, type WorkspaceSetupState } from "@/lib/workspaceSetup";
 import styles from "./WorkspaceSetup.module.css";
 const guidance = [
-  { title: "How would you like to publish?", detail: "Choose what happens after team and client approvals. You can change this later in publishing settings.", action: "", section: "overview" },
+  { title: "Choose your publishing preference", detail: "Decide whether approved posts publish automatically or stay under your control. You can change this any time.", action: "", section: "overview" },
   { title: "Give your content the right foundation", detail: "Upload your business documents or add your website so Randy understands your business, audience and voice.", action: "Add business knowledge", section: "knowledge" },
-  { title: "Let’s create your first content batch", detail: "Your business knowledge is ready. Brand voice is optional. Choose dates and platforms to create your calendar. Connect channels later, when you’re ready to publish.", action: "Generate first content", section: "generate" },
+  { title: "Create your first content batch", detail: "Choose dates and platforms to create your calendar. You do not need to connect channels to generate or review content.", action: "Generate content", section: "generate" },
   { title: "Take a look at your first content", detail: "Open your posts, check the copy and creative, and make any changes. Internal and client approvals still come before publishing.", action: "Review my content", section: "content" },
 ] as const;
 export default function WorkspaceSetup({ calendarId, initialState, onNavigate, activeSection }: { calendarId: string; initialState: WorkspaceSetupState; onNavigate: (section: "overview" | "knowledge" | "channels" | "generate" | "content") => void; activeSection: string }) {
@@ -18,12 +18,25 @@ export default function WorkspaceSetup({ calendarId, initialState, onNavigate, a
   const [error, setError] = useState("");
   const [reviewOpened, setReviewOpened] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const autoOpened = useRef(false);
   const latestState = useRef(initialState);
   latestState.current = state;
   const router = useRouter();
   const step = workspaceSetupStep(state);
   const current = guidance[Math.min(step, 3)];
   useEffect(() => { setState(initialState); }, [initialState]);
+  useEffect(() => {
+    const isFreshWorkspace = !state.publishingChosen && !state.hasKnowledge && !state.hasContent;
+    const seenKey = `showwork-workspace-setup-${calendarId}`;
+    if (autoOpened.current || !state.enabled || state.complete || !isFreshWorkspace || sessionStorage.getItem(seenKey)) return;
+    autoOpened.current = true;
+    const frame = window.requestAnimationFrame(() => {
+      panel.current?.showModal();
+      sessionStorage.setItem(seenKey, "shown");
+      heading.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [calendarId, state.complete, state.enabled, state.hasContent, state.hasKnowledge, state.publishingChosen]);
   useEffect(() => {
     if (state.complete || !state.enabled) return;
     let disposed = false;
@@ -59,24 +72,25 @@ export default function WorkspaceSetup({ calendarId, initialState, onNavigate, a
   return <>
     <section className={styles.prompt} aria-label="Workspace setup guide">
       <Flag size={20} aria-hidden="true"/>
-      <div className={styles.promptText}><strong>Finish setting up your workspace</strong><span>Step {step + 1} of 4 · {WORKSPACE_SETUP_STEPS[Math.min(step, 3)].label}</span></div>
-      <button type="button" aria-haspopup="dialog" onClick={() => panel.current?.showModal()}>{step === 3 && reviewOpened ? "Finish setup" : "Continue setup"} <ArrowRight size={16}/></button>
+      <div className={styles.promptText}><strong>Finish setting up your workspace</strong><span>Next: {WORKSPACE_SETUP_STEPS[Math.min(step, 3)].label}</span></div>
+      <button type="button" aria-haspopup="dialog" onClick={() => panel.current?.showModal()}>{step === 3 && reviewOpened ? "Finish setup" : "Continue"} <ArrowRight size={16}/></button>
     </section>
     <dialog ref={panel} className={styles.panel} aria-labelledby="workspace-setup-heading" onClick={event => { if (event.target === event.currentTarget && !busy) panel.current?.close(); }} onCancel={event => { if (busy) event.preventDefault(); }}>
     <button type="button" className={styles.close} disabled={busy} aria-label="Close setup guide" onClick={() => panel.current?.close()}><X size={20}/></button>
     <section className={styles.setup} aria-labelledby="workspace-setup-heading" aria-busy={busy}>
-    <div className={styles.top}><span>LET’S SET UP YOUR WORKSPACE</span><span>Step {step + 1} of {WORKSPACE_SETUP_STEPS.length}</span></div>
-    <progress className={styles.progress} value={step} max={4} aria-label={`${step} of 4 setup steps completed`}/>
-
-    <div className={styles.body}><div><h2 id="workspace-setup-heading" ref={heading} tabIndex={-1}>{current.title}</h2><p>{current.detail}</p></div>
-      {step > 0 && <button type="button" className={styles.primary} onClick={() => { if (step === 3) setReviewOpened(true); panel.current?.close(); onNavigate(current.section); }}>{current.action}<ArrowRight size={15}/></button>}
-    </div>
-    {step === 0 && <div className={styles.choices}>
-      <button type="button" disabled={busy} onClick={() => void save({ action: "publishing", autoPublishEnabled: true })}><strong>Automate publishing <ArrowRight size={15}/></strong><span>Publish approved posts at their scheduled time on supported channels.</span></button>
-      <button type="button" disabled={busy} onClick={() => void save({ action: "publishing", autoPublishEnabled: false })}><strong>I’ll manage publishing <ArrowRight size={15}/></strong><span>Keep automatic publishing off and choose when to publish each post.</span></button>
-    </div>}
-    {step === 3 && reviewOpened && activeSection === "content" && <div className={styles.finish}><span>Once you’ve checked your posts, you’re ready to finish setup.</span><button type="button" disabled={busy} onClick={() => void save({ action: "complete" })}>I’ve reviewed my content <Check size={15}/></button></div>}
-    {busy && <p role="status" className={styles.saving}><LoaderCircle size={14} className="animate-spin"/>Saving your progress…</p>}
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-  </section></dialog></>;
+      <div className={styles.top}><span className={styles.brand}>SHOWWORK</span><span>Step {step + 1} of {WORKSPACE_SETUP_STEPS.length}</span></div>
+      <progress className={styles.progress} value={step} max={4} aria-label={`${step} of 4 setup steps completed`}/>
+      <div className={styles.body}><div><span className={styles.eyebrow}>NEXT REQUIRED STEP</span><h2 id="workspace-setup-heading" ref={heading} tabIndex={-1}>{current.title}</h2><p>{current.detail}</p></div>
+        {step > 0 && <button type="button" className={styles.primary} onClick={() => { if (step === 3) setReviewOpened(true); panel.current?.close(); onNavigate(current.section); }}>{current.action}<ArrowRight size={15}/></button>}
+      </div>
+      {step === 0 && <div className={styles.choices}>
+        <button type="button" disabled={busy} onClick={() => void save({ action: "publishing", autoPublishEnabled: true })}><strong>Automate publishing <ArrowRight size={15}/></strong><span>Publish approved posts at their scheduled time.</span></button>
+        <button type="button" disabled={busy} onClick={() => void save({ action: "publishing", autoPublishEnabled: false })}><strong>Manage publishing myself <ArrowRight size={15}/></strong><span>Keep automatic publishing off for now.</span></button>
+      </div>}
+      {!state.hasChannels && <button type="button" className={styles.channelNote} onClick={() => { panel.current?.close(); onNavigate("channels"); }}><span>Optional</span> Connect channels when you are ready <ArrowRight size={15}/></button>}
+      {step === 3 && reviewOpened && activeSection === "content" && <div className={styles.finish}><span>Once you’ve checked your posts, you’re ready to finish setup.</span><button type="button" disabled={busy} onClick={() => void save({ action: "complete" })}>I’ve reviewed my content <Check size={15}/></button></div>}
+      {busy && <p role="status" className={styles.saving}><LoaderCircle size={14} className="animate-spin"/>Saving your progress…</p>}
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      <footer className={styles.steps}><span>{WORKSPACE_SETUP_STEPS.map(item => item.label).join(" · ")}</span><span>Channels are optional</span></footer>
+    </section></dialog></>;
 }

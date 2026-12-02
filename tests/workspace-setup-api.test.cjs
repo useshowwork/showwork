@@ -11,7 +11,7 @@ function harness({ state = fresh, creator = { id: 'owner' }, allowed = true } = 
         '@/lib/workspaceSetupServer': { getWorkspaceSetup: async () => state },
         '@/lib/db': { db: { socialCalendar: { update: async args => { writes.push(args); return {}; } } } },
     });
-    const request = (body, origin = "https://useshowwork.com") => new NextRequest('http://localhost:3000/api/calendars/work/setup', { method: 'PATCH', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const request = (body, origin = "https://useshowwork.com") => new NextRequest('http://localhost:3000/api/calendars/work/setup', { method: 'PATCH', headers: { origin, 'content-type': 'application/json', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'useshowwork.com' }, body: JSON.stringify(body) });
     return { api, writes, request, context: { params: Promise.resolve({ id: 'work' }) } };
 }
 test('setup rejects unauthorized changes and invalid origins', async () => {
