@@ -23,7 +23,7 @@ type Conversation = UnifiedInboxConversation;
 type InboxData = {
   summary: { needsAttention?: number; leads: number; newMessages: number; messagesThisMonth: number; allMessages: number };
   accounts: Array<{ id: string; platform: string; accountName: string | null; username: string | null; status: string; messagingAvailable: boolean; messagingNote: string }>;
-  settings: { clientAccessEnabled: boolean; aiAutoReplyEnabled: boolean; aiAutoReplyInstructions: string | null; aiReplyProfile: ReplyProfile };
+  settings: { clientAccessEnabled: boolean; aiAutoReplyEnabled: boolean; commentAutoReplyEnabled: boolean; aiAutoReplyInstructions: string | null; aiReplyProfile: ReplyProfile };
   conversations: Conversation[];
 };
 

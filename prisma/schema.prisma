@@ -2147,6 +2147,7 @@ model SocialInboxSettings {
   calendarId              String         @unique
   clientAccessEnabled     Boolean        @default(true)
   aiAutoReplyEnabled      Boolean        @default(false)
+  commentAutoReplyEnabled Boolean        @default(false)
   aiAutoReplyInstructions String?        @db.Text
   aiReplyProfile          Json?
   updatedAt               DateTime       @updatedAt

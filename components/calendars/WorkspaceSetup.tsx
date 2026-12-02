@@ -11,7 +11,7 @@ const guidance = [
   { title: "Create your first content batch", detail: "Choose dates and platforms to create your calendar. You do not need to connect channels to generate or review content.", action: "Generate content", section: "generate" },
   { title: "Take a look at your first content", detail: "Open your posts, check the copy and creative, and make any changes. Internal and client approvals still come before publishing.", action: "Review my content", section: "content" },
 ] as const;
-export default function WorkspaceSetup({ calendarId, initialState, onNavigate, activeSection }: { calendarId: string; initialState: WorkspaceSetupState; onNavigate: (section: "overview" | "knowledge" | "channels" | "generate" | "content") => void; activeSection: string }) {
+export default function WorkspaceSetup({ calendarId, initialState, onNavigate, activeSection }: { calendarId: string; initialState: WorkspaceSetupState; onNavigate: (section: "overview" | "knowledge" | "channels" | "generate" | "content" | "settings") => void; activeSection: string }) {
   const [state, setState] = useState(initialState);
   const panel = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +88,7 @@ export default function WorkspaceSetup({ calendarId, initialState, onNavigate, a
         <button type="button" disabled={busy} onClick={() => void save({ action: "publishing", autoPublishEnabled: false })}><strong>Manage publishing myself <ArrowRight size={15}/></strong><span>Keep automatic publishing off for now.</span></button>
       </div>}
       {!state.hasChannels && <button type="button" className={styles.channelNote} onClick={() => { panel.current?.close(); onNavigate("channels"); }}><span>Optional</span> Connect channels when you are ready <ArrowRight size={15}/></button>}
+      {state.hasKnowledge && <div className={styles.commentChoice}><div><span>OPTIONAL AUTOMATION</span><strong>Do you want AI to reply to comments?</strong><p>Replies use your Business Knowledge. You can review or change this for any post later.</p></div><button type="button" onClick={() => { panel.current?.close(); onNavigate("settings"); }}>Choose in Settings <ArrowRight size={15}/></button></div>}
       {step === 3 && reviewOpened && activeSection === "content" && <div className={styles.finish}><span>Once you’ve checked your posts, you’re ready to finish setup.</span><button type="button" disabled={busy} onClick={() => void save({ action: "complete" })}>I’ve reviewed my content <Check size={15}/></button></div>}
       {busy && <p role="status" className={styles.saving}><LoaderCircle size={14} className="animate-spin"/>Saving your progress…</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}

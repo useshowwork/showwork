@@ -177,6 +177,7 @@ export async function generateCalendarDrafts(req: NextRequest, { params }: { par
     const remaining=new Map<string,number>();for(const day of plannedSlots)for(const platform of platforms as string[]){const key=`${platform}:${day}`;remaining.set(key,(remaining.get(key)||0)+1);}
     for(const idea of ideas){const key=`${idea.platform}:${idea.postDate}`;if(!remaining.get(key))throw Error("Generated content does not match the planned dates and platforms.");remaining.set(key,remaining.get(key)!-1);}
 
+    const commentAutomation = await db.socialInboxSettings?.findUnique({ where: { calendarId: id }, select: { commentAutoReplyEnabled: true } });
     const rows = ideas.map((idea) => {
       if (!isRealDate(idea.postDate)) throw new Error("The generated content contains an invalid date. Please try again.");
       const postTime = schedules[idea.platform]?.time ?? "09:00";
@@ -192,6 +193,7 @@ export async function generateCalendarDrafts(req: NextRequest, { params }: { par
         hook: idea.hook || null, script: idea.script || null,
         caption: idea.caption || null, contentIdea: idea.contentIdea || null,
         cta: idea.cta || null, hashtags: idea.hashtags || null, isAiDraft: true,
+        ...(commentAutomation?.commentAutoReplyEnabled && (["INSTAGRAM", "FACEBOOK"].includes(idea.platform) || (idea.platform === "TIKTOK" && process.env.TIKTOK_COMMENTS_ENABLED === "true")) ? { commentAutoReplySince: new Date() } : {}),
       };
     });
 

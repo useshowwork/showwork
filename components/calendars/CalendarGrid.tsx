@@ -568,6 +568,7 @@ function PostTile({ post, onClick, canDelete, onDelete }: { post: CalendarPostDa
 function AddPostPanel({
   calendarId,
   commentAutomationAvailable,
+  defaultCommentAutoReply,
   tikTokCommentsEnabled,
   canUpload = true,
   date,
@@ -578,6 +579,7 @@ function AddPostPanel({
   calendarId: string;
   canUpload?: boolean;
   commentAutomationAvailable: boolean;
+  defaultCommentAutoReply: boolean;
   tikTokCommentsEnabled: boolean;
   date: Date;
   theme: Theme;
@@ -590,7 +592,7 @@ function AddPostPanel({
   // same content going out everywhere, one post gets created per
   // platform chosen here, instead of repeating this whole form once
   // per platform.
-  const [commentAutoReply, setCommentAutoReply] = useState(false);
+  const [commentAutoReply, setCommentAutoReply] = useState(defaultCommentAutoReply);
   const [platforms, setPlatforms] =
     useState<Platform[]>([]);
 
@@ -4942,11 +4944,13 @@ export default function CalendarGrid({
   clientName,
   isOwner = false,
   commentAutomationAvailable = false,
+  defaultCommentAutoReply = false,
   tikTokCommentsEnabled = false,
 }: {
   calendarId: string;
   isOwner?: boolean;
   commentAutomationAvailable?: boolean;
+  defaultCommentAutoReply?: boolean;
   tikTokCommentsEnabled?: boolean;
   planStatus: string;
   initialPosts: CalendarPostData[];
@@ -6105,6 +6109,7 @@ export default function CalendarGrid({
       {addingDate && (
         <AddPostPanel
           commentAutomationAvailable={commentAutomationAvailable}
+          defaultCommentAutoReply={defaultCommentAutoReply}
           tikTokCommentsEnabled={tikTokCommentsEnabled}
           canUpload={!permissions || permissions.includes("creatives.upload")}
           calendarId={calendarId}

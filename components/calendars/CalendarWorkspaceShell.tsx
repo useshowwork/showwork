@@ -32,7 +32,8 @@ type WorkspaceSectionId =
   | "research"
   | "knowledge"
   | "generate"
-  | "publish";
+  | "publish"
+  | "settings";
 
 type WorkspaceSection = {
   id: WorkspaceSectionId;
@@ -62,7 +63,7 @@ function SectionIcon({ name, className = "h-[18px] w-[18px]" }: { name: Workspac
     overview: LayoutDashboard, content: CalendarRange, team: UsersRound,
     analytics: ChartNoAxesCombined, inbox: MessagesSquare, leads: ContactRound,
     access: PanelsTopLeft, channels: Cable, research: BrainCircuit,
-    knowledge: BookOpenText, generate: WandSparkles, publish: SendHorizontal,
+    knowledge: BookOpenText, generate: WandSparkles, publish: SendHorizontal, settings: PanelsTopLeft,
   };
   const Icon = icons[name];
   return <Icon className={className} strokeWidth={1.7} aria-hidden="true" />;
@@ -338,7 +339,7 @@ export default function CalendarWorkspaceShell({
           </div>
           {settings}
           {calendarId && <WorkspaceNotifications key={calendarId} calendarId={calendarId} />}
-          {account && <AccountAvatarLink name={account.name} src={account.avatarUrl} />}
+          {account && <span className={headerStyles.accountAvatar}><AccountAvatarLink name={account.name} src={account.avatarUrl} /></span>}
         </div>
       </header>
       <MobileDrawer motion="slide" placement={mobileSheet === "more" ? "left" : "bottom"} open={mobileOpen} onClose={() => { setMobileOpen(false); if (tourId && window.innerWidth < 1024) window.dispatchEvent(new Event("showwork-workspace-tour-dismiss")); }} label={mobileSheet === "ai" ? "AI Studio" : "Showwork navigation"} heading={mobileSheet === "more" ? <ShowworkLogo tone="white" width={120} /> : undefined} panelClassName={mobileSheet === "more" ? `${menuStyles.navigationDrawer} ${product === "engage" ? menuStyles.engageDrawer : ""}` : menuStyles.mobilePanel} className={mobileSheet === "more" ? "bg-[#123568] text-white" : "bg-white text-slate-800"}>

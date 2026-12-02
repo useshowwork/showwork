@@ -61,8 +61,8 @@
 .empty { display: grid; place-items: center; gap: 8px; padding: 25px 16px; color: #4c617c; font-size: 13px; text-align: center; }
 .trigger:focus-visible, .item:focus-visible, .toolbar button:focus-visible { outline: 2px solid #155fc7; outline-offset: 2px; }
 @media (max-width: 1023px) {
-  .trigger { position: relative; width: 44px; padding: 0; }
-  .trigger svg { width: 18px; height: 18px; }
+  .trigger { position: relative; width: 32px; min-height:32px; padding: 0; border-radius:9px; }
+  .trigger svg { width: 15px; height: 15px; }
   .triggerLabel { display: none; }
-  .badge { position: absolute; top: 1px; right: 1px; }
+  .badge { position: absolute; top: -4px; right: -4px; min-width:14px; height:14px; padding:0 3px; font-size:8px; }
 }

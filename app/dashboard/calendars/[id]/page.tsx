@@ -20,6 +20,7 @@ import CalendarPaymentCallbackHandler from "@/components/calendars/CalendarPayme
 import { requirePostPlatform } from "@/lib/calendarPosts";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { Settings } from "lucide-react";
 import { redirect, notFound } from "next/navigation";
 import { getCurrentCreator } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -35,7 +36,8 @@ import { isAdminEmail } from "@/lib/admin";
 
 import CalendarGrid from "@/components/calendars/CalendarGrid";
 import InviteCollaboratorForm from "@/components/calendars/InviteCollaboratorForm";
-import CalendarSettingsMenu from "@/components/calendars/CalendarSettingsMenu";
+import WorkspaceSettingsPage from "@/components/calendars/WorkspaceSettingsPage";
+import headerStyles from "@/components/calendars/WorkspaceHeader.module.css";
 import ClientSharingPanel from "@/components/calendars/ClientSharingPanel";
 import { canPreviewInstagramLogin } from "@/lib/instagramDirectLogin";
 import InstagramConnectionCard from "@/components/calendars/InstagramConnectionCard";
@@ -162,6 +164,7 @@ export default async function CalendarDetailPage({
   const calendar = await db.socialCalendar.findUnique({
     where: { id },
     include: {
+      inboxSettings: true,
       manager: {
         select: {
           id: true,
@@ -333,6 +336,7 @@ contentIdea: p.contentIdea,
             permissions={permissions}
             tikTokCommentsEnabled={process.env.TIKTOK_COMMENTS_ENABLED === "true"}
             commentAutomationAvailable={commentsAccess && can("publishing.manage") && featureAccess("aiAutoReplies")}
+            defaultCommentAutoReply={calendar.inboxSettings?.commentAutoReplyEnabled ?? false}
             initialPosts={calendarPosts}
           />
         </div>
@@ -417,6 +421,27 @@ contentIdea: p.contentIdea,
         />
         </div>
       ),
+    },
+    {
+      id: "settings",
+      label: "Settings",
+      eyebrow: "Workspace controls",
+      title: "Workspace settings",
+      description: "Control publishing, AI automation, your brand context and workspace access.",
+      group: "Workspace",
+      content: <WorkspaceSettingsPage
+        calendarId={calendar.id}
+        clientName={calendar.clientName}
+        canManage={can("workspace.manage")}
+        commentAutomationAvailable={commentsAccess && can("publishing.manage") && featureAccess("aiAutoReplies")}
+        initialSettings={{
+          clientAccessEnabled: calendar.inboxSettings?.clientAccessEnabled ?? true,
+          aiAutoReplyEnabled: calendar.inboxSettings?.aiAutoReplyEnabled ?? false,
+          commentAutoReplyEnabled: calendar.inboxSettings?.commentAutoReplyEnabled ?? false,
+          aiAutoReplyInstructions: calendar.inboxSettings?.aiAutoReplyInstructions ?? null,
+          aiReplyProfile: calendar.inboxSettings?.aiReplyProfile as never,
+        }}
+      />,
     },
     {
       id: "access",
@@ -554,18 +579,10 @@ contentIdea: p.contentIdea,
       setup={!isEngage && isOwner && setup?.enabled ? setup : undefined}
       clientUrl={can("delivery.manage") ? clientUrl : ""}
       isManager={isManager}
-      settings={isEngage ? <EngageSettings calendarId={calendar.id} canManageTeam={can("people.manage")} isOwner={isOwner} /> : can("workspace.manage") ?
-        <CalendarSettingsMenu
-          onBrand
-          calendarId={calendar.id}
-          clientName={calendar.clientName}
-          userRole={can("workspace.manage") ? "EDIT_CALENDAR" : "VIEW_ONLY"}
-          isManager={isOwner}
-        /> : undefined
-      }
+      settings={isEngage ? <EngageSettings calendarId={calendar.id} canManageTeam={can("people.manage")} isOwner={isOwner} /> : can("workspace.manage") ? <Link href={`/dashboard/calendars/${calendar.id}?view=settings`} className={headerStyles.settingsTrigger} aria-label="Workspace settings"><Settings className="h-4 w-4" aria-hidden="true"/><span className="hidden sm:inline">Settings</span></Link> : undefined}
       sections={sections.filter(section => {
         if (isEngage && !["inbox", "leads", "channels", "knowledge"].includes(section.id)) return false;
-        const required: Record<string, TeamPermission> = { overview: "workspace.manage", content: "calendar.view", team: "people.view", analytics: "analytics.view", inbox: "inbox.view", leads: "leads.view", access: "delivery.manage", channels: "channels.view", knowledge: "knowledge.view", research: "knowledge.view", generate: "ai.generate" };
+        const required: Record<string, TeamPermission> = { overview: "workspace.manage", content: "calendar.view", team: "people.view", analytics: "analytics.view", inbox: "inbox.view", leads: "leads.view", access: "delivery.manage", channels: "channels.view", knowledge: "knowledge.view", research: "knowledge.view", generate: "ai.generate", settings: "workspace.manage" };
         if (section.id === "overview") return can("workspace.manage") && can("calendar.view") && can("analytics.view") && can("inbox.view") && can("leads.view");
         return can(required[section.id]);
       }).sort((a,b) => isEngage ? ["inbox", "leads", "channels", "knowledge"].indexOf(a.id) - ["inbox", "leads", "channels", "knowledge"].indexOf(b.id) : 0).map(section => ({ ...section, content: (
@@ -575,7 +592,7 @@ contentIdea: p.contentIdea,
             ? "This workspace is outside your active plan access or workspace allowance. Channel connections are available in active workspaces."
             : undefined} />}
           {section.id === "generate" && setup && !canGenerateDuringSetup(setup)
-            ? <div className="rounded-xl border border-blue-100 bg-blue-50 p-5 text-sm leading-6 text-blue-900">{isOwner ? "Complete your publishing choice, add business knowledge, set your brand voice, and connect a channel using the setup guide above. Then you’re ready to generate content." : "The workspace owner needs to finish setup before the team can generate content. Ask them to choose publishing preferences, add business knowledge, set the brand voice, and connect a channel."}</div>
+            ? <div className="rounded-xl border border-blue-100 bg-blue-50 p-5 text-sm leading-6 text-blue-900">{isOwner ? "Choose your publishing preference, then add business knowledge and your brand voice. You can connect channels whenever you are ready; they are not needed to generate or review content." : "The workspace owner needs to choose publishing preferences and add business knowledge and brand voice before the team can generate content. Channels can be connected later."}</div>
             : !workspaceActive && !["overview", "analytics", "inbox", "leads", "team"].includes(section.id)
             ? <fieldset disabled className="min-w-0">{section.content}</fieldset>
             : section.content}

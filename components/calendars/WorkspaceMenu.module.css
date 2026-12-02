@@ -171,7 +171,8 @@ a.trialCredits:hover { background:#ffffff20; }
 .drawerBrand { padding:20px 24px 8px; }
 .drawerBrand p { margin:0; font-size:16px; font-weight:600; line-height:1.5; color:#edf4ff; overflow-wrap:anywhere; }
 @media(max-width:1023px) {
-.headerMenu { display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border:1px solid #ffffff55; border-radius:12px; color:white; background:#ffffff15; }
+.headerMenu { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border:1px solid #ffffff45; border-radius:10px; color:white; background:#ffffff12; }
+.headerMenu svg { width:18px; height:18px; }
 .bottomNav { background:#1764ed; border-color:#5c99ff; box-shadow:0 8px 30px #124c9d55; }
 .bottomNav .dockItem { color:white; }
 .bottomNav > .dockItem[aria-current],.bottomNav > .dockItem[aria-expanded=true] { background:white; color:#155bd5; border-color:white; }
