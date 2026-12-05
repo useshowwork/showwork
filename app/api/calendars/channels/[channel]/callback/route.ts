@@ -160,13 +160,10 @@ export async function GET(
 
       const selection = createFacebookPageSelection({
         calendarId,
-        pages: pages.map((page) => ({
-          id: page.id,
-          name: page.name,
-          accessToken: page.access_token,
-        })),
+        pages: [],
+        userAccessToken: longLived.access_token,
         grantedPermissions,
-        diagnostics: pages.diagnostics,
+        hasDiscoveryIssues: !!pages.diagnostics?.issues.length,
         userTokenExpiresAt:
           longLived.expires_in && Number.isFinite(longLived.expires_in)
             ? Date.now() + longLived.expires_in * 1000

@@ -15,10 +15,12 @@ export type FacebookPageOption = {
 type FacebookPageSelectionPayload = {
   calendarId: string;
   pages: FacebookPageOption[];
+  userAccessToken?: string;
   grantedPermissions: string[];
   userTokenExpiresAt: number | null;
   expiresAt: number;
   diagnostics?: MetaDiscoveryDiagnostics;
+  hasDiscoveryIssues?: boolean;
 };
 
 const SELECTION_TTL_SECONDS = 10 * 60;
@@ -40,22 +42,28 @@ function encryptionKey() {
 export function createFacebookPageSelection({
   calendarId,
   pages,
+  userAccessToken,
   grantedPermissions,
   userTokenExpiresAt,
   diagnostics,
+  hasDiscoveryIssues,
 }: {
   calendarId: string;
   pages: FacebookPageOption[];
+  userAccessToken?: string;
   grantedPermissions: string[];
   userTokenExpiresAt: number | null;
   diagnostics?: MetaDiscoveryDiagnostics;
+  hasDiscoveryIssues?: boolean;
 }) {
   const payload: FacebookPageSelectionPayload = {
     calendarId,
     pages,
+    ...(userAccessToken ? { userAccessToken } : {}),
     grantedPermissions,
     userTokenExpiresAt,
-    diagnostics,
+    ...(diagnostics ? { diagnostics } : {}),
+    ...(hasDiscoveryIssues ? { hasDiscoveryIssues: true } : {}),
     expiresAt: Math.floor(Date.now() / 1000) + SELECTION_TTL_SECONDS,
   };
 

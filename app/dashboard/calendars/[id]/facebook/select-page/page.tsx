@@ -8,6 +8,7 @@ import {
   facebookPageSelectionCookieName,
   verifyFacebookPageSelection,
 } from "@/lib/facebookPageSelection";
+import { getFacebookPages } from "@/lib/channelOAuth";
 
 export default async function FacebookPageSelectionPage({
   params,
@@ -28,6 +29,8 @@ export default async function FacebookPageSelectionPage({
       id: true,
       managerId: true,
       clientName: true,
+      instagramPageId: true,
+      facebookPageId: true,
     },
   });
 
@@ -47,7 +50,33 @@ export default async function FacebookPageSelectionPage({
     );
   }
 
-  const safePages = selection.pages.map((page) => ({
+  let resolvedPages = selection.pages;
+  let hasDiscoveryIssues = !!selection.hasDiscoveryIssues || !!selection.diagnostics?.issues.length;
+
+  if (resolvedPages.length === 0 && selection.userAccessToken) {
+    try {
+      const pageHints = [calendar.instagramPageId, calendar.facebookPageId].filter((v): v is string => !!v);
+      const fetched = await getFacebookPages(selection.userAccessToken, pageHints);
+      resolvedPages = fetched.map((p) => ({
+        id: p.id,
+        name: p.name,
+        accessToken: p.access_token,
+      }));
+      if (fetched.diagnostics?.issues.length) hasDiscoveryIssues = true;
+    } catch {
+      redirect(
+        `/dashboard/calendars/${calendarId}?view=channels&facebookError=connection_failed`,
+      );
+    }
+  }
+
+  if (resolvedPages.length === 0) {
+    redirect(
+      `/dashboard/calendars/${calendarId}?view=channels&facebookError=no_page`,
+    );
+  }
+
+  const safePages = resolvedPages.map((page) => ({
     id: page.id,
     name: page.name,
   }));
@@ -92,7 +121,7 @@ export default async function FacebookPageSelectionPage({
           </div>
 
           <div className="px-6 py-6 sm:px-8">
-            {!!selection.diagnostics?.issues.length && <p role="status" className="mb-4 text-sm text-[#AAB4C3]">Some Pages could not be checked. You can select an available Page or reconnect to retry account discovery.</p>}
+            {hasDiscoveryIssues && <p role="status" className="mb-4 text-sm text-[#AAB4C3]">Some Pages could not be checked. You can select an available Page or reconnect to retry account discovery.</p>}
             <div className="mb-4 flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-white">
