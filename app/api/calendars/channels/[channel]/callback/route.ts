@@ -278,7 +278,16 @@ export async function GET(
       `${settingsPath}&${channel}Connected=true`,
     );
   } catch (error) {
-    console.error(`${channel} OAuth callback failed`, { code: error instanceof MetaDiscoveryError ? error.code : "OAUTH_FAILED" });
+    const rawReason = error instanceof Error ? error.message : String(error);
+    const safeReason = rawReason
+      .replace(/access_token=[^&\s]+/gi, "access_token=[redacted]")
+      .replace(/client_secret=[^&\s]+/gi, "client_secret=[redacted]")
+      .replace(/\b(?:EAA|IGAA)[A-Za-z0-9_-]{20,}\b/g, "[redacted]")
+      .slice(0, 300);
+    console.error(`${channel} OAuth callback failed`, {
+      code: error instanceof MetaDiscoveryError ? error.code : "OAUTH_FAILED",
+      reason: safeReason,
+    });
 
     return makeRedirect(
       `${settingsPath}&${channel}Error=${error instanceof MetaDiscoveryError ? error.code : "connection_failed"}`,
