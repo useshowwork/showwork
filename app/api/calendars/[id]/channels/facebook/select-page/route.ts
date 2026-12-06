@@ -13,6 +13,7 @@ import {
   facebookPageSelectionCookieOptions,
   verifyFacebookPageSelection,
 } from "@/lib/facebookPageSelection";
+import { getFacebookPages } from "@/lib/channelOAuth";
 
 export const runtime = "nodejs";
 
@@ -47,6 +48,8 @@ export async function POST(
     select: {
       id: true,
       managerId: true,
+      instagramPageId: true,
+      facebookPageId: true,
     },
   });
 
@@ -83,7 +86,24 @@ export async function POST(
    * token must come from the signed HTTP-only selection state created
    * immediately after Meta OAuth.
    */
-  const page = selection.pages.find(
+  let availablePages = selection.pages;
+  if (availablePages.length === 0 && selection.userAccessToken) {
+    try {
+      const pageHints = [calendar.instagramPageId, calendar.facebookPageId].filter((v): v is string => !!v);
+      const fetched = await getFacebookPages(selection.userAccessToken, pageHints);
+      availablePages = fetched.map((p) => ({
+        id: p.id,
+        name: p.name,
+        accessToken: p.access_token,
+      }));
+    } catch {
+      return redirectWithClearedSelection(
+        `${settingsPath}&facebookError=connection_failed`,
+      );
+    }
+  }
+
+  const page = availablePages.find(
     (candidate) => candidate.id === pageId,
   );
 
