@@ -24,6 +24,7 @@ import { syncContentWorkspaceRenewal } from "@/lib/syncContentWorkspaceRenewal";
 import CreateCalendarForm from "@/components/calendars/CreateCalendarForm";
 import CalendarCard from "@/components/calendars/CalendarCard";
 import CalendarPaymentCallbackHandler from "@/components/calendars/CalendarPaymentCallbackHandler";
+import VerifyWorkspacePaymentButton from "@/components/calendars/VerifyWorkspacePaymentButton";
 import WorkspaceOnboarding, {
   DashboardTourButton,
 } from "@/components/calendars/WorkspaceOnboarding";
@@ -203,13 +204,16 @@ export default async function CalendarsPage({
             className={`my-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border px-4 py-3 text-sm ${needsBilling ? "border-amber-200 bg-amber-50 text-amber-900" : "border-blue-100 bg-blue-50 text-[#175CD3]"}`}
           >
             <p>Subscribe to restore workspace access.</p>
-            <Link
-              href={BILLING_HREF}
-              className="inline-flex min-h-11 items-center gap-1 font-semibold underline underline-offset-4"
-            >
-              Restore access
-              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <VerifyWorkspacePaymentButton />
+              <Link
+                href={BILLING_HREF}
+                className="inline-flex min-h-11 items-center gap-1 font-semibold underline underline-offset-4"
+              >
+                Restore access
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </aside>
         )}
         <section
