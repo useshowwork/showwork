@@ -200,6 +200,11 @@ export function publicUrlFor(key: string) {
   return `${process.env.R2_PUBLIC_URL}/${key}`;
 }
 
+/** Short-lived server-side URL for media inspection directly from R2. */
+export function getPresignedMediaReadUrl(key: string) {
+  return getSignedUrl(r2, new GetObjectCommand({ Bucket: BUCKET, Key: key }), { expiresIn: 600 });
+}
+
 // TikTok-ready copies are temporary publishing artifacts; originals are kept.
 export async function putTikTokPreparedFile(key: string, body: Buffer | import("node:stream").Readable, contentType: string, size: number) {
   if (!isTikTokPreparedKey(key)) throw new Error("Invalid prepared media key.");

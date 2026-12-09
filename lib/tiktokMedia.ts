@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { resolveTikTokProbe, resolveTikTokConverter, tikTokProbeError } from "@/lib/tiktokProbe";
-import { publicUrlFor, putTikTokPreparedFile } from "@/lib/r2";
+import { getPresignedMediaReadUrl, publicUrlFor, putTikTokPreparedFile } from "@/lib/r2";
 import type { TikTokCreator } from "@/lib/tiktokSettings";
 
 const run = promisify(execFile);
@@ -100,7 +100,11 @@ export async function validateTikTokMedia(assets: { fileKey: string; mediaType: 
       return { url: publicUrlFor(key), converted: true };
     }
     if (asset.mediaType !== "VIDEO") throw new Error("Only images and videos can be published to TikTok.");
-    const probe = await probeVideo(url);
+    // Read through R2's authenticated S3 endpoint so server-side probing and
+    // conversion do not depend on the public CDN route. TikTok still receives
+    // the public URL after preflight succeeds.
+    const inspectionUrl = await getPresignedMediaReadUrl(asset.fileKey);
+    const probe = await probeVideo(inspectionUrl);
     validateTikTokSourceVideo(probe, size, creator.max_video_post_duration_sec);
     const contentType = (head.headers.get("content-type") || "").split(";")[0].toLowerCase();
     let compatible = ["video/mp4", "video/quicktime", "video/webm"].includes(contentType) &&
@@ -108,7 +112,7 @@ export async function validateTikTokMedia(assets: { fileKey: string; mediaType: 
     try { validateTikTokMediaProbe(probe, size, "VIDEO", creator.max_video_post_duration_sec); }
     catch { compatible = false; }
     if (compatible || !options.publish) return { url, converted: !compatible };
-    return prepareVideo(url, probe, creator, asset.fileKey);
+    return prepareVideo(inspectionUrl, probe, creator, asset.fileKey);
   }
   const results: PreparedTikTokMedia[] = [];
   // Serial video transcoding avoids exceeding serverless disk/CPU limits.
