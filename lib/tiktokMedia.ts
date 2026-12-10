@@ -26,11 +26,13 @@ const IMAGE_FORMATS = "image2,image2pipe,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe,t
 async function probeVideo(url: string): Promise<MediaProbe> {
   const binary = await resolveTikTokProbe();
   try {
-    const { stdout } = await run(binary, ["-v", "error", "-rw_timeout", "10000000", "-protocol_whitelist", "https,http,tls,tcp", "-format_whitelist", VIDEO_FORMATS, "-show_streams", "-show_format", "-of", "json", url], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+    // HTTPS may use FFmpeg's crypto protocol internally (for TLS). Explicitly
+    // allow it or ffprobe can exit without producing useful stream metadata.
+    const { stdout } = await run(binary, ["-v", "error", "-nostdin", "-rw_timeout", "10000000", "-protocol_whitelist", "https,http,tls,tcp,crypto", "-format_whitelist", VIDEO_FORMATS, "-show_streams", "-show_format", "-of", "json", url], { timeout: 30_000, maxBuffer: 1024 * 1024 });
     return JSON.parse(stdout);
   } catch (error) {
-    const failure = error as { code?: string | number; killed?: boolean; stderr?: string };
-    console.error("TikTok media inspection failed", { code: failure.code, killed: !!failure.killed, detail: (failure.stderr || "").replace(/https?:\/\/\S+/g, "[media URL]").slice(-600) });
+    const failure = error as { code?: string | number | null; killed?: boolean; signal?: string | null; message?: string; stderr?: string };
+    console.error("TikTok media inspection failed", { code: failure.code, killed: !!failure.killed, signal: failure.signal || null, detail: (failure.stderr || failure.message || "").replace(/https?:\/\/\S+/g, "[media URL]").slice(-600) });
     throw tikTokProbeError(error);
   }
 }

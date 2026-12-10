@@ -83,7 +83,7 @@ export function tikTokConversionArgs(url: string, output: string, probe: MediaPr
   const [n, d = "1"] = (stream?.avg_frame_rate || "30/1").split("/");
   const sourceFps = Number(n) / Number(d);
   const fps = Number.isFinite(sourceFps) && sourceFps >= 23 && sourceFps <= 60 ? sourceFps : 30;
-  return ["-v", "error", "-nostdin", "-rw_timeout", "15000000", "-protocol_whitelist", "https,http,tls,tcp", "-format_whitelist", VIDEO_FORMATS,
+  return ["-v", "error", "-nostdin", "-rw_timeout", "15000000", "-protocol_whitelist", "https,http,tls,tcp,crypto", "-format_whitelist", VIDEO_FORMATS,
     "-i", url, "-map", "0:v:0", "-map", "0:a:0?", "-vf", `scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,pad=max(360\\,iw):max(360\\,ih):(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${fps},format=yuv420p`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "2", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
     // Bound temporary disk use. Duration comparison below rejects truncation.
