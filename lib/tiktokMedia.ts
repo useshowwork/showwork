@@ -3,11 +3,13 @@ export {validateTikTokMediaProbe,convertTikTokImage,prepareTikTokImage,validateT
 import { publishingFetch as fetch } from "@/lib/publishing/executionContext";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { createReadStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, writeFile, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { resolveTikTokProbe, resolveTikTokConverter, tikTokProbeError } from "@/lib/tiktokProbe";
 import { getPresignedMediaReadUrl, publicUrlFor, putTikTokPreparedFile } from "@/lib/r2";
 import type { TikTokCreator } from "@/lib/tiktokSettings";
@@ -23,12 +25,25 @@ const IMAGE_FORMATS = "image2,image2pipe,jpeg_pipe,png_pipe,webp_pipe,bmp_pipe,t
 // Animated PHOTO uploads use the first frame; transparency becomes white.
 
 
-async function probeVideo(url: string): Promise<MediaProbe> {
+async function downloadVideo(url: string, output: string, maxSize: number) {
+  const response = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8 * 60_000) });
+  if (!response.ok || !response.body) throw new Error("The server could not read the uploaded video for inspection. Try uploading it again.");
+  let bytes = 0;
+  const limit = new Transform({ transform(chunk: Buffer, _encoding, callback) {
+    bytes += chunk.length;
+    if (bytes > maxSize) return callback(new Error("The uploaded video changed size while being inspected. Try uploading it again."));
+    callback(null, chunk);
+  }});
+  await pipeline(Readable.fromWeb(response.body as import("node:stream/web").ReadableStream), limit, createWriteStream(output, { mode: 0o600 }));
+  if (!bytes) throw new Error("The uploaded video is empty. Try uploading it again.");
+}
+
+async function probeVideo(file: string): Promise<MediaProbe> {
   const binary = await resolveTikTokProbe();
   try {
     // HTTPS may use FFmpeg's crypto protocol internally (for TLS). Explicitly
     // allow it or ffprobe can exit without producing useful stream metadata.
-    const { stdout } = await run(binary, ["-v", "error", "-rw_timeout", "10000000", "-protocol_whitelist", "https,http,tls,tcp,crypto", "-format_whitelist", VIDEO_FORMATS, "-show_streams", "-show_format", "-of", "json", url], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+    const { stdout } = await run(binary, ["-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", VIDEO_FORMATS, "-show_streams", "-show_format", "-of", "json", file], { timeout: 30_000, maxBuffer: 1024 * 1024 });
     return JSON.parse(stdout);
   } catch (error) {
     const failure = error as { code?: string | number | null; killed?: boolean; signal?: string | null; message?: string; stderr?: string };
@@ -60,12 +75,14 @@ async function readImage(url: string, size: number) {
 
 
 
-async function prepareVideo(url: string, probe: MediaProbe, creator: TikTokCreator, sourceKey: string) {
+async function prepareVideo(source: string, probe: MediaProbe, creator: TikTokCreator, sourceKey: string) {
   const binary = await resolveTikTokConverter();
   const directory = await mkdtemp(join(tmpdir(), "showwork-video-"));
   try {
     const output = join(directory, "video.mp4");
-    await run(binary, tikTokConversionArgs(url, output, probe), { timeout: 8 * 60_000, maxBuffer: 1024 * 1024 });
+    const args = tikTokConversionArgs(source, output, probe);
+    args[args.indexOf("-protocol_whitelist") + 1] = "file,pipe";
+    await run(binary, args, { timeout: 8 * 60_000, maxBuffer: 1024 * 1024 });
     const size = (await stat(output)).size;
     const inspector = await resolveTikTokProbe();
     const { stdout } = await run(inspector, ["-v", "error", "-protocol_whitelist", "file", "-format_whitelist", "mov", "-show_streams", "-show_format", "-of", "json", output], { timeout: 30_000, maxBuffer: 1024 * 1024 });
@@ -106,15 +123,20 @@ export async function validateTikTokMedia(assets: { fileKey: string; mediaType: 
     // conversion do not depend on the public CDN route. TikTok still receives
     // the public URL after preflight succeeds.
     const inspectionUrl = await getPresignedMediaReadUrl(asset.fileKey);
-    const probe = await probeVideo(inspectionUrl);
-    validateTikTokSourceVideo(probe, size, creator.max_video_post_duration_sec);
-    const contentType = (head.headers.get("content-type") || "").split(";")[0].toLowerCase();
-    let compatible = ["video/mp4", "video/quicktime", "video/webm"].includes(contentType) &&
-      (!(probe.format?.format_name || "").includes("matroska") || contentType === "video/webm");
-    try { validateTikTokMediaProbe(probe, size, "VIDEO", creator.max_video_post_duration_sec); }
-    catch { compatible = false; }
-    if (compatible || !options.publish) return { url, converted: !compatible };
-    return prepareVideo(inspectionUrl, probe, creator, asset.fileKey);
+    const directory = await mkdtemp(join(tmpdir(), "showwork-inspect-"));
+    const source = join(directory, "source-media");
+    try {
+      await downloadVideo(inspectionUrl, source, size);
+      const probe = await probeVideo(source);
+      validateTikTokSourceVideo(probe, size, creator.max_video_post_duration_sec);
+      const contentType = (head.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      let compatible = ["video/mp4", "video/quicktime", "video/webm"].includes(contentType) &&
+        (!(probe.format?.format_name || "").includes("matroska") || contentType === "video/webm");
+      try { validateTikTokMediaProbe(probe, size, "VIDEO", creator.max_video_post_duration_sec); }
+      catch { compatible = false; }
+      if (compatible || !options.publish) return { url, converted: !compatible };
+      return await prepareVideo(source, probe, creator, asset.fileKey);
+    } finally { await rm(directory, { recursive: true, force: true }); }
   }
   const results: PreparedTikTokMedia[] = [];
   // Serial video transcoding avoids exceeding serverless disk/CPU limits.
