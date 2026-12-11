@@ -67,6 +67,7 @@ export function tikTokProbeError(error: unknown) {
   const failure = error as { code?: string | number; killed?: boolean; signal?: string; stderr?: string };
   if (failure.code === "ENOENT" || failure.code === "EACCES" || failure.code === "ENOEXEC") return new Error("Media inspection is unavailable on the server (probe startup failed). Contact support.");
   if (failure.killed || failure.signal === "SIGTERM") return new Error("Media inspection timed out while reading the uploaded file. Try again or upload a smaller optimized file.");
+  if (failure.signal) return new Error("Media inspection stopped unexpectedly on the server. Try again or contact support.");
   const detail = failure.stderr || "";
   if (/HTTP error|Server returned|Connection|TLS|certificate|Network|Protocol .*not on whitelist/i.test(detail)) return new Error("The server could not read the uploaded media for inspection. Check that its public media URL is reachable and try again.");
   return new Error("The uploaded video could not be decoded for preparation. Try uploading it again; if this persists, contact support.");

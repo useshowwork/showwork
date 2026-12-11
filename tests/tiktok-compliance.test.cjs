@@ -70,7 +70,7 @@ test('actual media metadata rejects duration, encoding, dimensions, frame rate a
 function authorization(p=post(),info=creator) {
   let update,mediaChecks=0;
   const connection={platformAccountId:'account'};
-  const api=load('lib/tiktokAuthorization.ts',{'@/lib/publishing/scheduler':{runScheduledPublishing:async()=>({dispatched:1})},'@/lib/db':{db:{calendarPost:{updateMany:async args=>{update=args;return{count:1};}}}},'@/lib/tiktokConnection':{getTikTokCreator:async()=>({connection,info})},'@/lib/tiktokMedia':{validateTikTokMedia:async()=>{mediaChecks++;}}});
+  const api=load('lib/tiktokAuthorization.ts',{'@/lib/publishing/scheduler':{runScheduledPublishing:async()=>({dispatched:1})},'@/lib/db':{db:{calendarPost:{findUnique:async()=>p,updateMany:async args=>{update=args;return{count:1};}}}},'@/lib/tiktokConnection':{getTikTokCreator:async()=>({connection,info})},'@/lib/tiktokMedia':{validateTikTokMedia:async()=>{mediaChecks++;}}});
   return {run:body=>api.authorizeTikTokPost(p,'actor',body),update:()=>update,mediaChecks:()=>mediaChecks};
 }
 const authorizeBody=(extra={})=>({action:'schedule',accountId:'account',settings:settings(),consent:true,...extra});
@@ -185,7 +185,7 @@ test('client approval does not schedule TikTok and revision removes prior author
   let changed;const p=post({approvalStatus:'PENDING'});const calendar={id:'calendar',manager:{email:'manager@example.test'},collaborators:[]};
   const db={socialCalendar:{findUnique:async()=>calendar},socialConnection:{findFirst:async()=>({id:'connection'})},calendarPost:{findUnique:async()=>p,updateMany:async args=>{changed=args.data;return{count:1};},findUniqueOrThrow:async()=>({...p,assets:[],videoComments:[],customFields:[]})}};
   const route=load('app/api/social-calendar/[slug]/posts/[postId]/review/route.ts',{'@/lib/db':{db},'@/lib/calendarPermissions':{canAccessCalendarById:async()=>true},'@/lib/auth':{verifyViewerToken:()=>({email:'viewer@example.test'})},'@/lib/resend':{sendCalendarPostReviewedEmail:async()=>{}},'@/lib/r2':{publicUrlFor:k=>k}});
-  const req=action=>({cookies:{get:()=>({value:'mock'})},json:async()=>({action})}),params={params:Promise.resolve({slug:'calendar',postId:'post'})};
+  const req=action=>({headers:new Headers(),cookies:{get:()=>({value:'mock'})},json:async()=>({action,note:'Please update the ending.'})}),params={params:Promise.resolve({slug:'calendar',postId:'post'})};
   assert.equal((await route.POST(req('approve'),params)).status,200);assert.equal(changed.approvalStatus,'APPROVED');assert.equal(changed.tikTokPublishStatus,undefined);
   p.tikTokPublishStatus='SCHEDULED';assert.equal((await route.POST(req('request_revision'),params)).status,200);assert.equal(changed.tikTokPublishStatus,'NOT_SCHEDULED');assert.equal(changed.tikTokConsentHash,null);
 });
@@ -274,7 +274,7 @@ test('TikTok converts a real AVI into compliant MP4',async()=>{
     const ffmpeg=require('ffmpeg-static'),ffprobe=require('ffprobe-static').path;
     await run(ffmpeg,['-y','-v','error','-f','lavfi','-i','color=c=blue:s=640x480:r=12','-t','1','-c:v','mpeg4',input]);
     const source=JSON.parse((await run(ffprobe,['-v','error','-show_streams','-show_format','-of','json',input])).stdout);
-    const args=m.tikTokConversionArgs(input,output,source);args[args.indexOf('-protocol_whitelist')+1]='file,pipe';
+    const args=m.tikTokConversionArgs(input,output,source);
     await run(ffmpeg,args);
     const metadata=JSON.parse((await run(ffprobe,['-v','error','-show_streams','-show_format','-of','json',output])).stdout);
     assert.equal(metadata.streams[0].width/metadata.streams[0].height,4/3);

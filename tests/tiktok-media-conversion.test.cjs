@@ -48,7 +48,7 @@ test('actual AVI conversion produces MP4 H264 with compliant FPS and preserves d
   const input=path.join(directory,'source.avi'),output=path.join(directory,'converted.mp4');
   execFileSync(ffmpeg,['-v','error','-f','lavfi','-i','color=c=blue:s=640x480:r=15','-t','1','-c:v','mpeg4',input],{timeout:30000});
   const source=JSON.parse(execFileSync(ffprobe,['-v','error','-show_streams','-show_format','-of','json',input],{encoding:'utf8'}));
-  const m=media(),args=m.tikTokConversionArgs(input,output,source);args[args.indexOf('https,http,tls,tcp')]='file,pipe';
+  const m=media(),args=m.tikTokConversionArgs(input,output,source);
   execFileSync(ffmpeg,args,{timeout:30000});
   const result=JSON.parse(execFileSync(ffprobe,['-v','error','-show_streams','-show_format','-of','json',output],{encoding:'utf8'}));
   m.validateTikTokMediaProbe(result,fs.statSync(output).size,'VIDEO',180);assert.equal(result.streams[0].codec_name,'h264');assert.ok(Math.abs(Number(result.format.duration)-Number(source.format.duration))<0.2);

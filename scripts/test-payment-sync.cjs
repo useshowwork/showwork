@@ -62,6 +62,15 @@ const db = {
     findUnique: async ({ where }) => (where.id === creatorId ? account : null),
     findFirst: async ({ where }) =>
       where.email.equals.toLowerCase() === account.email ? account : null,
+    updateMany: async ({ where, data }) => {
+      if (
+        account.id !== where.id ||
+        account.contentWorkspacePendingSubscriptionRef !== where.contentWorkspacePendingSubscriptionRef ||
+        !where.contentWorkspaceBillingStatus.in.includes(account.contentWorkspaceBillingStatus)
+      ) return { count: 0 };
+      Object.assign(account, data);
+      return { count: 1 };
+    },
   },
   project: {
     findUnique: async ({ where }) =>
@@ -230,6 +239,18 @@ Object.assign(process.env, {
   await syncVerifiedPayment(ref, charge(ref, overrides));
   assert.equal(records.get(ref).amountNgn, 5900);
   assert.equal(records.get(ref).revenueStatus, "LIVE");
+  const [workspaceRef, workspaceOverrides] = cases[2];
+  const workspaceCharge = charge(workspaceRef, workspaceOverrides);
+  account.contentWorkspaceBillingStatus = "TRIAL";
+  account.contentWorkspacePendingSubscriptionRef = "newer-checkout";
+  await syncVerifiedPayment(workspaceRef, workspaceCharge, { activatePendingWorkspace: true });
+  assert.equal(account.contentWorkspaceBillingStatus, "TRIAL");
+  account.contentWorkspacePendingSubscriptionRef = workspaceRef;
+  await syncVerifiedPayment(workspaceRef, workspaceCharge, { activatePendingWorkspace: true });
+  assert.equal(account.contentWorkspaceBillingStatus, "ACTIVE");
+  assert.equal(account.contentWorkspacePlan, "CREATOR");
+  assert.equal(account.contentWorkspaceBillingCycle, "MONTHLY");
+  assert.equal(account.contentWorkspacePendingSubscriptionRef, workspaceRef);
   const before = {
     records: records.size,
     receipts: receipts.size,

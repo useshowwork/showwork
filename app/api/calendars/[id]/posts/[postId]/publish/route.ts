@@ -42,7 +42,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       validatePublishContent(post.platform, post.assets, buildCaption(post), post.postType, !post.creativeBrief || !!post.caption?.trim());
     } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid content" }, { status: 400 }); }
   }
-  const updated = await db.calendarPost.updateMany({ where: { id: postId, deletedAt: null, updatedAt: post.updatedAt, ...statusWhere(post.platform, status), approvalStatus: post.approvalStatus }, data: {
+  const updated = await db.calendarPost.updateMany({ where: { id: postId, deletedAt: null, updatedAt: post.updatedAt, ...statusWhere(post.platform, status), approvalStatus: post.approvalStatus,
+    // Recheck both review gates in the atomic write. Internal review can change
+    // without changing updatedAt, so the earlier read alone is not a safe fence.
+    ...(body.action === "cancel" ? {} : { internalReviewStatus: "APPROVED" as const, isAiDraft: false }),
+  }, data: {
     ...statusUpdate(post.platform, body.action === "cancel" ? "NOT_SCHEDULED" : "SCHEDULED"), publishWorkerStartedAt: null,
   } });
   if (!updated.count) return NextResponse.json({ error: "Post status changed. Refresh and try again." }, { status: 409 });

@@ -102,6 +102,9 @@ export default function TikTokPublishing({ calendarId, post }: { calendarId: str
     {loading && <p role="status">Loading TikTok account and available settings…</p>}
     {creator && <div className="flex items-center gap-3">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={creator.creator_avatar_url} alt="" className="h-10 w-10 rounded-full" /><div><p className="font-semibold">{creator.creator_nickname}</p><p className="opacity-70">@{creator.creator_username}</p></div></div>}
     <p>Publishing: {status.toLowerCase().replaceAll("_", " ")}</p>
+    {status === "FAILED" && post.tikTokPublishId && !storedError && (
+      <p role="status">TikTok reported that it could not publish this post. Check the video and its TikTok settings before creating a replacement post.</p>
+    )}
     {publishing?.phase==='OUTCOME_UNKNOWN'&&<p role="status">TikTok&apos;s publication outcome is uncertain. Reconciliation is required; do not submit it again.</p>}
     <p className="text-xs opacity-70">Your originals are preserved. Photos are prepared as JPEG; transparency uses a white background and animated images use their first frame. Videos that need conversion are prepared as MP4, with resizing or padding to fit TikTok. Videos keep their full duration and audio.</p>
     <div className="flex gap-3 overflow-x-auto">

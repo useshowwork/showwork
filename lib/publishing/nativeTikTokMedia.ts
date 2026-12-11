@@ -21,7 +21,7 @@ export async function prepareCanonicalTikTokMedia(input:{bytes:Buffer;type:strin
   const probe=await inspect(source);validateTikTokSourceVideo(probe,input.bytes.length,input.creator.max_video_post_duration_sec);
   let compatible=['video/mp4','video/quicktime','video/webm'].includes(input.type)&&(!(probe.format?.format_name||'').includes('matroska')||input.type==='video/webm');try{validateTikTokMediaProbe(probe,input.bytes.length,'VIDEO',input.creator.max_video_post_duration_sec);}catch{compatible=false;}
   if(compatible)return null;
-  const args=tikTokConversionArgs(source,output,probe);args[args.indexOf('-protocol_whitelist')+1]='file,pipe';
+  const args=tikTokConversionArgs(source,output,probe);
   await run(await resolveTikTokConverter(),args,{timeout:45000,maxBuffer:1024*1024});
   const size=(await stat(output)).size,result=await inspect(output);validateTikTokMediaProbe(result,size,'VIDEO',input.creator.max_video_post_duration_sec);
   const duration=Number(probe.format?.duration||probe.streams?.find(s=>s.codec_type==='video')?.duration);if(Math.abs(duration-Number(result.format?.duration))>Math.max(0.5,duration*0.002))throw Error('TIKTOK_CONVERSION_INCOMPLETE');

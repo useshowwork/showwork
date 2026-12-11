@@ -26,13 +26,15 @@ export function createCanonicalWorkerStore(deps:{database:OwnershipDatabase;vali
    const extensions=(await tx.query(`SELECT to_regclass('"PublishingEligibilityHold"') IS NOT NULL AS holds,to_regclass('"PublishingResourceTombstone"') IS NOT NULL AS retired`)).rows[0];
    const ready=enabled?(await tx.query(`SELECT j.id FROM "PublishingJob" j JOIN "PublishingCanonicalRevision" b ON b."jobId"=j.id
     JOIN "PublishingIntent" i ON i.id=j."intentId" JOIN "PublishingIntentRevision" r ON r."intentId"=i.id AND r.revision=j."intentRevision"
+    JOIN "CalendarPost" p ON p.id=j."postId" JOIN "SocialCalendar" c ON c.id=p."calendarId"
     WHERE i.state='ACTIVE' AND i."currentRevision"=j."intentRevision" AND r."dueAt"<=clock_timestamp() AND j."availableAt"<=clock_timestamp()
+    AND c."autoPublishEnabled"
     AND (j.phase='READY' OR j.phase='PREPARED' AND j."workerUntil"<=clock_timestamp())
     AND NOT EXISTS(SELECT 1 FROM "PublishingRevisionInvalidation" WHERE "intentId"=i.id AND revision=j."intentRevision")
     AND NOT EXISTS(SELECT 1 FROM "PublishingSendCapability" WHERE "jobId"=j.id)
     AND NOT EXISTS(SELECT 1 FROM "PublishingPostEligibilityInvalidation" v WHERE v."intentId"=i.id AND v.revision=j."intentRevision")
     ${extensions.holds?`AND NOT EXISTS(SELECT 1 FROM "PublishingEligibilityHold" h WHERE h."intentId"=i.id AND h.revision=j."intentRevision")`:''}
-    ${extensions.retired?`AND NOT EXISTS(SELECT 1 FROM "PublishingResourceTombstone" t JOIN "CalendarPost" p ON p.id=j."postId" JOIN "SocialCalendar" c ON c.id=p."calendarId" WHERE (t."resourceType"='POST' AND t."resourceId"=p.id) OR (t."resourceType"='WORKSPACE' AND t."resourceId"=c.id) OR (t."resourceType"='CREATOR' AND t."resourceId"=c."managerId"))`:''}
+    ${extensions.retired?`AND NOT EXISTS(SELECT 1 FROM "PublishingResourceTombstone" t WHERE (t."resourceType"='POST' AND t."resourceId"=p.id) OR (t."resourceType"='WORKSPACE' AND t."resourceId"=c.id) OR (t."resourceType"='CREATOR' AND t."resourceId"=c."managerId"))`:''}
     ORDER BY j."availableAt",j.id LIMIT $1`,[limit])).rows:[];
    // Recovery is read-only external work. It may continue while ownership drains.
    const recovery=(await tx.query(`SELECT j.id FROM "PublishingJob" j JOIN "PublishingSendCapability" c ON c."jobId"=j.id

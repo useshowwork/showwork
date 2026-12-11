@@ -70,6 +70,7 @@ export default async function CalendarsPage({
           contentWorkspacePlan: true,
           contentWorkspaceBillingStatus: true,
           contentWorkspaceTrialEndsAt: true,
+          contentWorkspacePendingSubscriptionRef: true,
           ...complimentaryAccessSelect, isComped: true,
           compedUntil: true,
         },
@@ -216,6 +217,9 @@ export default async function CalendarsPage({
             </div>
           </aside>
         )}
+        {!needsBilling &&
+          billing?.contentWorkspaceBillingStatus === "TRIAL" &&
+          billing.contentWorkspacePendingSubscriptionRef && <VerifyWorkspacePaymentButton />}
         <section
           data-onboarding="create-workspace"
           className={styles.create}

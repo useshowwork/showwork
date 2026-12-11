@@ -207,7 +207,9 @@ export async function POST(req: NextRequest) {
           ? event.data.reference.trim()
           : "";
       if (!reference) throw new Error("Charge has no payment reference");
-      syncedCharge = await syncVerifiedPayment(reference);
+      syncedCharge = await syncVerifiedPayment(reference, undefined, {
+        activatePendingWorkspace: true,
+      });
     } catch (error) {
       if (
         error instanceof Error &&

@@ -24,6 +24,7 @@ import {
 import { CONTENT_WORKSPACE_PLANS, ENGAGE_TRIAL_AI_REPLY_LIMIT } from "@/lib/contentWorkspaceEntitlements";
 import EngageStart from "@/components/engage/EngageStart";
 import CalendarPaymentCallbackHandler from "@/components/calendars/CalendarPaymentCallbackHandler";
+import VerifyWorkspacePaymentButton from "@/components/calendars/VerifyWorkspacePaymentButton";
 
 export default async function EngagePage({
   searchParams,
@@ -174,6 +175,8 @@ export default async function EngagePage({
             </div>
 
             <div className={styles.planActions}>
+              {creator.contentWorkspaceBillingStatus !== "ACTIVE" &&
+                creator.contentWorkspacePendingSubscriptionRef && <VerifyWorkspacePaymentButton />}
               {active && workspace ? (
                 <>
                   <p className={styles.status}>

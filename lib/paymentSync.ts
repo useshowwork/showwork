@@ -40,7 +40,11 @@ function referenceId(reference: string, prefix: string) {
 export async function syncVerifiedPayment(
   reference: string,
   supplied?: VerifiedCharge,
-  options: { apply?: boolean; expectedCreatorId?: string } = {},
+  options: {
+    apply?: boolean;
+    expectedCreatorId?: string;
+    activatePendingWorkspace?: boolean;
+  } = {},
 ) {
   const verification = supplied ?? (await verifyTransaction(reference));
   const receipt = verifiedPaymentReceipt(reference, verification);
@@ -299,6 +303,33 @@ export async function syncVerifiedPayment(
     await db.paymentRevenueReceipt.update({
       where: { reference },
       data: { tool, creatorId: creator.id, paymentRecordId: payment.id },
+    });
+  }
+
+  // A first charge can arrive before Paystack sends the subscription details.
+  // Match the exact pending checkout so late charges cannot replace a newer plan.
+  // Leave its reference for subscription.create or direct verification to
+  // attach Paystack's subscription code and cancellation token.
+  if (
+    options.activatePendingWorkspace &&
+    workspace &&
+    details.type === "CONTENT_WORKSPACE_SUBSCRIPTION_INITIAL"
+  ) {
+    await db.creator.updateMany({
+      where: {
+        id: creator.id,
+        contentWorkspacePendingSubscriptionRef: reference,
+        contentWorkspaceBillingStatus: { in: ["TRIAL", "PENDING_SETUP"] },
+      },
+      data: {
+        contentWorkspacePlan: workspace.plan,
+        contentWorkspaceBillingCycle: workspace.cycle,
+        contentWorkspaceBillingStatus: "ACTIVE",
+        contentWorkspacePaystackCustomerCode: charge.customer?.customer_code,
+        contentWorkspaceWentOfflineAt: null,
+        workspaceOfferSubscriptionId:
+          offer?.product === "CONTENT_WORKSPACE" ? offer.id : null,
+      },
     });
   }
   // Revenue is durable before commission calculation. Commission work is independently retryable.

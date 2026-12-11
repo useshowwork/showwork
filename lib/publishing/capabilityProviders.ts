@@ -32,6 +32,14 @@ export function classifyProviderSubmission(operation:PublicationOperation,respon
   return {outcome:(['TT_VIDEO_INIT','TT_PHOTO_INIT','FB_VIDEO','FB_REEL_FINISH'].includes(operation)||(operation==='LI_POST'&&response.body.lifecycleState!=='PUBLISHED'))?'ACCEPTED':'CONFIRMED',reference};
  }
 
+export function tikTokTerminalOutcome(response:MockProviderResponse):'CONFIRMED'|'REJECTED'|null{
+ if(!okay(response))return null;
+ const status=response.body.data?.status??response.body.status;
+ if(status==='PUBLISH_COMPLETE')return 'CONFIRMED';
+ if(status==='FAILED')return 'REJECTED';
+ return null;
+}
+
 export function createCapabilityProviderIntegration(deps:{environment:'isolated-mock'|'production-canonical';database:OwnershipDatabase;authorization:ReturnType<typeof createExternalPublicationAuthorization>;
  validation:Pick<ReturnType<typeof createPublishingValidationAdapters>,'validateExecution'>;spool:DurableProviderSpool;io:MockProviderIO;signal?:AbortSignal}){
  check(deps.environment==='isolated-mock'&&deps.io.kind==='local-mock'||deps.environment==='production-canonical'&&deps.io.kind==='native-reviewed','REVIEWED_PROVIDER_COMPOSITION_REQUIRED');
@@ -128,11 +136,13 @@ export function createCapabilityProviderIntegration(deps:{environment:'isolated-
   await io.refresh(target,{reconciliation:true});if(target.platform==='TIKTOK')await io.reserveRate(target,'status');
   const operation:LookupOperation=target.platform==='TIKTOK'?'TT_STATUS':target.platform==='FACEBOOK'?'FB_VIDEO_STATUS':target.platform==='INSTAGRAM'?'IG_PERMALINK':target.platform==='LINKEDIN'?'LI_POST_GET':'X_TWEET_GET';
   let response:MockProviderResponse;try{response=await io.lookup(target,operation,known.reference!);}catch{return {outcome:'UNKNOWN',reference:known.reference};}
-  const verified=okay(response)&&(operation==='TT_STATUS'?response.body.status==='PUBLISH_COMPLETE':operation==='FB_VIDEO_STATUS'?response.body.video_status==='ready'&&response.body.publishing_status==='complete':response.body.verified===true);
-  // Failed/pending operations retain references; they are never treated as no-send.
+  const verified=okay(response)&&(operation==='FB_VIDEO_STATUS'?response.body.video_status==='ready'&&response.body.publishing_status==='complete':response.body.verified===true);
+  const terminalOutcome=operation==='TT_STATUS'?tikTokTerminalOutcome(response):verified?'CONFIRMED':null;
+  const outcome=terminalOutcome??(known.outcome==='ACCEPTED'?'ACCEPTED':'UNKNOWN');
+  // Keep TikTok's operation reference even on terminal failure. The attempt was sent.
   const ids=target.platform==='TIKTOK'?(response.body.data?.publicaly_available_post_id??response.body.publicaly_available_post_id):undefined;
   const references=Array.isArray(ids)?ids.map(ref).filter((id):id is string=>id!==undefined):undefined;
-  const event=journal.event({authorizationId,jobId:c.jobId,platform:c.platform,operation,kind:'STATUS',outcome:verified?'CONFIRMED':known.outcome==='ACCEPTED'?'ACCEPTED':'UNKNOWN',reference:known.reference,responseHash:policyHash(response),...(references?.length?{publicationReferences:references}:{})});
+  const event=journal.event({authorizationId,jobId:c.jobId,platform:c.platform,operation,kind:'STATUS',outcome,reference:known.reference,responseHash:policyHash(response),...(references?.length?{publicationReferences:references}:{})});
   return journal.capture(event);
  }
  return {prepare,publish:transport.publish,reconcile,

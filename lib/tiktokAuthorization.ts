@@ -39,22 +39,50 @@ export async function authorizeTikTokPost(post: CalendarPost & { assets: Calenda
         if (body.consent !== true) throw new Error("Review the declaration and explicitly authorize TikTok publishing.");
         validatePublishContent("TIKTOK", post.assets, buildCaption(post), post.postType, !post.creativeBrief || !!post.caption?.trim());
         await validateTikTokMedia(post.assets, info);
+        // Media inspection is slow enough for a review decision to change while
+        // it runs. Read the persisted gates again before attempting the final
+        // authorization write so the caller gets a clear conflict response.
+        const latest = await db.calendarPost.findUnique({ where: { id: post.id }, select: { internalReviewStatus: true, approvalStatus: true, isAiDraft: true } });
+        if (!latest || latest.internalReviewStatus !== "APPROVED" || latest.approvalStatus !== "APPROVED" || latest.isAiDraft) {
+          throw new Error("The post’s approvals changed while TikTok checked the video. Refresh the post and confirm both reviews before authorizing again.");
+        }
         data.tikTokConsentAt = new Date(); data.tikTokConsentBy = actorId;
         data.tikTokConsentAccountId = connection.platformAccountId;
         data.tikTokConsentHash = tikTokConsentHash(post, settings, connection.platformAccountId);
         data.tikTokConsentVersion = TIKTOK_CONSENT_VERSION;
         data.tikTokPublishStatus = "SCHEDULED";
+        // Carry the gates forward explicitly. The database guard evaluates the
+        // resulting row during this multi-field authorization update.
+        data.internalReviewStatus = "APPROVED";
+        data.approvalStatus = "APPROVED";
         data.tikTokInitStartedAt = null;
         if (action === "publish") data.postDate = new Date();
       }
     }
-    const count = await db.calendarPost.updateMany({ where: { id: post.id, updatedAt: post.updatedAt, tikTokPublishStatus: post.tikTokPublishStatus }, data });
+    const count = await db.calendarPost.updateMany({ where: {
+      id: post.id, updatedAt: post.updatedAt, tikTokPublishStatus: post.tikTokPublishStatus,
+      // Media inspection can take several seconds. Recheck both approval gates
+      // in the final atomic write so a review change during inspection becomes
+      // a normal conflict instead of a database trigger exception.
+      ...(data.tikTokPublishStatus === "SCHEDULED" ? { internalReviewStatus: "APPROVED" as const, approvalStatus: "APPROVED" as const, isAiDraft: false } : {}),
+    }, data });
     if (!count.count) return NextResponse.json({ error: "The post changed. Refresh and review again." }, { status: 409 });
     if (action === "publish") {
       return NextResponse.json({ ok: true, status: "SCHEDULED" });
     }
     return NextResponse.json({ ok: true, status: data.tikTokPublishStatus });
   } catch (error) {
+    const stored = await db.calendarPost.findUnique({ where: { id: post.id }, select: { internalReviewStatus: true, approvalStatus: true, isAiDraft: true, tikTokPublishStatus: true } }).catch(() => null);
+    const failure = error as { code?: string; message?: string; meta?: { code?: string; message?: string } };
+    console.error("TikTok authorization failed", {
+      postId: post.id, action: String(body.action),
+      internalReviewStatus: stored?.internalReviewStatus ?? post.internalReviewStatus,
+      approvalStatus: stored?.approvalStatus ?? post.approvalStatus,
+      isAiDraft: stored?.isAiDraft ?? post.isAiDraft,
+      tikTokPublishStatus: stored?.tikTokPublishStatus ?? post.tikTokPublishStatus,
+      code: failure.code ?? failure.meta?.code ?? null,
+      message: failure.message ?? failure.meta?.message ?? "unknown",
+    });
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not authorize TikTok publishing." }, { status: 400 });
   }
 }

@@ -1,6 +1,14 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {load}=require('./helpers/load-typescript.cjs');
+test('TikTok status distinguishes terminal processing failure from API errors',()=>{
+ const {tikTokTerminalOutcome}=load('lib/publishing/capabilityProviders.ts');
+ assert.equal(tikTokTerminalOutcome({status:200,body:{data:{status:'FAILED'}}}),'REJECTED');
+ assert.equal(tikTokTerminalOutcome({status:200,body:{data:{status:'PUBLISH_COMPLETE'}}}),'CONFIRMED');
+ assert.equal(tikTokTerminalOutcome({status:200,body:{data:{status:'PROCESSING_DOWNLOAD'}}}),null);
+ assert.equal(tikTokTerminalOutcome({status:200,body:{error:{code:'access_token_invalid'},data:{status:'FAILED'}}}),null);
+ assert.equal(tikTokTerminalOutcome({status:503,body:{data:{status:'FAILED'}}}),null);
+});
 test('native status normalization binds exact references',()=>{
  const {normalizeProviderLookup:n}=load('lib/publishing/providerNormalization.ts');
  assert.equal(n('TT_STATUS','operation',{status:200,body:{data:{status:'PUBLISH_COMPLETE'}}}).body.status,'PUBLISH_COMPLETE');

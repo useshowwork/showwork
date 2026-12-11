@@ -22,16 +22,26 @@ export default function CalendarPaymentCallbackHandler() {
 
     setStatus("checking");
 
-    calendarMutationFetch("/api/calendars/verify-subscription", {
-      method: "POST",
-    })
-      .then((res) =>
-        res.json().then((data) => ({
-          ok: res.ok,
-          data,
-        }))
-      )
-      .then(({ ok, data }) => {
+    let cancelled = false;
+    const retryDelays = [0, 1000, 2000, 4000];
+
+    async function confirmPayment() {
+      for (const delay of retryDelays) {
+        if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+        if (cancelled) return null;
+        const response = await calendarMutationFetch("/api/calendars/verify-subscription", {
+          method: "POST",
+        });
+        const data = await response.json();
+        if (response.status !== 402) return { ok: response.ok, data };
+      }
+      return { ok: false, data: null };
+    }
+
+    confirmPayment()
+      .then((result) => {
+        if (cancelled || !result) return;
+        const { ok, data } = result;
         setStatus(ok ? "done" : "failed");
 
         if (!ok) return;
@@ -45,8 +55,10 @@ export default function CalendarPaymentCallbackHandler() {
         }
       })
       .catch(() => {
-        setStatus("failed");
+        if (!cancelled) setStatus("failed");
       });
+
+    return () => { cancelled = true; };
 
     // The callback should only be processed once when the component mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps

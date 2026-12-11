@@ -25,6 +25,15 @@ test('Stage 4C.5 inactive canonical durable worker',async t=>{
   await t.test('future revision due time cannot be accelerated by UI timestamps',()=>fixture(async h=>{
    const r=await h.actions.reschedule(h.request('future',1,{dueAt:new Date(Date.now()+3600000)})),hint=canonicalPublicationTarget(await h.store.findJob(r.jobId));await h.q(`UPDATE "CalendarPost" SET "updatedAt"=now()-interval '1 day',"publishStatus"='PUBLISHING'`);const w=h.build();assert.equal((await w.pollOnce()).results.length,0);assert.equal((await w.run(hint)).state,'deferred');assert.equal(h.io.calls.length,0);
   }));
+  await t.test('paused workspaces leave scheduled jobs queued until publishing resumes',()=>fixture(async h=>{
+   const w=h.build();
+   await h.q(`UPDATE "SocialCalendar" SET "autoPublishEnabled"=false`);
+   assert.deepEqual((await w.pollOnce()).results,[]);
+   assert.equal(h.io.calls.length,0);
+   await h.q(`UPDATE "SocialCalendar" SET "autoPublishEnabled"=true`);
+   assert.equal((await w.pollOnce()).results[0].state,'confirmed');
+   assert.equal(h.io.calls.length,1);
+  }));
   await t.test('stale identity fields fail closed',()=>fixture(async h=>{
    const w=h.build();for(const change of [{revision:2},{generation:2},{accountVersion:2},{providerAccountId:'replacement'},{contentHash:'b'.repeat(64)},{platform:'FACEBOOK'}])assert.equal((await w.run({...h.target,...change})).state,'blocked');assert.equal(h.io.calls.length,0);
   }));
@@ -62,7 +71,8 @@ test('Stage 4C.5 inactive canonical durable worker',async t=>{
    const retry=await h.actions.retry(h.request('retry',1,{evidenceId:'proof'})),hint=canonicalPublicationTarget(await h.store.findJob(retry.jobId));
    assert.equal((await h.build().run(hint)).state,'confirmed');assert.equal(h.io.calls[0].t.generation,2);assert.ok(h.io.calls[0].authorization.retryGenerationId);assert.equal((await h.q('SELECT "rootAttemptId" FROM "PublishingRetryGeneration"')).rows[0].rootAttemptId,root);assert.equal((await h.q('SELECT count(*)::int n FROM "PublishingSendCapability"')).rows[0].n,2);
   }));
-  await t.test('TikTok worker preserves accepted versus confirmed and performs only read recovery',()=>fixture(async h=>{
+  for (const [providerStatus, workerStatus, phase] of [['PUBLISH_COMPLETE','confirmed','CONFIRMED'],['FAILED','rejected','REJECTED']]) {
+  await t.test(`TikTok worker reconciles ${providerStatus} without resubmitting`,()=>fixture(async h=>{
    const {emptyTikTokSettings,TIKTOK_CONSENT_VERSION}=load('lib/tiktokSettings.ts'),{tikTokConsentHash}=load('lib/tiktokConsent.ts'),{accountAuthorizationHash}=load('lib/publishing/eligibilityPolicy.ts');
    const settings={...emptyTikTokSettings,privacyLevel:'SELF_ONLY',photoTitle:'Synthetic'};
    await h.q(`INSERT INTO "CalendarPost"(id,"calendarId",platform,caption,"postType","tikTokSettings") VALUES('tik-post','calendar','TIKTOK','Synthetic TikTok','PHOTO',$1)`,[settings]);
@@ -71,8 +81,13 @@ test('Stage 4C.5 inactive canonical durable worker',async t=>{
    await h.q(`UPDATE "CalendarPost" SET "tikTokConsentAccountId"='tik-account',"tikTokConsentAt"=now(),"tikTokConsentBy"='owner',"tikTokConsentVersion"=$1,"tikTokConsentHash"=$2 WHERE id='tik-post'`,[TIKTOK_CONSENT_VERSION,tikTokConsentHash(post,settings,'tik-account')]);
    const connection=(await h.q(`SELECT * FROM "SocialConnection" WHERE id='tik-connection'`)).rows[0];await h.accountStore.changeAccount({...h.accountInput,operationId:'tik-account-create',bindingId:'tik-binding',platform:'TIKTOK',providerAccountId:'tik-account',connectionId:'tik-connection',authorizationHash:accountAuthorizationHash(connection)});
    const s=await h.actions.schedule(h.request('tik-schedule',0,{postId:'tik-post',intentId:'tik-intent',platform:'TIKTOK',destination:{accountBindingId:'tik-binding',accountVersion:1}})),hint=canonicalPublicationTarget(await h.store.findJob(s.jobId)),w=h.build({preparedLeaseMs:3000});
-   assert.equal((await w.run(hint)).state,'provider-pending');assert.equal((await h.q('SELECT phase FROM "PublishingJob" WHERE id=$1',[s.jobId])).rows[0].phase,'PROVIDER_PENDING');h.io.lookup=async()=>({status:200,body:{status:'PROCESSING'}});assert.equal((await w.recover(hint)).state,'provider-pending');h.io.lookup=async()=>({status:200,body:{status:'PUBLISH_COMPLETE'}});assert.equal((await w.recover(hint)).state,'confirmed');assert.equal(h.io.calls.length,1);
+   assert.equal((await w.run(hint)).state,'provider-pending');assert.equal((await h.q('SELECT phase FROM "PublishingJob" WHERE id=$1',[s.jobId])).rows[0].phase,'PROVIDER_PENDING');h.io.lookup=async()=>({status:200,body:{status:'PROCESSING'}});assert.equal((await w.recover(hint)).state,'provider-pending');
+   h.io.lookup=async()=>({status:200,body:{status:providerStatus}});
+   assert.equal((await w.recover(hint)).state,workerStatus);
+   assert.deepEqual((await h.q('SELECT phase,"remoteId" FROM "PublishingJob" WHERE id=$1',[s.jobId])).rows[0],{phase,remoteId:'operation-one'});
+   assert.equal(h.io.calls.length,1);
   }));
+  }
   await t.test('provider response loss remains unknown through restart without resend',()=>fixture(async h=>{
    h.io.submit=async()=>{h.io.calls.push('effect');throw Error('response lost');};assert.equal((await h.build().run(h.target)).state,'outcome-unknown');assert.equal((await h.build().run(h.target)).state,'outcome-unknown');assert.equal(h.io.calls.length,1);
   }));

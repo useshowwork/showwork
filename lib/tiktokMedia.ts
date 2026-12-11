@@ -38,12 +38,24 @@ async function downloadVideo(url: string, output: string, maxSize: number) {
   if (!bytes) throw new Error("The uploaded video is empty. Try uploading it again.");
 }
 
-async function probeVideo(file: string): Promise<MediaProbe> {
+async function probeVideo(file: string, formats = VIDEO_FORMATS): Promise<MediaProbe> {
   const binary = await resolveTikTokProbe();
+  const args = ["-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", formats, "-show_streams", "-show_format", "-of", "json", file];
   try {
-    // HTTPS may use FFmpeg's crypto protocol internally (for TLS). Explicitly
-    // allow it or ffprobe can exit without producing useful stream metadata.
-    const { stdout } = await run(binary, ["-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", VIDEO_FORMATS, "-show_streams", "-show_format", "-of", "json", file], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+    let stdout: string;
+    try {
+      ({ stdout } = await run(binary, args, { timeout: 30_000, maxBuffer: 1024 * 1024 }));
+    } catch (bundledError) {
+      // The packaged macOS x64 ffprobe can crash on some valid videos (and
+      // under Rosetta). Prefer a host ffprobe when one is installed locally.
+      try {
+        ({ stdout } = await run("ffprobe", args, { timeout: 30_000, maxBuffer: 1024 * 1024 }));
+        const failure = bundledError as { code?: string | number | null; signal?: string | null };
+        console.warn("Bundled TikTok ffprobe failed; host ffprobe succeeded", { code: failure.code ?? null, signal: failure.signal ?? null });
+      } catch {
+        throw bundledError;
+      }
+    }
     return JSON.parse(stdout);
   } catch (error) {
     const failure = error as { code?: string | number | null; killed?: boolean; signal?: string | null; message?: string; stderr?: string };
@@ -81,12 +93,9 @@ async function prepareVideo(source: string, probe: MediaProbe, creator: TikTokCr
   try {
     const output = join(directory, "video.mp4");
     const args = tikTokConversionArgs(source, output, probe);
-    args[args.indexOf("-protocol_whitelist") + 1] = "file,pipe";
     await run(binary, args, { timeout: 8 * 60_000, maxBuffer: 1024 * 1024 });
     const size = (await stat(output)).size;
-    const inspector = await resolveTikTokProbe();
-    const { stdout } = await run(inspector, ["-v", "error", "-protocol_whitelist", "file", "-format_whitelist", "mov", "-show_streams", "-show_format", "-of", "json", output], { timeout: 30_000, maxBuffer: 1024 * 1024 });
-    const result: MediaProbe = JSON.parse(stdout);
+    const result = await probeVideo(output, "mov");
     validateTikTokMediaProbe(result, size, "VIDEO", creator.max_video_post_duration_sec);
     const inputDuration = Number(probe.format?.duration || probe.streams?.find(s => s.codec_type === "video")?.duration);
     const outputDuration = Number(result.format?.duration);
@@ -96,7 +105,7 @@ async function prepareVideo(source: string, probe: MediaProbe, creator: TikTokCr
     catch { throw new Error("The prepared video could not be stored. Try again or contact support."); }
     return { url: publicUrlFor(key), converted: true };
   } catch (error) {
-    if (error instanceof Error && /incomplete|TikTok videos|duration|dimensions|frame rate|could not be stored/.test(error.message)) throw error;
+    if (error instanceof Error && /incomplete|TikTok videos|duration|dimensions|frame rate|could not be stored|Media inspection/.test(error.message)) throw error;
     throw new Error("This video could not be converted for TikTok. Export a smaller playable MP4 copy and try again. The original has been preserved.");
   } finally { await rm(directory, { recursive: true, force: true }); }
 }
