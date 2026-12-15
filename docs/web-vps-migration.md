@@ -21,8 +21,9 @@ webhooks. Run the website separately; keep the worker running.
 4. Install dependencies with `npm ci` and build with `npm run build` as the
    service user, with the website environment available. Public Next.js
    environment variables must be present during the build. Do not copy macOS
-   node_modules to Linux. Review database migrations separately; do not run
-   `npm start`, whose prestart currently pushes the schema with accept-data-loss.
+   node_modules to Linux. Apply reviewed production schema changes explicitly
+   with `prisma migrate deploy` after verifying the database and backup.
+   `npm start` and the systemd service start Next.js without changing the schema.
 5. Install `deploy/vps/showwork-web.service` in `/etc/systemd/system/`, then run
    `systemctl daemon-reload` and `systemctl enable --now showwork-web`.
    Check `curl -I http://127.0.0.1:3000` and

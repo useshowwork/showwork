@@ -347,8 +347,8 @@ export function contentWorkspacePlanFromPaystackPlanCode(
 /**
  * Returns the next available paid plan.
  *
- * Creator → Studio → Agency
- * Agency → null
+ * Creator -> Studio -> Agency
+ * Agency -> null
  */
 export function getNextContentWorkspacePlan(
   plan: ContentWorkspacePlan

@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -264,8 +265,8 @@ export function MarketingJourney() {
           </div>
         </div>
         <p className="mt-5 text-sm leading-6 text-slate-600">
-          Understand → Plan → Create → Collaborate → Publish → Engage → Measure
-          → Improve. Availability depends on your plan, connected accounts, and
+          Understand <UiSymbol name="right" /> Plan <UiSymbol name="right" /> Create <UiSymbol name="right" /> Collaborate <UiSymbol name="right" /> Publish <UiSymbol name="right" /> Engage <UiSymbol name="right" /> Measure
+          <UiSymbol name="right" /> Improve. Availability depends on your plan, connected accounts, and
           platform permissions.
         </p>
       </div>

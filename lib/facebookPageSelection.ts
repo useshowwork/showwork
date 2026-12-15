@@ -1,3 +1,4 @@
+import type { MetaAuthorizationIdentity } from "@/lib/metaAuthorizationIdentity";
 import type { MetaDiscoveryDiagnostics } from "@/lib/metaPageDiscovery";
 import {
   createCipheriv,
@@ -21,6 +22,7 @@ type FacebookPageSelectionPayload = {
   expiresAt: number;
   diagnostics?: MetaDiscoveryDiagnostics;
   hasDiscoveryIssues?: boolean;
+  metaAuthorization?: MetaAuthorizationIdentity;
 };
 
 const SELECTION_TTL_SECONDS = 10 * 60;
@@ -47,6 +49,7 @@ export function createFacebookPageSelection({
   userTokenExpiresAt,
   diagnostics,
   hasDiscoveryIssues,
+  metaAuthorization,
 }: {
   calendarId: string;
   pages: FacebookPageOption[];
@@ -55,6 +58,7 @@ export function createFacebookPageSelection({
   userTokenExpiresAt: number | null;
   diagnostics?: MetaDiscoveryDiagnostics;
   hasDiscoveryIssues?: boolean;
+  metaAuthorization?: MetaAuthorizationIdentity;
 }) {
   const payload: FacebookPageSelectionPayload = {
     calendarId,

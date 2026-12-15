@@ -6,16 +6,25 @@ import PlatformBrandIcon from "./PlatformBrandIcon";
 import { readCalendarJson } from "@/lib/calendarReadRequests";
 import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
 
+import Script from "next/script";
+import { getWhatsAppSignupSdk, launchWhatsAppSignup, type WhatsAppSignupConfig } from "@/lib/socialMessaging/whatsappEmbeddedSignupClient";
 import UiSymbol from "@/components/ui/UiSymbol";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
+type WhatsAppSync = { historyStatus: string; contactsStatus: string; historyProgress: number; importedMessages: number;
+  startedAt: string; updatedAt: string; _count: { contacts: number; batches: number } };
 type Connection = { id: string; accountName: string | null; username: string | null; status: string; connectedAt: string;
-  platformAccountId: string; whatsappBusinessAccountId: string | null; messagingWebhookError: string | null; accessTokenExpiresAt: string | null };
+  platformAccountId: string; whatsappBusinessAccountId: string | null; messagingWebhookError: string | null; accessTokenExpiresAt: string | null; whatsappSync?: WhatsAppSync | null };
 
 export default function WhatsAppConnectionCard({ calendarId, isManager }: { calendarId: string; isManager: boolean }) {
   const endpoint = `/api/calendars/${encodeURIComponent(calendarId)}/channels/whatsapp`;
   const [connection, setConnection] = useState<Connection | null>(null);
   const [configured, setConfigured] = useState(false);
+  const [signup, setSignup] = useState<WhatsAppSignupConfig | null>(null);
+  const [sdkReady, setSdkReady] = useState(false);
+  const [syncContacts, setSyncContacts] = useState(false);
+  const [importHistory, setImportHistory] = useState(false);
+  const signupAttempt = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -32,6 +41,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       const data = response.data;
       if (!response.ok) throw new Error(data.error || "Could not load WhatsApp connection.");
       setConfigured(data.configured);
+      setSignup(data.signup ?? null);
       setConnection(data.connection);
       setBusinessAccountId(data.connection?.whatsappBusinessAccountId || "");
       setPhoneNumberId(data.connection?.platformAccountId || "");
@@ -40,19 +50,56 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
     finally { setLoading(false); }
   }, [endpoint]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => () => signupAttempt.current?.abort(), [endpoint]);
+  const sync = connection?.whatsappSync;
+  const syncPending = !!sync && (sync._count.batches > 0 || [sync.contactsStatus, sync.historyStatus].some(status =>
+    ["QUEUED", "REQUESTING", "WAITING", "IMPORTING"].includes(status) && Date.now() - Date.parse(sync.startedAt) < 24 * 60 * 60_000));
   useEffect(() => {
-    if (isManager && new URLSearchParams(window.location.search).get("connect") === "whatsapp") setEditing(true);
-  }, [isManager]);
+    if (!syncPending) return;
+    let active = true;
+    const interval = window.setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const response = await readCalendarJson(endpoint, true);
+        if (active && response.ok) setConnection(current => current?.id === response.data.connection?.id ? response.data.connection : current);
+      } catch { /* Keep the last status visible and retry on the next poll. */ }
+    }, 5000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [endpoint, syncPending]);
+
+  async function saveConnection(details: { businessAccountId: string; phoneNumberId: string } & ({ accessToken: string } | { signupCode: string; syncContacts: boolean; importHistory: boolean })) {
+    const response = await calendarMutationFetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(details) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not connect WhatsApp.");
+    setConnection(data.connection);
+    setBusinessAccountId(data.connection.whatsappBusinessAccountId || "");
+    setPhoneNumberId(data.connection.platformAccountId || "");
+    setEditing(false);
+    notifyReportingChannelChange(calendarId);
+    setNotice(data.syncUnavailable ? "WhatsApp is connected. Meta did not confirm Coexistence data sharing for this number." : "WhatsApp connected. New messages will appear in Inbox.");
+  }
+  async function connectWithMeta() {
+    const sdk = getWhatsAppSignupSdk();
+    if (!sdk || !signup || signupAttempt.current) return;
+    const controller = new AbortController();
+    signupAttempt.current = controller;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const details = await launchWhatsAppSignup(sdk, signup, controller.signal);
+      if (!controller.signal.aborted) await saveConnection({ ...details, syncContacts, importHistory });
+    } catch (reason) {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not connect WhatsApp.");
+    } finally {
+      signupAttempt.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
   async function connect(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await calendarMutationFetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessAccountId, phoneNumberId, accessToken }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not connect WhatsApp.");
-      setConnection(data.connection); setEditing(false);
-      setNotice("WhatsApp connected. New conversations appear in Inbox and create leads. Enable AI replies in Inbox settings.");
+      await saveConnection({ businessAccountId, phoneNumberId, accessToken });
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not connect WhatsApp."); }
     finally { setBusy(false); setAccessToken(""); }
   }
@@ -69,10 +116,12 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not disconnect WhatsApp."); }
     finally { setBusy(false); }
   }
-  const inputClass = "mt-1 w-full rounded-lg border border-[#DCE5F2] bg-white px-3 py-2 text-xs text-white outline-none focus:border-emerald-400";
+  const inputClass = "mt-1 w-full rounded-lg border border-[#DCE5F2] bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-400";
   const expired = !!connection?.accessTokenExpiresAt && Date.parse(connection.accessTokenExpiresAt) <= Date.now();
   const connected = connection?.status === "CONNECTED" && !expired;
-  return <section className={channelStyles.connectionCard}>
+  return <section className={channelStyles.connectionCard} id="whatsapp-connection">
+    {signup && isManager && <Script id="whatsapp-meta-sdk" src="https://connect.facebook.net/en_US/sdk.js" strategy="afterInteractive"
+      onReady={() => setSdkReady(!!getWhatsAppSignupSdk())} onError={() => setError("Could not load Meta authorization. Refresh the page to try again.")} />}
     <div className="p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3"><span className={channelStyles.platformLogo}><PlatformBrandIcon platform="WHATSAPP" size={26}/></span><div><p className="text-sm font-semibold text-white">WhatsApp Business</p><p className="mt-0.5 text-[10px] uppercase tracking-wider text-[#8295AF]">Messaging · Leads · AI replies</p></div></div>
@@ -82,10 +131,22 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       <p className="mt-4 text-[11px] leading-5 text-[#71849E]">Receive WhatsApp enquiries in your inbox, capture leads, and reply manually or with AI using your business knowledge. Customer messages open a 24-hour reply window.</p>
       {connection && <div className="mt-4"><p className="text-sm font-medium text-white">{connection.accountName}</p><p className="mt-1 text-xs text-[#71849E]">{connection.username}</p></div>}
       {connection?.messagingWebhookError && <p className="mt-3 text-xs text-[#AA8244]">{connection.messagingWebhookError}</p>}
+      {sync && <div className="mt-4 space-y-2 rounded-lg border border-slate-200 px-3 py-2 text-xs leading-5 text-slate-600" role="status">
+        <p className="font-semibold text-slate-800">WhatsApp Business app sync</p>
+        {sync.contactsStatus !== "OFF" && <p>{sync.contactsStatus === "RECEIVED"
+          ? `${sync._count.contacts} contacts synced`
+          : ["FAILED", "PARTIAL"].includes(sync.contactsStatus) ? `Contact sync could not finish. ${sync._count.contacts} contacts synced.`
+          : syncPending ? "Waiting for contacts from Meta…" : "Meta hasn’t sent any contacts."}</p>}
+        {sync.historyStatus !== "OFF" && <p>{sync.historyStatus === "DECLINED" ? "Chat history sharing was declined in WhatsApp."
+          : ["FAILED", "PARTIAL"].includes(sync.historyStatus) ? `History sync could not finish. ${sync.importedMessages} messages imported.`
+          : sync.historyStatus === "COMPLETE" && !sync._count.batches ? `History imported · ${sync.importedMessages} messages`
+          : syncPending ? `Importing history · ${Math.min(sync.historyProgress, 99)}% · ${sync.importedMessages} messages`
+          : `Meta hasn’t finished sending history. ${sync.importedMessages} messages imported.`}</p>}
+      </div>}
       {expired && <p className="mt-3 text-xs text-[#AA8244]">The access token has expired. Update the connection to resume replies.</p>}
       {error && <p role="alert" className="mt-3 text-xs leading-5 text-[#AE6760]">{error}</p>}
       {notice && <p role="status" className="mt-3 text-xs leading-5 text-[#398D78]">{notice}</p>}
-      {!loading && !configured && <p className="mt-3 text-xs leading-5 text-[#AA8244]">Ask your administrator to configure the WhatsApp app and messaging webhook before connecting.</p>}
+      {!loading && !configured && <p className="mt-3 text-xs leading-5 text-[#AA8244]">Ask your administrator to complete the server setup for WhatsApp before connecting or updating a number.</p>}
     </div>
     <div className="border-t border-[#E4EBF6] bg-[#F7FAFF] p-4 sm:p-5">
       {loading ? <p className="text-xs text-[#71849E]">Loading WhatsApp…</p> : !isManager ? <p className="text-xs text-[#8295AF]">An active workspace and channel-management permission are required to manage this connection.</p> : editing ?
@@ -96,7 +157,28 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
           <label className="block text-xs text-[#71849E]">Access token<input required type="password" autoComplete="new-password" maxLength={4096} value={accessToken} onChange={e => setAccessToken(e.target.value)} disabled={busy} className={inputClass} /></label>
           <div className="flex gap-2"><button disabled={busy || !configured} className="rounded-lg bg-[#128C7E] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Connecting…" : "Save connection"}</button><button type="button" disabled={busy} onClick={() => { setEditing(false); setAccessToken(""); }} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Cancel</button></div>
         </form> : confirming ? <div><p className="mb-3 text-xs text-[#71849E]">Disconnect WhatsApp? Incoming messages and AI replies will stop. Existing leads and history stay available.</p><div className="flex gap-2"><button disabled={busy} onClick={() => void disconnect()} className="rounded-lg bg-red-500 px-3 py-2 text-xs text-white">{busy ? "Disconnecting…" : "Disconnect"}</button><button disabled={busy} onClick={() => setConfirming(false)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Keep connected</button></div></div>
-        : <div className="flex flex-wrap gap-2"><a href={configured ? `/dashboard/calendars/${encodeURIComponent(calendarId)}?view=channels&connect=whatsapp` : undefined} target="_blank" rel="noopener noreferrer" title="Opens in a new tab" aria-disabled={!configured} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#128C7E] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#0F756B] ${!configured ? "cursor-not-allowed opacity-50" : ""}`}>{connection ? "Update connection" : "Connect WhatsApp"}<UiSymbol name="right" /></a>{connection && <><button onClick={() => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "inbox" } }))} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Open inbox</button><button onClick={() => setConfirming(true)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Disconnect</button></>}</div>}
+        : <div className="grid gap-2">
+          {signup && <p className="text-xs leading-5 text-slate-600">Use Meta to connect your business number. Eligible businesses can keep using the same number in the WhatsApp Business app.</p>}
+          {signup && !sync && <fieldset disabled={busy} className="grid gap-1 text-xs leading-5 text-slate-600">
+            <legend className="font-semibold text-slate-800">Optional WhatsApp Business app data</legend>
+            <label><input type="checkbox" checked={syncContacts} onChange={event => setSyncContacts(event.target.checked)} /> Sync contacts and future contact changes</label>
+            <label><input type="checkbox" checked={importHistory} onChange={event => setImportHistory(event.target.checked)} /> Import supported chat history if you approve sharing in WhatsApp</label>
+            <p>Imported chats are visible to your workspace team and may provide context when AI replies are enabled.</p>
+          </fieldset>}
+          <div className="flex flex-wrap gap-2">
+            {signup && <button type="button" disabled={!sdkReady || busy} onClick={() => void connectWithMeta()}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#128C7E] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#0F756B] disabled:opacity-50">
+              {busy ? "Connecting…" : !sdkReady ? "Loading Meta…" : "Connect with Meta"}<UiSymbol name="right" />
+            </button>}
+            {configured && <button type="button" disabled={busy} onClick={() => setEditing(true)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-slate-600">
+              {signup ? "Enter API credentials manually" : connection ? "Update connection" : "Connect with API credentials"}
+            </button>}
+            {connection && <>
+              <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "inbox" } }))} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Open inbox</button>
+              <button type="button" disabled={busy} onClick={() => setConfirming(true)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Disconnect</button>
+            </>}
+          </div>
+        </div>}
       {!loading && error && !connection && !editing && <button onClick={() => void load()} className="mt-3 text-xs text-[#397CC8] underline">Retry loading</button>}
     </div>
   </section>;

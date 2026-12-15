@@ -1,4 +1,5 @@
 "use client";
+import UiSymbol from "@/components/ui/UiSymbol";
 import {calendarMutationFetch} from "@/lib/publishing/clientRequests";
 import PartnerTag from "@/components/admin/PartnerTag";
 import Link from "next/link";
@@ -119,7 +120,7 @@ export default function BillingOfferManager() {
   const liveCount = offers.filter(offerAvailable).length;
   return <main className="min-h-screen bg-[#F6F8FC] px-4 py-8 text-slate-950 sm:px-8">
     <div className="mx-auto max-w-6xl space-y-8">
-      <Link href="/admin" className="text-sm font-medium text-slate-500 hover:text-blue-600">← Admin overview</Link>
+      <Link href="/admin" className="text-sm font-medium text-slate-500 hover:text-blue-600"><UiSymbol name="left" /> Admin overview</Link>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-blue-600">Billing benefits</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Discounts & complimentary access</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">Choose who gets a benefit, which subscription it covers, and exactly how long it lasts. Every grant keeps a record of its terms.</p></div>
         <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3"><span className="text-2xl font-semibold">{loaded ? liveCount : "—"}</span><span className="ml-2 text-sm text-slate-500">available offers</span></div>
@@ -145,7 +146,7 @@ export default function BillingOfferManager() {
           </div>
           {kind === "DISCOUNT" && <div className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-900">Duration starts with the first verified payment. Annual offers require 12, 24 or 36 months. An offer is used once per user and product; switching plans does not restart it. Discounts apply to catalogue prices, including the existing annual saving.</div>}
           {(audience === "SELECTED" || kind === "COMPLIMENTARY") && <fieldset className="space-y-3"><legend className="text-sm font-medium">Select users <span className="text-slate-500">({selected.length}/500)</span></legend>
-            {selected.length > 0 && <div className="flex flex-wrap gap-2">{selected.map(a => <button type="button" key={a.id} onClick={() => { changed(); setSelected(v => v.filter(x => x.id !== a.id)); }} aria-label={`Remove ${a.email}`} className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800">{a.email}{a.partnerProfile?.status === "ACTIVE" ? " · Partner" : ""} ×</button>)}</div>}
+            {selected.length > 0 && <div className="flex flex-wrap gap-2">{selected.map(a => <button type="button" key={a.id} onClick={() => { changed(); setSelected(v => v.filter(x => x.id !== a.id)); }} aria-label={`Remove ${a.email}`} className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800">{a.email}{a.partnerProfile?.status === "ACTIVE" ? " · Partner" : ""} <UiSymbol name="close" /></button>)}</div>}
             <label className="block text-sm font-medium">Account filter<select value={recipientFilter} onChange={e => { setRecipientFilter(e.target.value); if (e.target.value === "PARTNERS") setSelected(v => v.filter(a => a.partnerProfile?.status === "ACTIVE")); }} className={`${inputClass} mt-2`}><option value="ALL">All active users</option><option value="PARTNERS">Accepted partners only</option></select></label>
             <button type="button" disabled={!accounts.length || !!busy} onClick={() => { changed(); setSelected(previous => [...new Map([...previous, ...accounts].map(a => [a.id, a])).values()].slice(0, 500)); }} className="text-xs font-semibold text-blue-600 disabled:opacity-50">Select all {accounts.length} matching {recipientFilter === "PARTNERS" ? "partners" : "users"} shown</button>
             <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name or email" aria-label="Search users" className={inputClass} />

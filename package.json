@@ -5,12 +5,11 @@
   "scripts": {
     "ai-worker:build": "prisma generate && node scripts/vps/build-ai-worker.mjs",
     "ai-worker:start": "echo \"AI worker in site_v1 is disabled. Run worker in functions directory: npm --prefix ../functions run ai-worker:start\" && exit 1",
-    "dev": "npm run prestart &&  NODE_OPTIONS='--no-experimental-webstorage' next dev",
+    "dev": "prisma generate && NODE_OPTIONS='--no-experimental-webstorage' next dev",
     "build": "node scripts/package-media-binaries.cjs && prisma generate && next build",
     "start": "NODE_OPTIONS='--no-experimental-webstorage' next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
-    "prestart": "npx prisma db push --accept-data-loss && prisma generate",
     "security:scan": "node scripts/security/secretlint-safe.cjs && python3 scripts/security/scan-repository.py --high-confidence",
     "security:audit-history": "python3 scripts/security/scan-repository.py --history",
     "worker:check": "node scripts/vps/worker.cjs --check",

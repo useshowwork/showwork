@@ -21,13 +21,13 @@ function normalizeNigerianWhatsappNumber(phone: string): string {
     return digits;
   }
 
-  // Nigerian local format: 08012345678 → 2348012345678
+  // Nigerian local format: 08012345678 -> 2348012345678
   if (digits.startsWith("0")) {
     return `234${digits.slice(1)}`;
   }
 
   // Nigerian number entered without the leading 0 or +234:
-  // 8012345678 / 7012345678 / 9012345678 → 234...
+  // 8012345678 / 7012345678 / 9012345678 -> 234...
   if (digits.length === 10 && /^[789]/.test(digits)) {
     return `234${digits}`;
   }

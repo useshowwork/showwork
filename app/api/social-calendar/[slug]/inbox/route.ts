@@ -14,10 +14,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const settings = await db.socialInboxSettings.findUnique({ where: { calendarId: calendar.id }, select: { clientAccessEnabled: true } });
   if (settings?.clientAccessEnabled === false) return NextResponse.json({ error: "The manager hasn’t shared the inbox with this client." }, { status: 403 });
   try {
-    const inbox = await getSocialInbox(calendar.id, req.nextUrl.searchParams);
+    const inbox = await getSocialInbox(calendar.id, req.nextUrl.searchParams, true);
     return NextResponse.json({
       ...inbox,
-      conversations: inbox.conversations.map(({ deliveryChecks: _checks, aiPausedAt: _paused, aiHandoffReason: _reason, aiHandoffAcknowledgedAt: _acknowledged, ...conversation }) => ({
+      conversations: inbox.conversations.map(({ deliveryChecks: _checks, aiPausedAt: _paused, aiHandoffReason: _reason, aiHandoffAcknowledgedAt: _acknowledged, resolvedAt: _resolved, waitingSince: _waiting, responseStage: _stage, allowAutomaticFollowUp: _allowFollowUp, followUpDueAt: _followUpDueAt, followUpOptedOut: _followUpOptedOut, ...conversation }) => ({
         ...conversation,
         messages: conversation.messages.map(({ autoReplyHandoffReason: _handoff, sendError: _error, ...message }) => message),
       })),

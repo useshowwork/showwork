@@ -1,3 +1,4 @@
+import type { MetaAuthorizationIdentity } from "@/lib/metaAuthorizationIdentity";
 import { publishingFetch as fetch } from "@/lib/publishing/executionContext";
 
 /** Safe to return to a manager. Never include provider messages, URLs or tokens. */
@@ -24,7 +25,7 @@ export type MetaDiscoveryDiagnostics = {
   sources: { accounts: number; granular: number; business: number };
   issues: { stage: "page_list" | "business_list" | "business_pages" | "page_token" | "instagram_link"; code: string; providerCode?: number; providerSubcode?: number }[];
 };
-export type MetaPageDiscoveryResult = MetaPage[] & { diagnostics?: MetaDiscoveryDiagnostics };
+export type MetaPageDiscoveryResult = MetaPage[] & { diagnostics?: MetaDiscoveryDiagnostics; metaAuthorization?: MetaAuthorizationIdentity };
 
 type TokenInfo = {
   is_valid?: boolean; app_id?: string; type?: string; user_id?: string;
@@ -71,6 +72,7 @@ export async function validateMetaUserToken(userToken: string, appId: string, ap
  * No permission is added to OAuth by this discovery service.
  */
 export async function discoverMetaPages(userToken: string, config: { appId: string; appSecret: string; instagram?: boolean; pageId?: string; pageHints?: string[] }): Promise<MetaPageDiscoveryResult> {
+  const authorizedAt = Date.now();
   const token = await validateMetaUserToken(userToken, config.appId, config.appSecret);
   const required = ["pages_show_list", ...(config.instagram ? ["pages_read_engagement", "instagram_basic"] : [])];
   const missing = required.filter(scope => !token.scopes?.includes(scope));
@@ -194,6 +196,9 @@ export async function discoverMetaPages(userToken: string, config: { appId: stri
   }
   const result: MetaPageDiscoveryResult = [...pages.values()];
   Object.defineProperty(result, "diagnostics", {value: diagnostics});
+  if (!config.instagram && /^\d{1,30}$/.test(token.user_id ?? "")) {
+    Object.defineProperty(result, "metaAuthorization", { value: { appId: config.appId, subjectId: token.user_id, authorizedAt } });
+  }
   return result;
 }
 

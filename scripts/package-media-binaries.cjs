@@ -36,7 +36,7 @@ async function packageMediaBinaries(root = process.cwd(), platform = process.pla
     const target = join(directory, `${name}-${platform}-${arch}.gz`);
     await pipeline(createReadStream(source), createGzip({ level: 9 }), createWriteStream(target));
     const original = (await stat(source)).size, compressed = (await stat(target)).size;
-    console.log(`${name}: ${(original / 1024 ** 2).toFixed(1)} MB → ${(compressed / 1024 ** 2).toFixed(1)} MB`);
+    console.log(`${name}: ${(original / 1024 ** 2).toFixed(1)} MB -> ${(compressed / 1024 ** 2).toFixed(1)} MB`);
   }
 }
 module.exports = { packageMediaBinaries };

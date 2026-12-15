@@ -14,6 +14,9 @@ publishing and social reporting.
    - `WHATSAPP_APP_ID`: the Meta app that issued the channel's access token.
    - `WHATSAPP_APP_SECRET`: that app's secret; used to verify notification signatures.
    - `WHATSAPP_WEBHOOK_VERIFY_TOKEN`: a random secret chosen for webhook verification.
+   - `WHATSAPP_TOKEN_ENCRYPTION_KEY`: a dedicated 32-byte key encoded as 64 hex
+     characters, shared by the app and sync workers. Generate it with
+     `openssl rand -hex 32` and securely back it up before deployment.
    - `META_GRAPH_API_VERSION`: the supported Graph version (default `v26.0`).
 3. In the app's WhatsApp webhook configuration, register
    `https://<your-app-domain>/api/webhooks/whatsapp/messaging`, enter the same
@@ -32,20 +35,50 @@ publishing and social reporting.
 
 ## Connect a workspace
 
-The workspace owner opens **Channels → WhatsApp Business → Connect WhatsApp**
-and enters:
+A workspace manager opens **Channels → WhatsApp Business → Connect with Meta**.
+Eligible businesses can authorize their existing WhatsApp Business app number
+and continue using the mobile app. Showwork exchanges the authorization code
+server-side and connects the number returned by Meta.
 
-- WhatsApp Business Account ID (WABA ID).
-- Phone Number ID, which is the API identifier rather than the phone number.
-- A system-user access token issued by the configured app with
-  `whatsapp_business_management` and `whatsapp_business_messaging` permissions
-  and access to the selected WABA and phone number.
+To enable this in a deployment:
+
+1. Complete Meta's Tech Provider or Solution Partner setup and obtain the
+   required WhatsApp permissions. In Facebook Login for Business, authorize
+   the Showwork HTTPS domain for the JavaScript SDK and OAuth.
+2. Create a WhatsApp Embedded Signup configuration on the same Meta app as
+   `WHATSAPP_APP_ID`. Set its configuration ID in
+   `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`. The validated production configuration
+   is `1806703427075642`. Showwork launches with `version: "v4"`,
+   `featureType: "whatsapp_business_app_onboarding"`, and
+   `sessionInfoVersion: "3"`. Use the configuration for the target environment.
+3. In the WhatsApp webhook configuration subscribe to `messages`,
+   `smb_message_echoes`, `smb_app_state_sync`, `history`, and `account_update`.
+   Allow up to 3 MB on the webhook route in the reverse proxy. Run the
+   authenticated `/api/cron/social-inbox-auto-replies` recovery job regularly
+   so accepted sync batches are processed. Deploy the additive
+   `20261215120000_whatsapp_coexistence_sync` migration and regenerate Prisma
+   Client before deploying the application.
+4. Test an eligible live account with one sync option at a time, both options
+   together, and history sharing declined in the WhatsApp Business app.
+   Confirm that historical records create no leads, notifications, or replies,
+   a contact rename or removal updates the workspace, and new messages and
+   mobile-app replies still arrive.
+
+[Meta Embedded Signup implementation](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/implementation) ·
+[Coexistence requirements](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users)
+
+The manual option is available for already registered numbers. It accepts a
+WhatsApp Business Account ID, Phone Number ID, and system-user access token
+with `whatsapp_business_management` and `whatsapp_business_messaging`.
 
 The server inspects the token, checks its app and scopes, confirms phone
 membership in the WABA, checks registration status, and subscribes the app to
-the WABA before saving the connection. Tokens are kept in the server-only
-connection record, consistent with the existing channel storage. The browser
-does not persist the token, retrieve it, or receive it in API responses.
+the WABA before saving the connection. New and updated WhatsApp tokens are encrypted with AES-256-GCM in the
+server-only connection record. Each token is bound to its workspace and phone
+number ID. The browser never receives the exchanged token. Older plaintext
+credentials remain readable so existing numbers keep working. Reauthorize
+those connections to encrypt their saved tokens. Keep the same encryption key
+across deployments and rollbacks that handle encrypted credentials.
 
 One WhatsApp number can be connected to one workspace at a time. Each workspace
 supports one connected WhatsApp number. Database indexes enforce both rules,
@@ -53,9 +86,42 @@ including concurrent connection requests. Updating a connection can replace a
 token or number. Existing conversations remain attached to their original
 connection; changing the number disconnects the old one.
 
-This connection flow uses credentials for an already registered Cloud API
-number. It does not implement Meta Embedded Signup, phone registration, QR-code
-pairing, or migration/coexistence with the consumer or Business mobile app.
+Coexistence numbers are registered by Meta during signup. Standard Cloud API
+numbers must already be registered before Showwork can activate the connection.
+### Optional contacts and chat history
+
+Before authorizing through Meta, a workspace manager can separately request
+contact sync or chat history. Both are off by default. The app confirms
+Coexistence with Meta and requests the selected datasets after connecting.
+Meta requires these initial requests within 24 hours of onboarding and accepts
+each sync request once per onboarding. History is delivered only if the
+business confirms sharing in WhatsApp. If an older connection is outside that
+window and needs its first import, follow Meta's offboarding and re-onboarding
+process. Simply refreshing credentials does not start a second import.
+
+Channels shows the number of synced contacts and Meta's reported history progress,
+including a declined, incomplete, or failed import. A provider request failure
+does not prevent live messaging. Failed background batches are retried, and
+the UI reports partial imports when a batch exhausts retries. Meta does not
+provide a completion percentage for contacts.
+
+Showwork imports supported one-to-one text and basic interactive replies with
+their original timestamps and direction. Attachments are represented by
+placeholders. Group chats, media downloads, and contacts or conversations
+identified solely by a business-scoped user ID are outside this import.
+The contact list is scoped to the connection, and names appear on matching
+Inbox threads. Contact removals remove those synced names.
+
+Imported conversations are visible to authorized workspace inbox users and
+can provide same-thread context when AI replies are enabled. Imported rows
+and synced contact names are excluded from the shared client inbox. Imports
+do not create leads, mark messages unread, notify teammates, resume AI, or
+open a Cloud API reply window. Queue payloads are deleted after processing
+or retry exhaustion. Disconnecting removes synced contacts and pending
+payloads and clears saved credentials. Stored conversations remain under the
+existing retention policy and are hidden from the active inbox while the
+channel is disconnected. The Meta deletion callback queues a separate review.
+See the [production rollout and privacy review procedure](whatsapp-production-rollout.md).
 
 ## Inbox, leads and AI
 

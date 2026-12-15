@@ -629,7 +629,7 @@ function TiledTile({
             poster={item.posterUrl}
             onAspectRatio={onAspectRatio}
             className="absolute inset-0 h-full w-full object-cover transition-all duration-500 ease-out [@media(hover:hover)]:brightness-[0.55] [@media(hover:hover)]:saturate-[0.85] [@media(hover:hover)]:group-hover:brightness-100 [@media(hover:hover)]:group-hover:saturate-[1.05]"
-            // The dimmed → awake effect only applies on devices that
+            // The dimmed -> awake effect only applies on devices that
             // genuinely support hover ([@media(hover:hover)]) — on
             // touch devices there's no hover gesture to undo the dim,
             // so it never applies there at all; content shows at full

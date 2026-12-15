@@ -17,11 +17,12 @@ const APP_URL =
 const FROM =
   process.env.RESEND_FROM_EMAIL ?? "Showwork <onboarding@resend.dev>";
 
-export async function sendInboxHandoffEmail({ to, calendarId, conversationId, notificationId }: { to: string; calendarId: string; conversationId: string; notificationId: string }) {
+export async function sendInboxHandoffEmail({ to, calendarId, conversationId, notificationId, responseStage = -1 }: { to: string; calendarId: string; conversationId: string; notificationId: string; responseStage?: number }) {
   const url = `${APP_URL}/dashboard/calendars/${encodeURIComponent(calendarId)}?view=inbox&conversation=${encodeURIComponent(conversationId)}`;
-  await sendEmail({ from: FROM, to, subject: "A conversation needs your team · Showwork", html: emailShell({
-    eyebrow: "Inbox · Human handoff", headline: "Your team is needed.",
-    body: "An inbox conversation needs a person. Automatic replies are paused until your team explicitly resumes them. Open Showwork to review the reason and continue the conversation. Customer messages and sensitive details are kept out of this email.",
+  const headline = responseStage === 3 ? "Urgent inbox conversation" : responseStage >= 1 ? "Customer reply overdue" : "A conversation needs your team";
+  await sendEmail({ from: FROM, to, subject: `${headline} · Showwork`, html: emailShell({
+    eyebrow: "Inbox", headline,
+    body: "Open Showwork to review and respond to the conversation.",
     ctaLabel: "Open conversation", ctaUrl: url,
   }) }, `inbox-handoff-${notificationId}`);
 }
@@ -734,7 +735,7 @@ export async function sendWelcomeEmail({
         <div style="padding:18px 0;border-bottom:1px solid #E3E8EF;">
           <h2 style="margin:0 0 7px;font-family:Arial,sans-serif;font-size:17px;color:#172033;">${product.name}</h2>
           <p style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#526075;">${product.description}</p>
-          <a href="${escapeHtml(`${APP_URL}${product.path}`)}" style="font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#1764ED;text-decoration:underline;">${product.action} &rarr;</a>
+          <a href="${escapeHtml(`${APP_URL}${product.path}`)}" style="font-family:Arial,sans-serif;font-size:14px;font-weight:700;color:#1764ED;text-decoration:underline;">${product.action}</a>
         </div>`).join(""),
       footer: "Start with one tool. The others are here whenever you need them.",
     }),
@@ -1516,7 +1517,7 @@ export async function sendPartnerApplicationApprovedEmail({
   await sendEmail({
     from: FROM,
     to,
-    subject: "Your Showwork Partner Program application was approved 🎉",
+    subject: "Your Showwork Partner Program application was approved",
     html: emailShell({
       eyebrow: "Partner Program · Approved",
       headline: "You're officially a Showwork Partner.",
@@ -1606,7 +1607,7 @@ export async function sendPartnerWelcomeEmail({
   await sendEmail({
     from: FROM,
     to,
-    subject: "Welcome to the Showwork Partner Program 🎉",
+    subject: "Welcome to the Showwork Partner Program",
     html: emailShell({
       eyebrow: "Showwork Partner Program",
       headline: "Welcome to the partnership.",

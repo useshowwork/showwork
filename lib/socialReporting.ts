@@ -15,6 +15,9 @@ export type SocialConnectionInput = {
   accessTokenExpiresAt?: Date | null;
   refreshTokenExpiresAt?: Date | null;
   tokenScopes?: string | null;
+  metaAuthorizationAppId?: string | null;
+  metaAuthorizationSubjectId?: string | null;
+  metaAuthorizedAt?: Date | null;
 };
 
 /** Upserts a server-side normalized account row while preserving legacy callers. */

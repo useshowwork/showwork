@@ -1,14 +1,9 @@
 const { test, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const ts = require('typescript');
+const { load } = require('./helpers/load-typescript.cjs');
 const originalFetch = global.fetch;
 afterEach(() => { global.fetch = originalFetch; });
-const mod = { exports: {} };
-new Function('exports', ts.transpileModule(fs.readFileSync('lib/socialMessaging/meta.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText)(mod.exports);
-const { sendMetaInboxMessage, MetaMessagingWindowClosedError } = mod.exports;
+const { sendMetaInboxMessage, MetaMessagingWindowClosedError } = load('lib/socialMessaging/meta.ts');
 const input = { connection: { platform: 'INSTAGRAM', status: 'CONNECTED', accessToken: 'test' }, instagramPageId: 'page', recipientId: 'recipient', text: 'Hello' };
 test('closed Meta reply window yields an actionable typed error', async () => {
   global.fetch = async () => Response.json({ error: { code: 10, error_subcode: 2534022, message: 'Outside allowed window' } }, { status: 400 });

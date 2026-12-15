@@ -267,3 +267,15 @@
 @media(max-width:700px) { .chatControls { gap:5px; }.handoffMenu > summary { font-size:9px; gap:4px; padding:5px 7px; min-height:32px; }.handoffMenu .handoffControl { position:fixed; top:auto; right:20px; left:20px; bottom:max(20px,env(safe-area-inset-bottom)); width:auto; max-width:none; z-index:20; box-shadow:0 0 0 100vmax #17375c33,0 12px 35px #20487526; } }
 .handoffMenu .handoffControl .handoffDismiss { position:absolute; top:7px; right:7px; display:grid; place-items:center; width:26px; height:26px; min-height:26px; padding:0; border:0; color:#7993b4; background:transparent; }
 .handoffMenu .handoffControl > div:first-of-type { padding-right:18px; align-items:flex-start; }
+
+.inboxSettingsButton { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; border-radius: 9px; border: 1px solid #145cbf; background: #155fc7; color: white; font-size: 13px; font-weight: 650; }
+.inboxSettingsButton:hover { background: #104eaa; }
+.inboxSettingsDrawer { max-width: min(860px, 100vw) !important; }
+.drawerContent { padding: clamp(10px, 2vw, 24px); }
+.mobileInboxActions { display: flex; align-items: center; gap: 8px; }
+.chatSettingsButton { display: none; }
+@media (max-width: 700px) {
+  .headerActions .inboxSettingsButton { display: none; }
+  .chatSettingsButton { display: inline-flex; min-height: 36px; padding-inline: 8px; font-size: 11px; }
+}
+.focusMode .chatSettingsButton { display: inline-flex; }

@@ -84,8 +84,8 @@ export default async function BillingPage({
    * This is what makes:
    *
    * Subscribe
-   * → Login
-   * → return to exact subscription
+   * -> Login
+   * -> return to exact subscription
    *
    * work correctly.
    */

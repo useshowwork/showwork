@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import styles from "./EngagePlan.module.css";
 import SubscriptionCheckoutButton from "@/components/billing/SubscriptionCheckoutButton";
 import { useState } from "react";
@@ -95,8 +96,8 @@ export default function EngageStart({
           {busy
             ? "Please wait…"
             : canStartTrial
-              ? "Start my 3-day free trial →"
-              : "Create business →"}
+              ? <>Start my 3-day free trial <UiSymbol name="right" /></>
+              : <>Create business <UiSymbol name="right" /></>}
         </button>
       ) : (
         <div className={styles.checkout}>
@@ -104,7 +105,8 @@ export default function EngageStart({
             product="CONTENT_WORKSPACE"
             plan="ENGAGE"
             cycle={cycle}
-            label="Subscribe to Engage →"
+            label="Subscribe to Engage"
+            showArrow
             className={styles.primary}
           />
         </div>

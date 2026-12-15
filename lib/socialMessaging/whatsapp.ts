@@ -4,12 +4,37 @@ import { db } from "@/lib/db";
 import { canAccessCalendarById } from "@/lib/calendarPermissions";
 import { providerJson } from "@/lib/publishing/http";
 import { ingestSocialMessage, type IncomingMessage } from "./ingest";
-import { dispatchSocialInboxAutoReply } from "./dispatchAutoReply";
+import { revokeMetaConnections } from "./metaConnectionLifecycle";
+import { readWhatsAppToken } from "./whatsappCredentials";
+import { enqueueWhatsAppSync } from "./whatsappCoexistence";
+import { dispatchInboxNotifications, dispatchSocialInboxAutoReply } from "./dispatchAutoReply";
 
 export const WHATSAPP_REPLY_WINDOW_MS = 24 * 60 * 60_000;
 export function whatsappConfigured() {
   return Boolean(process.env.WHATSAPP_APP_ID && process.env.WHATSAPP_APP_SECRET && process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN);
 }
+export function whatsappEmbeddedSignupConfig() {
+  const appId = process.env.WHATSAPP_APP_ID;
+  const configId = process.env.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID;
+  const graphVersion = process.env.META_GRAPH_API_VERSION || "v26.0";
+  return whatsappConfigured() && validId(appId) && validId(configId) && /^v\d+\.0$/.test(graphVersion)
+    ? { appId, configId, graphVersion } : null;
+}
+
+export async function exchangeWhatsAppSignupCode(code: string) {
+  const config = whatsappEmbeddedSignupConfig();
+  if (!config) throw new Error("WhatsApp signup is unavailable.");
+  const query = new URLSearchParams({ client_id: config.appId, client_secret: process.env.WHATSAPP_APP_SECRET!, code });
+  try {
+    const response = await fetch(`https://graph.facebook.com/${config.graphVersion}/oauth/access_token?${query}`, {
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+    });
+    const result = await response.json();
+    if (response.ok && typeof result.access_token === "string" && result.access_token) return result.access_token as string;
+  } catch { /* Provider URLs and responses may contain credentials. */ }
+  throw new Error("Meta could not verify the authorization. Start Connect with Meta again.");
+}
+
 type Access = Pick<SocialConnection, "status" | "whatsappBusinessAccountId" | "messagingWebhookSubscribedAt" | "messagingWebhookError"> & { accessTokenExpiresAt?: Date | null };
 export function whatsappMessagingAccess(connection: Access) {
   if (!whatsappConfigured()) return { available: false, reason: "WhatsApp app and webhook setup is required." };
@@ -40,7 +65,7 @@ export async function validateWhatsAppConnection(input: { businessAccountId: str
   if (!whatsappConfigured()) throw new Error("WhatsApp app and webhook setup is required on the server.");
   if (!validId(input.businessAccountId) || !validId(input.phoneNumberId) || !input.accessToken || input.accessToken.length > 4096
     || /\s/.test(input.accessToken)) throw new Error("Enter valid WhatsApp Business IDs and an access token.");
-  const inspected = await whatsappRequest<{ data?: { is_valid?: boolean; app_id?: string; scopes?: string[]; expires_at?: number } }>(
+  const inspected = await whatsappRequest<{ data?: { is_valid?: boolean; app_id?: string; type?: string; user_id?: string; scopes?: string[]; expires_at?: number } }>(
     `debug_token?input_token=${encodeURIComponent(input.accessToken)}`, `${process.env.WHATSAPP_APP_ID}|${process.env.WHATSAPP_APP_SECRET}`);
   const token = inspected.data;
   if (!token?.is_valid || token.app_id !== process.env.WHATSAPP_APP_ID
@@ -61,11 +86,13 @@ export async function validateWhatsAppConnection(input: { businessAccountId: str
     `${input.phoneNumberId}?fields=id,display_phone_number,verified_name,status`, input.accessToken);
   if (phone.id !== input.phoneNumberId || !phone.display_phone_number || phone.status !== "CONNECTED") throw new Error("Register this business phone number with WhatsApp Cloud API before connecting it.");
   return { accountName: phone.verified_name || phone.display_phone_number, username: phone.display_phone_number,
+    metaAuthorizationAppId: token.app_id,
+    metaAuthorizationSubjectId: token.type === "USER" && /^\d{1,30}$/.test(token.user_id ?? "") ? token.user_id! : null,
     tokenScopes: token.scopes!.join(" "), accessTokenExpiresAt: token.expires_at ? new Date(token.expires_at * 1000) : null };
 }
 const validId = (value: unknown): value is string => typeof value === "string" && /^\d{5,30}$/.test(value);
 export type WhatsAppMessage = {
-  id?: string; from?: string; timestamp?: string; type?: string;
+  id?: string; from?: string; to?: string; timestamp?: string; type?: string;
   text?: { body?: string }; button?: { text?: string };
   interactive?: { type?: string; button_reply?: { title?: string }; list_reply?: { title?: string } };
 };
@@ -91,16 +118,36 @@ type WebhookValue = {
   metadata?: { phone_number_id?: string };
   contacts?: Array<{ wa_id?: string; profile?: { name?: string } }>;
   messages?: WhatsAppMessage[];
+  message_echoes?: WhatsAppMessage[];
+  event?: string;
+  waba_info?: { waba_id?: string };
+  history?: unknown;
+  state_sync?: unknown;
   statuses?: Array<{ id?: string; recipient_id?: string; status?: string; errors?: Array<{ code?: number; title?: string; message?: string }> }>;
 };
 export async function receiveWhatsAppNotification(payload: unknown) {
-  const event = payload as { object?: string; entry?: Array<{ id?: string; changes?: Array<{ field?: string; value?: WebhookValue }> }> };
+  const event = payload as { object?: string; entry?: Array<{ id?: string; time?: unknown; changes?: Array<{ field?: string; value?: WebhookValue }> }> };
   if (!event || event.object !== "whatsapp_business_account" || !Array.isArray(event.entry)) throw new Error("Invalid WhatsApp notification.");
   let imported = 0;
   for (const entry of event.entry) {
     if (!validId(entry.id) || !Array.isArray(entry.changes)) throw new Error("Invalid WhatsApp business account.");
     for (const change of entry.changes) {
-      if (change.field !== "messages") continue;
+      if (change.field === "account_update") {
+        const event = change.value?.event;
+        const businessAccountId = event === "PARTNER_REMOVED" ? change.value?.waba_info?.waba_id
+          : event === "ACCOUNT_OFFBOARDED" ? entry.id : null;
+        const seconds = typeof entry.time === "number" || typeof entry.time === "string" ? Number(entry.time) : 0;
+        if (validId(businessAccountId) && Number.isSafeInteger(seconds) && seconds > 0 && seconds * 1000 <= Date.now() + 300_000) {
+          const cutoff = new Date((seconds + 1) * 1000);
+          await db.$transaction(tx => revokeMetaConnections(tx, {
+            platform: "WHATSAPP", whatsappBusinessAccountId: businessAccountId,
+            status: { in: ["CONNECTED", "NEEDS_REAUTH"] },
+            OR: [{ metaAuthorizedAt: { lt: cutoff } }, { metaAuthorizedAt: null, connectedAt: { lt: cutoff } }],
+          }, new Date()));
+        }
+        continue;
+      }
+      if (change.field !== "messages" && change.field !== "smb_message_echoes" && change.field !== "history" && change.field !== "smb_app_state_sync") continue;
       const value = change.value;
       if (!value || !validId(value.metadata?.phone_number_id)) throw new Error("Invalid WhatsApp phone number.");
       if ((value.messages && !Array.isArray(value.messages)) || (value.statuses && !Array.isArray(value.statuses))
@@ -109,17 +156,37 @@ export async function receiveWhatsAppNotification(payload: unknown) {
         platformAccountId: value.metadata.phone_number_id, whatsappBusinessAccountId: entry.id } });
       for (const connection of connections) {
         if (!whatsappMessagingAccess(connection).available || !(await canAccessCalendarById(connection.calendarId))) continue;
+        if (change.field === "history" || change.field === "smb_app_state_sync") {
+          await enqueueWhatsAppSync(connection, change.field, value);
+          continue;
+        }
+        if (change.field === "smb_message_echoes") {
+          if (!Array.isArray(value.message_echoes)) continue;
+          for (const echo of value.message_echoes) {
+            if (!validId(echo?.to) || ["edit", "revoke", "reaction", "system"].includes(echo.type || "")) continue;
+            const message = normalizeWhatsAppMessage({ ...echo, from: echo.to });
+            if (!message || message.createdAt < connection.connectedAt) continue;
+            const thread = await db.socialLeadConversation.findUnique({
+              where: { socialConnectionId_providerConversationId: { socialConnectionId: connection.id, providerConversationId: message.conversationId } },
+              select: { id: true },
+            });
+            if (thread && await ingestSocialMessage(connection, { ...message, outbound: true, externalEcho: true, autoReplyEligible: false })) imported++;
+          }
+          continue;
+        }
         for (const item of value.messages || []) {
           const message = normalizeWhatsAppMessage(item, value.contacts?.find(contact => contact.wa_id === item.from)?.profile?.name);
           if (!message || message.createdAt < connection.connectedAt) continue;
           // Only messages received while AI is enabled enter the AI queue.
           const settings = await db.socialInboxSettings.findUnique({ where: { calendarId: connection.calendarId }, select: { aiAutoReplyEnabled: true } });
           message.autoReplyEligible = !!message.autoReplyEligible && !!settings?.aiAutoReplyEnabled;
-          if (await ingestSocialMessage(connection, message)) imported++;
+          const inserted = await ingestSocialMessage(connection, message);
+          if (inserted) imported++;
           // Dispatch duplicates too: this recovers a failed dispatch after a committed ingest.
           const stored = message.autoReplyEligible ? await db.socialLeadMessage.findFirst({ where: { providerMessageId: message.messageId,
             autoReplyEligible: true, autoReplyHandledAt: null, conversation: { socialConnectionId: connection.id } }, select: { id: true } }) : null;
           if (stored) await dispatchSocialInboxAutoReply(stored.id);
+          else if (inserted) dispatchInboxNotifications();
         }
         for (const status of value.statuses || []) {
           if (typeof status.id !== "string" || !validId(status.recipient_id)) continue;
@@ -143,7 +210,7 @@ export async function sendWhatsAppMessage(input: { connection: SocialConnection;
   if (!(await canAccessCalendarById(input.connection.calendarId))) throw new Error("This workspace is not active.");
   const conversation = await db.socialLeadConversation.findFirst({ where: { calendarId: input.connection.calendarId,
     socialConnectionId: input.connection.id, platform: "WHATSAPP", providerConversationId: input.conversationId, participantPlatformId: input.recipientId },
-    include: { messages: { where: { direction: "INBOUND" }, orderBy: { platformCreatedAt: "desc" }, take: 1 } } });
+    include: { messages: { where: { direction: "INBOUND", isImportedHistory: false }, orderBy: { platformCreatedAt: "desc" }, take: 1 } } });
   const inbound = conversation?.messages[0];
   if (!inbound) throw new Error("Reply to an existing inbound WhatsApp conversation.");
   const age = Date.now() - inbound.platformCreatedAt.getTime();
@@ -153,7 +220,7 @@ export async function sendWhatsAppMessage(input: { connection: SocialConnection;
   if (!whatsappMessagingAccess(connection).available || !connection.accessToken) throw new Error("Reconnect WhatsApp before replying.");
   if (connection.accessTokenExpiresAt && connection.accessTokenExpiresAt.getTime() <= Date.now()) throw new Error("WhatsApp authorization expired. Update the access token in Channels.");
   try {
-    const result = await whatsappRequest<{ messages?: Array<{ id?: string }> }>(`${connection.platformAccountId}/messages`, connection.accessToken,
+    const result = await whatsappRequest<{ messages?: Array<{ id?: string }> }>(`${connection.platformAccountId}/messages`, readWhatsAppToken(connection.accessToken, connection),
       { messaging_product: "whatsapp", recipient_type: "individual", to: input.recipientId, ...(input.offerHandoff ? { type:"interactive", interactive:{ type:"button", body:{text:input.text.trim()}, action:{buttons:[{type:"reply",reply:{id:"SHOWWORK_TEAM_YES",title:"Yes, connect me"}},{type:"reply",reply:{id:"SHOWWORK_TEAM_NO",title:"No, keep helping"}}]} } } : {type: "text", text: { preview_url: false, body: input.text.trim() }}) });
     const id = result.messages?.[0]?.id;
     if (!id || typeof id !== "string") throw new Error("WhatsApp did not confirm the reply. Check the business inbox before retrying.");

@@ -24,6 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     include: { connection: true, calendar: { select: { instagramPageId: true } } },
   });
   if (!conversation) return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
+  if (conversation.resolvedAt) return NextResponse.json({ error: "Reopen the conversation before replying." }, { status: 409 });
   if (!conversation.connection || !supportsMessaging(conversation.platform)) {
     return NextResponse.json({ error: "Replies are not available for this platform connection yet." }, { status: 409 });
   }

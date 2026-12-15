@@ -1,3 +1,4 @@
+import { deliverHandoffNotifications } from "./handoffNotifications";
 import { processSocialInboxAutoReplies } from "./autoReply";
 import { after } from "next/server";
 
@@ -12,4 +13,10 @@ export async function dispatchSocialInboxAutoReply(messageId: string): Promise<b
     });
   });
   return true;
+}
+
+export function dispatchInboxNotifications() {
+  after(async () => {
+    await deliverHandoffNotifications().catch(() => console.error("Immediate inbox notification delivery failed; scheduled worker will retry."));
+  });
 }

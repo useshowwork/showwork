@@ -164,6 +164,7 @@ export async function GET(
         userAccessToken: longLived.access_token,
         grantedPermissions,
         hasDiscoveryIssues: !!pages.diagnostics?.issues.length,
+        metaAuthorization: pages.metaAuthorization,
         userTokenExpiresAt:
           longLived.expires_in && Number.isFinite(longLived.expires_in)
             ? Date.now() + longLived.expires_in * 1000

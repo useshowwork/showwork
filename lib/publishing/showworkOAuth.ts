@@ -125,7 +125,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    const pageId=(await request.clone().formData()).get('pageId'),page=selection.pages.find(p=>p.id===pageId);
    if(!page)return NextResponse.json({error:'Select a verified Page.'},{status:400});
    const operationId=policyHash({selection:request.cookies.get(facebookPageSelectionCookieName())?.value,pageId,actor:creator.id});
-   await deps.actions.bindVerifiedAccount({operationId,actor:creator.id,calendarId:selection.calendarId,platform:'FACEBOOK',evidence:{connectionId:policyHash({calendarId:selection.calendarId,platform:'FACEBOOK',account:page.id}).slice(0,40),platform:'FACEBOOK',providerAccountId:page.id,accountName:page.name,accessToken:page.accessToken,tokenScopes:selection.grantedPermissions.join(','),expiresAt:selection.userTokenExpiresAt?new Date(selection.userTokenExpiresAt):null}});
+   await deps.actions.bindVerifiedAccount({operationId,actor:creator.id,calendarId:selection.calendarId,platform:'FACEBOOK',evidence:{connectionId:policyHash({calendarId:selection.calendarId,platform:'FACEBOOK',account:page.id}).slice(0,40),platform:'FACEBOOK',providerAccountId:page.id,accountName:page.name,accessToken:page.accessToken,tokenScopes:selection.grantedPermissions.join(','),metaAuthorization:selection.metaAuthorization,expiresAt:selection.userTokenExpiresAt?new Date(selection.userTokenExpiresAt):null}});
    const response=NextResponse.redirect(appUrl()+`/dashboard/calendars/${selection.calendarId}?view=channels&facebookConnected=true`,303);response.cookies.set(facebookPageSelectionCookieName(),'',facebookPageSelectionCookieOptions(0));return response;
   }
   const channel=params.channel as PublishingChannel;if(!['facebook','linkedin','x'].includes(channel))return NextResponse.json({error:'Unknown publishing channel.'},{status:404});
@@ -148,7 +148,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    const pageHints=[workspace?.instagramPageId,workspace?.facebookPageId].filter((value):value is string=>typeof value==='string'&&!!value);
    const long=await bounded(()=>services.facebookLong(tokens.access_token)),pages=await bounded(()=>services.facebookPages(long.access_token,pageHints)),permissions=await bounded(()=>services.facebookPermissions(long.access_token));
    if(!pages.length)throw new MetaDiscoveryError('META_NO_ACCESSIBLE_PAGES','Meta returned no eligible Facebook Pages for this authorization. Check the authorizing profile’s assigned Page access and selected assets, then reconnect.',pages.diagnostics);
-   const selection=createFacebookPageSelection({calendarId,pages:pages.map(p=>({id:p.id,name:p.name,accessToken:p.access_token})),grantedPermissions:permissions,diagnostics:pages.diagnostics,userTokenExpiresAt:expires(long.expires_in)?.getTime()??null});
+   const selection=createFacebookPageSelection({calendarId,pages:pages.map(p=>({id:p.id,name:p.name,accessToken:p.access_token})),grantedPermissions:permissions,diagnostics:pages.diagnostics,metaAuthorization:pages.metaAuthorization,userTokenExpiresAt:expires(long.expires_in)?.getTime()??null});
    const response=clear(NextResponse.redirect(appUrl()+`/dashboard/calendars/${calendarId}/facebook/select-page`));response.cookies.set(selection.cookieName,selection.value,facebookPageSelectionCookieOptions(selection.maxAge));return response;
   }
   const member=channel==='x'?await bounded(()=>services.xMember(tokens.access_token)):await bounded(()=>services.linkedinMember(tokens.access_token));

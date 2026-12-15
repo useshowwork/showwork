@@ -13,6 +13,7 @@ import {
   facebookPageSelectionCookieOptions,
   verifyFacebookPageSelection,
 } from "@/lib/facebookPageSelection";
+import { lockMetaAuthorization } from "@/lib/metaBusinessCallbacks";
 import { getFacebookPages } from "@/lib/channelOAuth";
 
 export const runtime = "nodejs";
@@ -87,10 +88,12 @@ export async function POST(
    * immediately after Meta OAuth.
    */
   let availablePages = selection.pages;
+  let authorization = selection.metaAuthorization;
   if (availablePages.length === 0 && selection.userAccessToken) {
     try {
       const pageHints = [calendar.instagramPageId, calendar.facebookPageId].filter((v): v is string => !!v);
       const fetched = await getFacebookPages(selection.userAccessToken, pageHints);
+      authorization ??= fetched.metaAuthorization;
       availablePages = fetched.map((p) => ({
         id: p.id,
         name: p.name,
@@ -118,25 +121,21 @@ export async function POST(
       ? new Date(selection.userTokenExpiresAt)
       : null;
 
-    await db.socialCalendar.update({
-      where: { id: calendarId },
-      data: {
-        facebookPageId: page.id,
-        facebookPageName: page.name,
-        facebookAccessToken: page.accessToken,
-        facebookTokenExpiresAt: tokenExpiry,
-        facebookConnectedAt: new Date(),
-      },
-    });
-
+    const authorizedAt = authorization ? new Date(authorization.authorizedAt) : null;
     const socialConnection = await upsertSocialConnection({ actorId: creator.id,
-      calendarId,
-      platform: "FACEBOOK",
-      platformAccountId: page.id,
-      accountName: page.name,
-      accessToken: page.accessToken,
-      accessTokenExpiresAt: tokenExpiry,
+      calendarId, platform: "FACEBOOK", platformAccountId: page.id, accountName: page.name,
+      accessToken: page.accessToken, accessTokenExpiresAt: tokenExpiry,
       tokenScopes: selection.grantedPermissions.join(","),
+      metaAuthorizationAppId: authorization?.appId ?? null,
+      metaAuthorizationSubjectId: authorization?.subjectId ?? null,
+      metaAuthorizedAt: authorizedAt,
+    }, db, async tx => {
+      if (authorization && authorizedAt) await lockMetaAuthorization(tx, authorization.appId, authorization.subjectId, authorizedAt);
+      await tx.socialCalendar.update({
+        where: { id: calendarId },
+        data: { facebookPageId: page.id, facebookPageName: page.name, facebookAccessToken: page.accessToken,
+          facebookTokenExpiresAt: tokenExpiry, facebookConnectedAt: new Date() },
+      });
     });
 
     try {

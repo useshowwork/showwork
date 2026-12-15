@@ -17,7 +17,7 @@ export interface ReviewEntry {
  * Approve / request-revision controls for a single piece of media.
  * Shows every reviewer's input, and — critically — knows which one (if
  * any) belongs to the *current* viewer, so they can't submit the same
- * verdict twice. They can still change their mind (approve → revision
+ * verdict twice. They can still change their mind (approve -> revision
  * or back), which updates their one entry rather than adding a new one.
  */
 export default function ReviewControls({

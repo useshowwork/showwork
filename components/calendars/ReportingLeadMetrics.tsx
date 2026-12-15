@@ -1,3 +1,4 @@
+import UiSymbol from "@/components/ui/UiSymbol";
 import { Target, Flame, UserCheck } from "lucide-react";
 import styles from "./ReportingLeadMetrics.module.css";
 
@@ -8,7 +9,7 @@ export default function ReportingLeadMetrics({leads,onOpen}:{leads:LeadTotals;on
   const tracked=basis === "tracked-period";
   const trackingDate=leads.historyStartedAt ? new Date(leads.historyStartedAt).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"}) : null;
   return <section className={styles.section} aria-label="Lead and customer analytics">
-    <header><div><h3>Leads &amp; customers</h3><p>See how your audience turns into business opportunities.</p></div>{onOpen && <button type="button" onClick={onOpen}>View leads <span aria-hidden="true">→</span></button>}</header>
+    <header><div><h3>Leads &amp; customers</h3><p>See how your audience turns into business opportunities.</p></div>{onOpen && <button type="button" onClick={onOpen}>View leads <UiSymbol name="right" /></button>}</header>
     <div className={styles.grid}>{[
       {label:"New leads",value:leads.acquired?.value ?? null,description:"Created during the selected period",icon:Target,tone:"blue"},
       {label:current ? "Current hot leads" : "Hot leads",value:leads.hotCount,description:current ? "Currently hot and still open" : tracked ? "Recorded hot-lead changes within this period" : "Marked hot during the selected period",icon:Flame,tone:"orange"},

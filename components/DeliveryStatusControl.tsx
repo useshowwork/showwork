@@ -116,7 +116,7 @@ function Spinner({
 /**
  * Creator-side delivery lifecycle control.
  *
- * DELIVERED → APPROVED → PAID
+ * DELIVERED -> APPROVED -> PAID
  *
  * PAID is the only state that unlocks downloads.
  * The server remains authoritative for that permission.

@@ -1,22 +1,24 @@
+import { hasConversationWorkflow, unansweredMessages } from "./conversationWorkflow";
 import { db } from "@/lib/db";
-import { effectiveTeamPermissions, normalizeTeamRole } from "@/lib/calendarTeamPolicy";
-
-type Member = { creatorId: string; role: string; permissions: string[]; customPermissions: boolean };
-export function handoffRecipientIds(ownerId: string, members: Member[]): string[] {
-  const responsible = members.filter(member => effectiveTeamPermissions(member.role, member.permissions, member.customPermissions).includes("inbox.reply"));
-  const recipients = responsible.length ? responsible : members.filter(member => normalizeTeamRole(member.role) === "SOCIAL_MEDIA_MANAGER");
-  return [...new Set([ownerId, ...recipients.map(member => member.creatorId)])];
-}
+import { handoffRecipientIds } from "./handoffRecipients";
+export { handoffRecipientIds } from "./handoffRecipients";
 
 /** Only the first transition opens an alert; follow-up messages never resume AI. */
 export async function handoffSocialConversation(conversationId: string, reason: string, expectedVersion?: number) {
   return db.$transaction(async tx => {
     const changed = await tx.socialLeadConversation.updateMany({
-      where: { id: conversationId, aiPausedAt: null, ...(expectedVersion === undefined ? {} : { aiControlVersion: expectedVersion }) },
+      where: { id: conversationId, resolvedAt: null, aiPausedAt: null, ...(expectedVersion === undefined ? {} : { aiControlVersion: expectedVersion }) },
       data: { aiPausedAt: new Date(), aiHandoffOfferedAt: null, aiHandoffOfferMessageId: null, aiHandoffReason: reason.slice(0, 1000), aiHandoffAcknowledgedAt: null, aiControlVersion: { increment: 1 } },
     });
     if (!changed.count) return changed;
-    const thread = await tx.socialLeadConversation.findUniqueOrThrow({ where: { id: conversationId }, select: { aiControlVersion: true, calendar: { select: { managerId: true, collaborators: { select: { creatorId: true, role: true, permissions: true, customPermissions: true } } } } } });
+    const thread = await tx.socialLeadConversation.findUniqueOrThrow({ where: { id: conversationId }, select: { aiControlVersion: true, platform: true, calendar: { select: { managerId: true, collaborators: { select: { creatorId: true, role: true, permissions: true, customPermissions: true } } } } } });
+    if (hasConversationWorkflow(thread.platform)) {
+      const [waiting] = await unansweredMessages(tx, conversationId);
+      if (waiting) await tx.socialLeadConversation.updateMany({
+        where: { id: conversationId, waitingSince: null },
+        data: { waitingSince: waiting.platformCreatedAt, responseStage: 0, responseVersion: { increment: 1 } },
+      });
+    }
     await tx.inboxHandoffNotification.createMany({ data: handoffRecipientIds(thread.calendar.managerId, thread.calendar.collaborators).map(recipientId => ({ conversationId, eventVersion: thread.aiControlVersion, recipientId })), skipDuplicates: true });
     return changed;
   });

@@ -1,3 +1,4 @@
+import UiSymbol from "@/components/ui/UiSymbol";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -108,7 +109,7 @@ export default async function AdminPage() {
               href="/admin/accounts"
               className="text-xs font-medium text-blue-600"
             >
-              Manage accounts →
+              Manage accounts <UiSymbol name="right" />
             </Link>
           </div>
           <div className="mt-4 divide-y">

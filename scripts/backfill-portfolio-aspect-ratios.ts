@@ -59,7 +59,7 @@ async function main() {
           }
           const aspectRatio = metadata.width / metadata.height;
 
-          console.log(`  ${photo.fileKey} → ${aspectRatio.toFixed(3)}`);
+          console.log(`  ${photo.fileKey} -> ${aspectRatio.toFixed(3)}`);
 
           if (applyChanges) {
             await db.portfolioMedia.update({

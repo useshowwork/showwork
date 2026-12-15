@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!whatsappConfigured()) return NextResponse.json({ error: "WhatsApp is not configured." }, { status: 503 });
   const raw = await req.text();
-  if (Buffer.byteLength(raw) > 1_000_000) return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+  if (Buffer.byteLength(raw) > 3_000_000) return NextResponse.json({ error: "Payload too large." }, { status: 413 });
   if (!verifyWhatsAppSignature(raw, req.headers.get("x-hub-signature-256"))) return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }

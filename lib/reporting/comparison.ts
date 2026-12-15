@@ -25,10 +25,10 @@ export function compareAccounts(accounts: Account[], start: Date, end: Date, pre
   if (comparableFollowers) {
     const baseline = followerRows.reduce((sum, r) => sum + r.baseline!.followers!, 0);
     const latest = result.followers.value!;
-    const dates = followerRows.map(r => `${new Date(r.baseline!.snapshotDate).toISOString().slice(0, 10)} → ${new Date(r.latest!.snapshotDate).toISOString().slice(0, 10)}`);
+    const dates = followerRows.map(r => `${new Date(r.baseline!.snapshotDate).toISOString().slice(0, 10)} -> ${new Date(r.latest!.snapshotDate).toISOString().slice(0, 10)}`);
     result.followers.note = followerRows.length === 1
-      ? `Recorded counts: ${baseline} → ${latest} (${dates[0]})${followerRows[0].prior ? "" : ". History before the first recorded count is unavailable."}`
-      : `Recorded counts: ${baseline} → ${latest} across ${followerRows.length} accounts. Each account uses its available snapshot dates.`;
+      ? `Recorded counts: ${baseline} -> ${latest} (${dates[0]})${followerRows[0].prior ? "" : ". History before the first recorded count is unavailable."}`
+      : `Recorded counts: ${baseline} -> ${latest} across ${followerRows.length} accounts. Each account uses its available snapshot dates.`;
   }
   if (!comparableFollowers) result.followers.note = followerRows.length ? "First follower snapshot recorded · next sync enables a trend" : "Sync an account to collect follower counts";
   for (const key of ["reach", "views", "engagement", "likes"] as const) {

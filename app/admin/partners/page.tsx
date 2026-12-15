@@ -199,7 +199,7 @@ const [processingId, setProcessingId] = useState<string | null>(null);
   return (
     <main className="min-h-screen bg-[#F8FAFC] px-5 py-8 text-[#101828] sm:px-8 lg:px-10">
       <div className="mx-auto max-w-7xl">
-        <Link href="/admin/partners/payment-reviews" className="mb-5 inline-flex rounded-lg border border-blue-200 bg-white px-4 py-3 text-sm text-blue-700">Payment reviews & recoveries →</Link>
+        <Link href="/admin/partners/payment-reviews" className="mb-5 inline-flex rounded-lg border border-blue-200 bg-white px-4 py-3 text-sm text-blue-700">Payment reviews & recoveries <UiSymbol name="right" /></Link>
         {/* Header */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>

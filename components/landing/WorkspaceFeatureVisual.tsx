@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useState } from "react";
 import { ArrowRight, BookOpenText, Check, FileText, Globe2, MessageCircle, Mic2, Sparkles, UsersRound } from "lucide-react";
 import ShowworkLogo from "@/components/brand/ShowworkLogo";
@@ -39,7 +40,7 @@ export default function WorkspaceFeatureVisual({ kind, automatic = false }: { ki
     {kind === 4 && <div className={styles.intelligence}>
       <div className={styles.insightContext}><span>START WITH THE EVIDENCE</span><h4>What’s worth<br/>trying next?</h4><div>{["Reach", "Engagement", "Content"].map(label => <span key={label}>{label}</span>)}</div></div>
       <div className={styles.insightBridge} aria-hidden="true"><ArrowRight size={24}/></div>
-      <div className={styles.insightAction}><Sparkles size={24}/><span>AI RECOMMENDATIONS</span><strong>A clearer next move.</strong><p>Bring available results and business context into your next content plan.</p><span className={styles.actionLabel}>Review → Plan → Learn</span></div>
+      <div className={styles.insightAction}><Sparkles size={24}/><span>AI RECOMMENDATIONS</span><strong>A clearer next move.</strong><p>Bring available results and business context into your next content plan.</p><span className={styles.actionLabel}>Review <UiSymbol name="right" /> Plan <UiSymbol name="right" /> Learn</span></div>
     </div>}
   </figure>;
 }

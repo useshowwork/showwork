@@ -1,6 +1,7 @@
 import {formatImportedRow} from '../calendarImport/formatting';
 import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { trialPaidAiNotice, trialContentDraftCost, WORKSPACE_TRIAL_MAX_DRAFTS, WORKSPACE_TRIAL_INSTRUCTION_LIMIT } from "../contentWorkspaceEntitlements";
+import { metaSubjectKey, type MetaAuthorizationIdentity } from "../metaAuthorizationIdentity";
 import { channelNames, recordWorkspaceNotice } from "../workspaceNotifications";
 import { clientRevisionNote } from "../clientPostReview";
 import { calendarSlugCandidate } from "@/lib/calendarSlug";
@@ -27,7 +28,7 @@ import {validateConfirm} from '../calendarImport/validation';
 import {approvalFor,duplicateIndex,rowIssues,parsePlatforms,type ExistingPost} from '../calendarImport/mapping';
 export function createCanonicalApplicationActions(deps:{database:OwnershipDatabase;policy:Omit<ValidationDependencies,'database'>;
  creatorInfo(calendarId:string,accountId:string):Promise<TikTokCreator>;
- verifyAccount(tx:OwnershipTransaction,input:unknown):Promise<{connectionId:string;providerAccountId:string;platform:string;tokenScopes:string;accessToken:string;expiresAt:Date|null;refreshToken?:string;refreshTokenExpiresAt?:Date;accountName?:string;username?:string;instagramPageId?:string;linkedinMemberId?:string}>;
+ verifyAccount(tx:OwnershipTransaction,input:unknown):Promise<{connectionId:string;providerAccountId:string;platform:string;tokenScopes:string;accessToken:string;expiresAt:Date|null;refreshToken?:string;refreshTokenExpiresAt?:Date;accountName?:string;username?:string;instagramPageId?:string;linkedinMemberId?:string;metaAuthorization?:MetaAuthorizationIdentity}>;
  authorizeBilling(tx:OwnershipTransaction,actor:string,ownerId:string):Promise<void>;
  validateUsage(tx:OwnershipTransaction,input:{actor:string;calendarId:string;kind:'AI_DRAFT'|'AI_REGENERATION'|'UPLOAD'|'MEMBERSHIP';deltaBytes?:string;trialCost?:1|3}):Promise<void>;
  retention(tx:OwnershipTransaction,actor:string,resource:string):Promise<Date>;
@@ -397,6 +398,13 @@ export function createCanonicalApplicationActions(deps:{database:OwnershipDataba
    const previous=binding?(await tx.query(`SELECT s.* FROM "PublishingAccountVersion" a JOIN "SocialConnection" s ON s.id=a."connectionId" WHERE a."bindingId"=$1 AND a.version=$2`,[binding.id,binding.currentVersion])).rows[0]:null;
    let evidence:AccountEvidence|null=input.evidence??(input.disconnect&&previous?{connectionId:previous.id,platform:previous.platform,providerAccountId:previous.platformAccountId,tokenScopes:previous.tokenScopes??'',accessToken:previous.accessToken??'',expiresAt:previous.accessTokenExpiresAt,refreshToken:previous.refreshToken??undefined,accountName:previous.accountName??undefined,username:previous.username??undefined}:null);
    if(!evidence||evidence.platform!==input.platform)throw Error('VERIFIED_ACCOUNT_REQUIRED');
+   const meta = !input.disconnect && input.platform === 'FACEBOOK' ? evidence.metaAuthorization : undefined;
+   if (meta) {
+    const subjectKey = metaSubjectKey(meta.appId, meta.subjectId);
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[subjectKey]);
+    if ((await tx.query('SELECT id FROM "MetaDataRequest" WHERE "appId"=$1 AND "subjectKey"=$2 AND "requestedAt">=$3 LIMIT 1',
+      [meta.appId, subjectKey, new Date(Math.floor(meta.authorizedAt / 1000) * 1000)])).rows.length) throw Error('META_AUTHORIZATION_REVOKED');
+   }
    const proposed=(await tx.query(`SELECT "calendarId",platform,"platformAccountId" FROM "SocialConnection" WHERE id=$1`,[evidence.connectionId])).rows[0];
    if(proposed&&(proposed.calendarId!==input.calendarId||proposed.platform!==input.platform||proposed.platformAccountId!==evidence.providerAccountId))throw Error('ACCOUNT_CONNECTION_IDENTITY_CONFLICT');
    // Legacy UUIDs are already durable identities. Reuse the exact destination
@@ -405,6 +413,10 @@ export function createCanonicalApplicationActions(deps:{database:OwnershipDataba
    if(existing)evidence={...evidence,connectionId:existing.id};
    const scoped={transaction:<T>(fn:(t:OwnershipTransaction)=>Promise<T>)=>fn(tx)},actions=createCanonicalApplicationActions({...deps,database:scoped,verifyAccount:async()=>evidence});
    const result=await actions.account({operationId:input.operationId+'-bind',actor:input.actor,calendarId:input.calendarId,bindingId:binding?.id??policyHash({calendarId:input.calendarId,platform:input.platform}).slice(0,40),expectedVersion:binding?.currentVersion??0,disconnect:input.disconnect,proof:'trusted-server-evidence'});
+   if (input.platform === 'FACEBOOK' && !input.disconnect) {
+    await tx.query('UPDATE "SocialConnection" SET "metaAuthorizationAppId"=$2,"metaAuthorizationSubjectId"=$3,"metaAuthorizedAt"=$4 WHERE id=$1',
+      [evidence.connectionId, meta?.appId ?? null, meta?.subjectId ?? null, meta ? new Date(meta.authorizedAt) : null]);
+   }
    if(previous&&previous.id!==evidence.connectionId)await tx.query(`UPDATE "SocialConnection" SET status='DISCONNECTED',"updatedAt"=clock_timestamp() WHERE id=$1`,[previous.id]);
    const fields:Record<string,{id:string;token:string;expiry:string;connected:string;name?:string;refresh?:string}>={INSTAGRAM:{id:'instagramAccountId',token:'instagramAccessToken',expiry:'instagramTokenExpiresAt',connected:'instagramConnectedAt',name:'instagramUsername'},TIKTOK:{id:'tikTokOpenId',token:'tikTokAccessToken',expiry:'tikTokAccessTokenExpiresAt',connected:'tikTokConnectedAt',name:'tikTokUsername',refresh:'tikTokRefreshToken'},FACEBOOK:{id:'facebookPageId',token:'facebookAccessToken',expiry:'facebookTokenExpiresAt',connected:'facebookConnectedAt',name:'facebookPageName'},LINKEDIN:{id:'linkedinMemberId',token:'linkedinAccessToken',expiry:'linkedinAccessTokenExpiresAt',connected:'linkedinConnectedAt',name:'linkedinName',refresh:'linkedinRefreshToken'},X:{id:'xUserId',token:'xAccessToken',expiry:'xAccessTokenExpiresAt',connected:'xConnectedAt',name:'xUsername',refresh:'xRefreshToken'}};
    const f=fields[input.platform];if(!f)throw Error('INVALID_PLATFORM');const values:unknown[]=[input.calendarId,input.disconnect?null:evidence.providerAccountId,input.disconnect?null:evidence.accessToken,input.disconnect?null:evidence.expiresAt,input.disconnect?null:new Date()],assignments=[`"${f.id}"=$2`,`"${f.token}"=$3`,`"${f.expiry}"=$4`,`"${f.connected}"=$5`];

@@ -49,6 +49,9 @@ import AiContentGeneratorCard from "@/components/calendars/AiContentGeneratorCar
 import CopyLinkButton from "@/components/CopyLinkButton";
 import CalendarWorkspaceShell, { type WorkspaceSection } from "@/components/calendars/CalendarWorkspaceShell";
 import CalendarReportingPanel from "@/components/calendars/CalendarReportingPanel";
+import { normalizeReplyProfile } from "@/lib/socialMessaging/replyProfile";
+import { parseFollowUpPolicy } from "@/lib/socialMessaging/followUpPolicy";
+import { parseResponsePolicy } from "@/lib/socialMessaging/responsePolicy";
 import SocialLeadInbox from "@/components/calendars/SocialLeadInbox";
 import CalendarLeadsPanel from "@/components/calendars/CalendarLeadsPanel";
 
@@ -409,8 +412,19 @@ contentIdea: p.contentIdea,
           isOwner={isOwner}
           canManageLeads={can("leads.manage")}
           canViewChannels={can("channels.view")}
+          canManageChannels={canManageChannels}
           canReplyFromWorkspace={can("inbox.reply") && featureAccess("socialInbox")}
           inboxAccess={featureAccess("socialInbox")}
+          initialSetupSettings={can("workspace.manage") && featureAccess("socialInbox") ? {
+            clientAccessEnabled: calendar.inboxSettings?.clientAccessEnabled ?? true,
+            aiAutoReplyEnabled: calendar.inboxSettings?.aiAutoReplyEnabled ?? false,
+            commentAutoReplyEnabled: calendar.inboxSettings?.commentAutoReplyEnabled ?? false,
+            aiAutoReplyInstructions: calendar.inboxSettings?.aiAutoReplyInstructions ?? null,
+            aiReplyProfile: normalizeReplyProfile(calendar.inboxSettings?.aiReplyProfile),
+            responsePolicy: parseResponsePolicy(calendar.inboxSettings?.responsePolicy),
+            followUpPolicy: parseFollowUpPolicy(calendar.inboxSettings?.followUpPolicy),
+            setupCompletedAt: calendar.inboxSettings?.setupCompletedAt?.toISOString() ?? null,
+          } : undefined}
           autoRepliesAccess={featureAccess("aiAutoReplies")}
           businessKnowledge={can("knowledge.manage") ? {
             aiActive,

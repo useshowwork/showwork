@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useState } from "react";
 
 export interface VideoCommentEntry {
@@ -87,7 +88,7 @@ export default function VideoComments({
                     className="flex-shrink-0 text-white/25 hover:text-red-400"
                     aria-label="Remove comment"
                   >
-                    ×
+                    <UiSymbol name="close" />
                   </button>
                 )}
               </div>

@@ -34,7 +34,7 @@ async function main() {
   console.log(`Found ${entries.length} entr${entries.length === 1 ? "y" : "ies"} with an old category name:\n`);
   for (const e of entries) {
     const newCategory = RENAME_MAP[e.category];
-    console.log(`  ${e.name} (${e.periodDate.toISOString().slice(0, 7)}): "${e.category}" → "${newCategory}"`);
+    console.log(`  ${e.name} (${e.periodDate.toISOString().slice(0, 7)}): "${e.category}" -> "${newCategory}"`);
   }
 
   if (!applyChanges) {

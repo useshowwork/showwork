@@ -8,7 +8,7 @@ type NotificationRow = {
   id: string; kind: string; actor: string | null; title: string; description: string | null;
   postId: string | null; focusDate: string | null; createdAt: Date; batch: boolean; count: number;
 };
-type InboxRow = { id: string; conversationId: string; platform: string; actor: string | null; createdAt: Date };
+type InboxRow = { id: string; conversationId: string; platform: string; actor: string | null; createdAt: Date; responseStage?: number };
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const creator = await getCurrentCreator();
@@ -44,7 +44,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         AND sc.status IN ('CONNECTED', 'NEEDS_REAUTH')
       JOIN LATERAL (
         SELECT id, "platformCreatedAt" FROM "SocialLeadMessage"
-        WHERE "conversationId" = c.id AND direction = 'INBOUND'
+        WHERE "conversationId" = c.id AND direction = 'INBOUND' AND NOT "isImportedHistory"
           AND (c.platform <> 'X' OR ("platformCreatedAt" >= sc."connectedAt" AND c."providerConversationId" NOT LIKE 'xchat:%'))
           AND "platformCreatedAt" >= now() - interval '30 days'
         ORDER BY "platformCreatedAt" DESC LIMIT 60
@@ -53,21 +53,23 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       ORDER BY m."platformCreatedAt" DESC, m.id DESC LIMIT 60
     ` : [],
     inbox ? db.$queryRaw<InboxRow[]>`
-      SELECT c.id || ':' || e."eventVersion" AS id, c.id AS "conversationId", c.platform::text,
+      SELECT c.id || ':' || e."eventVersion" || ':' || e."responseStage" AS id, c.id AS "conversationId", c.platform::text, e."responseStage",
              COALESCE(c."participantName", c."participantUsername") AS actor, e."createdAt"
       FROM "SocialLeadConversation" c
       JOIN "SocialConnection" sc ON sc.id = c."socialConnectionId" AND sc."calendarId" = c."calendarId"
         AND sc.status IN ('CONNECTED', 'NEEDS_REAUTH')
       JOIN LATERAL (
-        SELECT "eventVersion", MIN("createdAt") AS "createdAt" FROM "InboxHandoffNotification"
-        WHERE "conversationId" = c.id GROUP BY "eventVersion"
+        SELECT "eventVersion", MIN("createdAt") AS "createdAt", "responseStage" FROM "InboxHandoffNotification"
+        WHERE "conversationId" = c.id AND "recipientId" = ${creator.id}
+          AND ("responseStage" < 0 OR (c."waitingSince" IS NOT NULL AND "eventVersion" = c."responseVersion"))
+        GROUP BY "eventVersion", "responseStage"
         UNION ALL
-        SELECT c."aiControlVersion", c."aiPausedAt"
+        SELECT c."aiControlVersion", c."aiPausedAt", -1
         WHERE c."aiPausedAt" IS NOT NULL AND c."aiHandoffReason" IS NOT NULL AND c."aiHandoffAcknowledgedAt" IS NULL AND NOT EXISTS (
           SELECT 1 FROM "InboxHandoffNotification" WHERE "conversationId" = c.id AND "eventVersion" = c."aiControlVersion"
         )
       ) e ON true
-      WHERE c."calendarId" = ${id} AND (
+      WHERE c."calendarId" = ${id} AND c."resolvedAt" IS NULL AND (
         c.platform <> 'X' OR (c."providerConversationId" NOT LIKE 'xchat:%' AND EXISTS (
           SELECT 1 FROM "SocialLeadMessage" WHERE "conversationId" = c.id AND direction = 'INBOUND'
             AND "platformCreatedAt" >= sc."connectedAt"
@@ -92,7 +94,9 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const platform = channelNames[row.platform] ?? row.platform;
     return {
       id: `${kind}:${row.id}`, kind, actor: row.actor || "Customer", createdAt: row.createdAt, count: 1,
-      title: kind === "handoff" ? "Customer needs a team member" : `New ${platform} message`,
+      title: kind === "handoff"
+        ? row.responseStage === 3 ? "Urgent inbox conversation" : (row.responseStage ?? -1) >= 1 ? "Customer reply overdue" : "Customer needs a team member"
+        : `New ${platform} message`,
       description: kind === "handoff" ? platform : null,
       href: `${root}?view=inbox&conversation=${encodeURIComponent(row.conversationId)}`,
     };

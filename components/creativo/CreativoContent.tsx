@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -177,7 +178,7 @@ export default function CreativoContent({
               </div>
               <Link href="/leaderboard" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#155FC7] hover:underline">View full leaderboard <ArrowRight size={16}/></Link>
             </div>
-            <div className="absolute -bottom-6 -left-5 hidden rounded-2xl bg-[#102A29] px-5 py-4 text-sm font-medium text-white shadow-lg sm:block">Great work gets noticed <span className="ml-2 text-[#D8F3A5]">↗</span></div>
+            <div className="absolute -bottom-6 -left-5 hidden rounded-2xl bg-[#102A29] px-5 py-4 text-sm font-medium text-white shadow-lg sm:block">Great work gets noticed <span className="ml-2 text-[#D8F3A5]"><UiSymbol name="upRight" /></span></div>
           </div>
         </div>
       </section>

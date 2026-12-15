@@ -7,8 +7,8 @@ import { publishingFetch as fetch } from "@/lib/publishing/executionContext";
 // ─────────────────────────────────────────────────────────────
 // INSTAGRAM GRAPH API
 //
-// Facebook Login → Facebook Pages → Instagram Professional
-// Accounts → Instagram Graph API publishing.
+// Facebook Login -> Facebook Pages -> Instagram Professional
+// Accounts -> Instagram Graph API publishing.
 //
 // SERVER-SIDE ONLY.
 //

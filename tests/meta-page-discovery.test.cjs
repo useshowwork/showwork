@@ -191,3 +191,14 @@ test('Facebook recovers Instagram-linked workspace Page with a fresh Facebook us
  assert.equal(result[0].access_token,'page-token-381092961751993');
  assert.ok(h.calls.filter(c=>c.path==='/381092961751993').every(c=>!c.params.get('fields').includes('instagram')));
 });
+
+test('Facebook Page discovery records the verified application subject separately from the page identity', async () => {
+ const h = harness({ token: { user_id: '456789' } });
+ const pages = await h.discoverMetaPages('secret-user-token', { ...config, instagram: false });
+ assert.equal(pages[0].id, '101');
+ assert.equal(pages.metaAuthorization.appId, config.appId);
+ assert.equal(pages.metaAuthorization.subjectId, '456789');
+ assert.ok(Number.isFinite(pages.metaAuthorization.authorizedAt));
+ assert.ok(!JSON.stringify(pages).includes('456789'), 'authorization identity is not serialized with Page results');
+ assert.equal((await h.run()).metaAuthorization, undefined);
+});

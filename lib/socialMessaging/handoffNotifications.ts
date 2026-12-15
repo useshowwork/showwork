@@ -12,13 +12,13 @@ export async function deliverHandoffNotifications() {
     const claim = await db.inboxHandoffNotification.updateMany({ where: { id: notification.id, sentAt: null, OR: [{ claimedAt: null }, { claimedAt: { lt: new Date(now.getTime() - 5 * 60_000) } }] }, data: { claimedAt: now, attempts: { increment: 1 } } });
     if (!claim.count) continue;
     try {
-      const thread = await db.socialLeadConversation.findUniqueOrThrow({ where: { id: notification.conversationId }, select: { calendarId: true, calendar: { select: { managerId: true, collaborators: { select: { creatorId: true, role: true, permissions: true, customPermissions: true } } } } } });
+      const thread = await db.socialLeadConversation.findUniqueOrThrow({ where: { id: notification.conversationId }, select: { calendarId: true, resolvedAt: true, waitingSince: true, aiControlVersion: true, responseVersion: true, calendar: { select: { managerId: true, collaborators: { select: { creatorId: true, role: true, permissions: true, customPermissions: true } } } } } });
       // Recheck current responsibility before delivery; removed members get no email.
-      if (handoffRecipientIds(thread.calendar.managerId, thread.calendar.collaborators).includes(notification.recipientId)) {
+      if ((!thread.resolvedAt && (notification.responseStage < 0 ? thread.aiControlVersion === notification.eventVersion : !!thread.waitingSince && thread.responseVersion === notification.eventVersion)) && handoffRecipientIds(thread.calendar.managerId, thread.calendar.collaborators).includes(notification.recipientId)) {
         const recipient = await db.creator.findUnique({ where: { id: notification.recipientId }, select: { email: true } });
         if (recipient?.email) {
           const { sendInboxHandoffEmail } = await import("@/lib/resend");
-          await sendInboxHandoffEmail({ to: recipient.email, calendarId: thread.calendarId, conversationId: notification.conversationId, notificationId: notification.id });
+          await sendInboxHandoffEmail({ to: recipient.email, calendarId: thread.calendarId, conversationId: notification.conversationId, notificationId: notification.id, responseStage: notification.responseStage });
         }
       }
       await db.inboxHandoffNotification.update({ where: { id: notification.id }, data: { sentAt: new Date(), claimedAt: null, lastError: null } });

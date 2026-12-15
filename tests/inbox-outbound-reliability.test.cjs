@@ -13,7 +13,7 @@ function fixture() {
   update:async({where,data})=>{if(failCommit&&data.state==='SENT')throw Error('database write failed');Object.assign(ops.get(where.id),data);return ops.get(where.id);},
  };
  const messageModel={create:async({data})=>{messages.set(data.id,data);return data;},findFirst:async({where})=>[...messages.values()].find(message=>message.providerMessageId===where.providerMessageId)||null,update:async({where,data})=>{Object.assign(messages.get(where.id),data);return messages.get(where.id);},updateMany:async({where,data})=>{const item=messages.get(where.id);if(item)Object.assign(item,data);return {count:item?1:0};},deleteMany:async({where})=>({count:messages.delete(where.id)?1:0})};
- const db={socialInboxOutbound:ledger,socialLeadMessage:messageModel,socialLeadConversation:{update:async()=>({}),updateMany:async args=>{conversationWrites.push(args);return {count:1};}}};
+ const db={socialInboxOutbound:ledger,socialLeadMessage:messageModel,socialLeadConversation:{findMany:async({where})=>where.calendarId==='workspace'?[{id:'thread'}]:[],update:async()=>({}),updateMany:async args=>{conversationWrites.push(args);return {count:1};}}};
  db.$transaction=async callback=>{const opSnapshot=structuredClone([...ops]),msgSnapshot=structuredClone([...messages]);try{return await callback(db);}catch(e){ops.clear();messages.clear();for(const [k,v]of opSnapshot)ops.set(k,v);for(const[k,v]of msgSnapshot)messages.set(k,v);throw e;}};
  const api=load('lib/socialMessaging/outbound.ts',{'@/lib/db':{db}});
  const input={conversationId:'thread',operationKey:'same-operation',text:'A helpful reply',actorId:'staff',send:async()=>{sends++;assert.ok([...messages.values()].some(message=>message.status==='PENDING'),'durable pending message exists before IO');if(failProvider)throw Error('timeout after acceptance');return 'provider-id';}};
@@ -56,7 +56,7 @@ test('delivery check requires reply permission, explicit confirmation and worksp
  assert.equal((await route.POST(request('CHECKED_PLATFORM_INBOX'),context)).status,404);assert.equal(writes.length,0);
  permission=true;assert.equal((await route.POST(request('yes'),context)).status,400);assert.equal(writes.length,0);
  assert.equal((await route.POST(request('CHECKED_PLATFORM_INBOX'),context)).status,200);
- assert.deepEqual(writes[0].where,{id:'operation',conversationId:'thread',conversation:{calendarId:'workspace'},state:'UNCONFIRMED',reviewedAt:null});
+ assert.deepEqual(writes[0].where,{id:'operation',conversationId:'thread',conversation:{calendarId:'workspace',connection:{status:{in:['CONNECTED','NEEDS_REAUTH']}}},state:'UNCONFIRMED',reviewedAt:null});
  assert.equal(writes[0].data.reviewedByCreatorId,'staff');assert.equal(writes[0].data.state,undefined);
 });
 

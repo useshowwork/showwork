@@ -1052,7 +1052,7 @@ export default function NewProjectPage() {
                               aria-label="Remove file"
                               className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-xs text-white/80 transition-colors hover:bg-red-500/90 hover:text-white"
                             >
-                              ×
+                              <UiSymbol name="close" />
                             </button>
                           </div>
                         );
@@ -1375,7 +1375,7 @@ export default function NewProjectPage() {
                           aria-label="Remove file"
                           className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-xs text-white/80 transition-colors hover:bg-red-500/90 hover:text-white"
                         >
-                          ×
+                          <UiSymbol name="close" />
                         </button>
                       </div>
                     );

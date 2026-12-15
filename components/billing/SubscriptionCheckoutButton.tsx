@@ -1,4 +1,5 @@
 "use client";
+import UiSymbol from "@/components/ui/UiSymbol";
 import {calendarMutationFetch} from "@/lib/publishing/clientRequests";
 import { useEffect, useId, useRef, useState } from "react";
 import { TIERS, type PaidTier, type BillingCycle } from "@/lib/subscriptionTiers";
@@ -6,7 +7,7 @@ import { CONTENT_WORKSPACE_PLANS, type ContentWorkspacePlan } from "@/lib/conten
 import type { BillingProduct } from "@/lib/billingOfferRules";
 type Quote = { amountNgn: number; standardPriceNgn: number; offer: { id: string; title: string; percent: number; durationMonths: number; remainingCycles: number } | null };
 const money = (n: number) => `₦${n.toLocaleString("en-NG")}`;
-export default function SubscriptionCheckoutButton({ product, plan, cycle, label = "Subscribe", className }: { className?: string; product: BillingProduct; plan: string; cycle: BillingCycle; label?: string }) {
+export default function SubscriptionCheckoutButton({ product, plan, cycle, label = "Subscribe", showArrow = false, className }: { className?: string; product: BillingProduct; plan: string; cycle: BillingCycle; label?: string; showArrow?: boolean }) {
   const planName = product === "DELIVERY" ? TIERS[plan as PaidTier].name : CONTENT_WORKSPACE_PLANS[plan as ContentWorkspacePlan].name;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export default function SubscriptionCheckoutButton({ product, plan, cycle, label
   }
   function close() { if (loading) return; dialog.current?.close(); setQuote(null); }
   return <div>
-    <button onClick={preview} disabled={loading} className={className ?? "w-full rounded-lg bg-[#155FC7] py-2.5 text-xs font-medium text-white transition hover:brightness-95 disabled:opacity-50"}>{loading ? "Confirming price…" : label}</button>
+    <button onClick={preview} disabled={loading} className={className ?? "w-full rounded-lg bg-[#155FC7] py-2.5 text-xs font-medium text-white transition hover:brightness-95 disabled:opacity-50"}>{loading ? "Confirming price…" : <>{label}{showArrow && <UiSymbol name="right" />}</>}</button>
     {error && !quote && <p role="alert" className="mt-2 text-xs text-red-600">{error}</p>}
     <dialog ref={dialog} onCancel={e => { if (loading) e.preventDefault(); else setQuote(null); }} aria-labelledby={headingId} className="w-[calc(100%-2rem)] max-w-md rounded-3xl border-0 p-6 text-slate-950 shadow-2xl backdrop:bg-slate-950/50">
       {quote && <><p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Confirm your subscription</p><h2 id={headingId} className="mt-3 text-2xl font-semibold">{plan === "ENGAGE" ? "Showwork Engage" : `${product === "DELIVERY" ? "Delivery" : "Marketing Workspace"} · ${planName}`}</h2><p className="mt-2 text-sm text-slate-500">{cycle === "ANNUAL" ? "Annual" : "Monthly"} billing</p><p className="mt-5 text-3xl font-semibold">{money(quote.amountNgn)}<span className="ml-1 text-sm font-normal text-slate-500">/{cycle === "ANNUAL" ? "year" : "month"}</span></p>

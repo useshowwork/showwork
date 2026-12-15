@@ -111,14 +111,14 @@ test('unchanged follower totals explain the actual counts and limited history', 
   const result = compareAccounts([account([snapshot('2026-10-01', 10, 55), snapshot('2026-10-02', 20, 55)])], start, end, previousStart);
   assert.equal(result.followers.value, 55);
   assert.equal(result.followers.delta, 0);
-  assert.match(result.followers.note, /55 → 55/);
-  assert.match(result.followers.note, /2026-10-01 → 2026-10-02/);
+  assert.match(result.followers.note, /55 -> 55/);
+  assert.match(result.followers.note, /2026-10-01 -> 2026-10-02/);
   assert.match(result.followers.note, /History before the first recorded count is unavailable/);
 });
 test('follower gains use the earlier recorded count rather than the total audience', () => {
   const result = compareAccounts([account([snapshot('2026-09-30', 10, 50), snapshot('2026-10-02', 20, 55)])], start, end, previousStart);
   assert.equal(result.followers.delta, 5);
-  assert.match(result.followers.note, /50 → 55/);
+  assert.match(result.followers.note, /50 -> 55/);
 });
 
 test('live Facebook follower and daily values show without fabricated history or deltas', () => {

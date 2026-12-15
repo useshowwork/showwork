@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Settings, X } from "lucide-react";
@@ -61,7 +62,7 @@ export default function EngageSettings({
                 href="/dashboard/billing?product=engage"
                 className="mb-5 inline-flex rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white"
               >
-                Subscription & AI replies →
+                Subscription & AI replies <UiSymbol name="right" />
               </Link>
             )}
             {canManageTeam ? (

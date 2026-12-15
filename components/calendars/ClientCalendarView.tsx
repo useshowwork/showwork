@@ -1,4 +1,5 @@
 "use client";
+import UiSymbol from "@/components/ui/UiSymbol";
 import { buildCaption } from "@/lib/publishing/state";
 import type { CreativeBrief } from "@/lib/content/brief";
 import { clientReviewLocked } from "@/lib/clientPostReview";
@@ -407,7 +408,7 @@ useEffect(() => {
       onClick={(event) => { if (event.target === event.currentTarget && !submitting) { const box = event.currentTarget.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose(); } }}>
       <header className={styles.reviewHeader}>
         <div className={styles.reviewHeading}><span className={styles.reviewPlatform}><PlatformIcon platform={post.platform} className="h-5 w-5" /></span><div><p>CONTENT REVIEW</p><h2 id="post-review-title">{meta.label} <span>· {post.postType || "Post"}</span></h2><div className={styles.reviewDate}>{new Date(post.postDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {new Date(post.postDate).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</div></div></div>
-        <button type="button" autoFocus className={styles.reviewClose} onClick={onClose} disabled={submitting} aria-label="Close content review">×</button>
+        <button type="button" autoFocus className={styles.reviewClose} onClick={onClose} disabled={submitting} aria-label="Close content review"><UiSymbol name="close" /></button>
       </header>
       <nav className={styles.briefNavigation} aria-label="Post information">
         <div role="tablist" aria-label="Post information sections">{sections.map(({id,label,icon:Icon},index)=><button key={id} type="button" id={`client-${post.id}-tab-${id}`} role="tab" aria-selected={section===id} aria-controls={`client-${post.id}-brief-panel`} tabIndex={section===id?0:-1} onClick={()=>setSection(id)} onKeyDown={event=>{
@@ -436,7 +437,7 @@ useEffect(() => {
           {caption && <section><h4>Caption</h4><p className="whitespace-pre-wrap break-words">{caption}</p></section>}
           {!brief && post.contentIdea && <section><h4>Content idea</h4><p>{post.contentIdea}</p></section>}
           {post.category && <section><h4>Category</h4><p>{post.category}</p></section>}
-          {post.linkUrl && <section><h4>Link</h4><a href={post.linkUrl} target="_blank" rel="noopener noreferrer">{post.linkUrl} ↗</a></section>}
+          {post.linkUrl && <section><h4>Link</h4><a href={post.linkUrl} target="_blank" rel="noopener noreferrer">{post.linkUrl} <UiSymbol name="upRight" /></a></section>}
           {post.customFields.map(field => <section key={field.id}><h4>{field.label}</h4><p>{field.value}</p></section>)}
           {!post.caption && !post.contentIdea && <p>Your team has not added a caption yet.</p>}
           </>}
@@ -466,7 +467,7 @@ useEffect(() => {
           <div className={styles.reviewActions}><button type="button" onClick={() => { setRequestingRevision(false); setError(null); }} disabled={submitting}>Cancel</button><button type="button" className={styles.reviewPrimary} onClick={() => respond("request_revision")} disabled={submitting || !note.trim()}>{submitting ? "Sending…" : reviewStatus === "APPROVED" ? "Send feedback & pause publishing" : "Send feedback"}</button></div>
         </div> : <>
           <div className={styles.reviewFooterMessage}>
-            <strong>{reviewLocked ? "Publishing has started" : reviewStatus === "APPROVED" ? "✓ You approved this post" : reviewStatus === "NEEDS_REVISION" ? "Publishing is paused" : canReview ? "Ready to go?" : "Not ready for review yet"}</strong>
+            <strong>{reviewLocked ? "Publishing has started" : reviewStatus === "APPROVED" ? <><UiSymbol name="check" /> You approved this post</> : reviewStatus === "NEEDS_REVISION" ? "Publishing is paused" : canReview ? "Ready to go?" : "Not ready for review yet"}</strong>
             <p>{reviewLocked ? "This post can no longer be changed here. Contact your team if something needs attention." : reviewStatus === "APPROVED" ? "Changed your mind? Request changes before publishing begins." : reviewStatus === "NEEDS_REVISION" ? "Your feedback has been sent. Publishing stays paused until you approve again." : canReview ? "Approve this post or let your team know what to change." : "Check back once your team has added the content."}</p>
           </div>
           <div className={styles.reviewActions}>
@@ -868,7 +869,7 @@ export default function ClientCalendarView({
                     color: t.textMuted,
                   }}
                 >
-                  ‹
+                  <UiSymbol name="chevronLeft" />
                 </button>
                 <button
                   type="button"
@@ -881,7 +882,7 @@ export default function ClientCalendarView({
                     color: t.textMuted,
                   }}
                 >
-                  ›
+                  <UiSymbol name="chevronRight" />
                 </button>
               </div>
             </div>

@@ -1,3 +1,6 @@
+import type { FollowUpKind } from "./followUpPolicy";
+import { scheduleFollowUp } from "./followUpSchedule";
+import { hasConversationWorkflow, startTeamWait } from "./conversationWorkflow";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 
@@ -37,13 +40,13 @@ export async function reconcileStaleInboxSends(calendarId: string) {
 /** Persist before external IO. Provider IO is NEVER inside a retried transaction. */
 export async function sendDurableInboxReply(input: {
   conversationId: string; operationKey: string; text: string; actorId?: string;
-  isAiGenerated?: boolean; takeover?: boolean; handoffOffer?: boolean; expectedControlVersion?: number;
+  isAiGenerated?: boolean; isFollowUp?: boolean; followUpAnchorId?: string; followUpIntent?: FollowUpKind | null; takeover?: boolean; handoffOffer?: boolean; expectedControlVersion?: number;
   beforeSend?: () => Promise<boolean>;
   send: () => Promise<string | null | undefined>;
 }) {
   if (!input.operationKey || input.operationKey.length > 200) throw new InboxSendConflict("A valid send operation ID is required.");
   const id = digest(JSON.stringify([input.conversationId, input.operationKey]));
-  const requestHash = digest(JSON.stringify([input.text, input.actorId || null, !!input.isAiGenerated, !!input.handoffOffer]));
+  const requestHash = digest(JSON.stringify([input.text, input.actorId || null, !!input.isAiGenerated, !!input.handoffOffer, ...(input.isFollowUp ? [true] : [])]));
   const messageId = `inbox-${id}`;
   let operation;
   // Serializable admission prevents a second intent slipping past an unresolved send.
@@ -58,8 +61,16 @@ export async function sendDurableInboxReply(input: {
         const unresolved = await tx.socialInboxOutbound.findFirst({ where: { conversationId: input.conversationId, OR: [{ state: { in: ["PENDING", "SENDING"] } }, { state: "UNCONFIRMED", reviewedAt: null }] } });
         if (unresolved) throw new InboxSendConflict(unresolved.state === "UNCONFIRMED" ? UNCONFIRMED_REPLY : "A reply is already being sent. Wait for its delivery status before sending another.");
         const now = new Date();
+        if ((input.takeover || input.isAiGenerated) && await tx.socialLeadConversation.findFirst({
+          where: { id: input.conversationId, resolvedAt: { not: null } }, select: { id: true },
+        })) throw new InboxSendConflict("Reopen the conversation before replying.");
         const created = await tx.socialInboxOutbound.create({ data: { id, conversationId: input.conversationId, messageId, requestHash, handoffOffer: !!input.handoffOffer } });
-        await tx.socialLeadMessage.create({ data: { id: messageId, conversationId: input.conversationId, direction: "OUTBOUND", status: "PENDING", text: input.text, platformCreatedAt: now, sentByCreatorId: input.actorId, isAiGenerated: !!input.isAiGenerated } });
+        await tx.socialLeadMessage.create({ data: { id: messageId, conversationId: input.conversationId, direction: "OUTBOUND", status: "PENDING", text: input.text, platformCreatedAt: now, sentByCreatorId: input.actorId, isAiGenerated: !!input.isAiGenerated, ...(input.isFollowUp ? { isFollowUp: true } : {}) } });
+        if (input.takeover && input.actorId) await tx.socialLeadConversation.updateMany({ where: { id: input.conversationId, assignedCreatorId: null }, data: { assignedCreatorId: input.actorId } });
+        if (input.takeover) await tx.inboxFollowUp.updateMany({
+          where: { conversationId: input.conversationId, state: "PENDING" },
+          data: { state: "CANCELLED", reason: "A teammate took over.", processedAt: now },
+        });
         if (input.takeover) await tx.socialLeadConversation.update({ where: { id: input.conversationId }, data: { aiPausedAt: now, aiHandoffOfferedAt: null, aiHandoffOfferMessageId: null, aiHandoffReason: "A team member replied. AI stays paused until explicitly resumed.", aiHandoffAcknowledgedAt: now, aiControlVersion: { increment: 1 } } });
         return created;
       }, { isolationLevel: "Serializable" });
@@ -84,18 +95,38 @@ export async function sendDurableInboxReply(input: {
     attempted = true;
     const providerMessageId = await input.send();
     if (!providerMessageId) throw Error("Provider did not confirm a message ID.");
-    await db.$transaction(async tx => {
+    const confirmed = await db.$transaction(async tx => {
       // An echo may arrive before this transaction. Keep its provider identity once.
       const echo = await tx.socialLeadMessage.findFirst({ where: { conversationId: input.conversationId, providerMessageId } });
       const savedId = echo && echo.id !== messageId ? echo.id : messageId;
       if (savedId !== messageId) await tx.socialLeadMessage.deleteMany({ where: { id: messageId, status: { in: ["PENDING", "FAILED"] } } });
-      await tx.socialLeadMessage.update({ where: { id: savedId }, data: { providerMessageId, status: echo && ["DELIVERED", "READ"].includes(echo.status) ? echo.status : "SENT", sentByCreatorId: input.actorId, isAiGenerated: !!input.isAiGenerated, sendError: null } });
+      await tx.socialLeadMessage.update({ where: { id: savedId }, data: { providerMessageId, status: echo && ["DELIVERED", "READ"].includes(echo.status) ? echo.status : "SENT", sentByCreatorId: input.actorId, isAiGenerated: !!input.isAiGenerated, ...(input.isFollowUp ? { isFollowUp: true } : {}), sendError: null } });
       await tx.socialInboxOutbound.update({ where: { id }, data: { state: "SENT", providerMessageId, messageId: savedId, completedAt: new Date() } });
       if (input.handoffOffer) await tx.socialLeadConversation.updateMany({ where: { id: input.conversationId, aiPausedAt: null, ...(input.expectedControlVersion === undefined ? {} : {aiControlVersion:input.expectedControlVersion}) }, data: { aiHandoffOfferedAt: new Date(), aiHandoffOfferMessageId: savedId } });
       // Do not erase a newer inbound preview or unread count that arrived mid-send.
       await tx.socialLeadConversation.updateMany({ where: { id: input.conversationId, OR: [{ lastMessageAt: null }, { lastMessageAt: { lte: operation.createdAt } }] }, data: { lastMessageAt: operation.createdAt, lastMessagePreview: input.text.slice(0, 500) } });
+      if (input.takeover || input.isAiGenerated) {
+        const cleared = await tx.socialLeadConversation.updateMany({
+          where: { id: input.conversationId, resolvedAt: null, waitingSince: { lte: operation.createdAt } },
+          data: { waitingSince: null, responseStage: -1 },
+        });
+        if (cleared.count && input.takeover) {
+          const next = await tx.socialLeadMessage.findFirst({
+            where: { conversationId: input.conversationId, direction: "INBOUND", platformCreatedAt: { gt: operation.createdAt } },
+            orderBy: { platformCreatedAt: "asc" }, select: { platformCreatedAt: true, conversation: { select: { platform: true } } },
+          });
+          if (next && hasConversationWorkflow(next.conversation.platform)) await startTeamWait(tx, input.conversationId, next.platformCreatedAt);
+        }
+      }
       if (input.takeover) await tx.socialLeadConversation.updateMany({ where: { id: input.conversationId, leadStatus: "NEW" }, data: { leadStatus: "CONTACTED" } });
+      return savedId;
     });
+    if (!input.isFollowUp && !input.handoffOffer && (input.followUpAnchorId || input.takeover)) {
+      await db.$transaction(tx => scheduleFollowUp(tx, {
+        conversationId: input.conversationId, replyMessageId: confirmed, sentAt: new Date(), replyStartedAt: operation.createdAt,
+        text: input.text, human: !!input.takeover, anchorMessageId: input.followUpAnchorId, intent: input.followUpIntent,
+      })).catch(() => console.error("Could not queue an automatic inbox follow-up."));
+    }
   } catch {
     // Includes provider acceptance followed by local persistence failure.
     await db.$transaction(async tx => {

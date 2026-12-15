@@ -1774,7 +1774,7 @@ export default function StartPage() {
                                 aria-label={`Remove ${queuedFile.file.name}`}
                                 className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-xs font-bold text-white opacity-0 transition-opacity group-hover/file:opacity-100"
                               >
-                                ×
+                                <UiSymbol name="close" />
                               </button>
                             </div>
                           );

@@ -176,7 +176,7 @@ function PlanFeatures({ features }: { features: string[] }) {
       {features.length > 2 && (
         <details className="group mt-1">
           <summary className="flex min-h-11 cursor-pointer list-none sm:min-h-9 items-center gap-1.5 font-medium text-[#155FC7] [&::-webkit-details-marker]:hidden">
-            All features <span aria-hidden="true" className="text-[10px] transition-transform group-open:rotate-180">⌄</span>
+            All features <span aria-hidden="true" className="text-[10px] transition-transform group-open:rotate-180"><UiSymbol name="chevronDown" /></span>
           </summary>
           <ul className="space-y-1 border-t border-[#d9e6f5] pt-2">{features.slice(2).map(renderFeature)}</ul>
         </details>

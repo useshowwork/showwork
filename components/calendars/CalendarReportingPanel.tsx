@@ -73,7 +73,7 @@ const dateInput = (date: Date) => date.toISOString().slice(0, 10);
 const number = (value: number | null | undefined) => value == null ? "—" : Intl.NumberFormat(undefined, { maximumFractionDigits: 1, notation: value >= 100000 ? "compact" : "standard" }).format(value);
 
 function renderMetricNote(note: string) {
-  return note.split("→").map((part, index) => <span key={index}>{index > 0 && <><UiSymbol name="right" /><span className="sr-only">to</span></>}{part}</span>);
+  return note.split(/->|\u2192/).map((part, index) => <span key={index}>{index > 0 && <><UiSymbol name="right" /><span className="sr-only">to</span></>}{part}</span>);
 }
 
 function Trend({ metric, followers = false }: { metric: Change; followers?: boolean }) {

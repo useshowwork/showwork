@@ -15,3 +15,10 @@ test('plain captions remain text with punctuation and dates preserved', () => {
   const html = renderToStaticMarkup(React.createElement(IconText, { text: 'New work: 21 October, 50% complete.' }));
   assert.equal(html, 'New work: 21 October, 50% complete.');
 });
+
+test('arrow glyphs and checkmarks render as icons without touching measurement text', () => {
+  const html = renderToStaticMarkup(React.createElement(IconText, { text: 'Set up → Review ↗ Done ✓ · 1920 × 1080' }));
+  assert.equal((html.match(/<svg/g) || []).length, 3);
+  assert.ok(html.includes('1920 × 1080'));
+  assert.doesNotMatch(html, /[→↗✓]/u);
+});

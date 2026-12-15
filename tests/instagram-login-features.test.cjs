@@ -79,7 +79,7 @@ test('direct webhook verifies the Instagram Login secret, resolves one matching 
   const route = load('app/api/webhooks/instagram-login/route.ts', {
     '@/lib/db': { db },
     '@/lib/socialMessaging/ingest': { ingestSocialMessage: async (connection, event) => { received = { connection, event }; return true; } },
-    '@/lib/socialMessaging/dispatchAutoReply': {},
+    '@/lib/socialMessaging/dispatchAutoReply': { dispatchInboxNotifications() {} },
   });
   const body = JSON.stringify({ object: 'instagram', entry: [{ id: '123', messaging: [{ sender: { id: 'sender' }, message: { mid: 'incoming', text: 'Hello' } }] }] });
   const request = key => new NextRequest('https://showwork.example/api/webhooks/instagram-login', {

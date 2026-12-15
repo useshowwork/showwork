@@ -26,6 +26,8 @@ export interface BusinessDocumentData {
 
 type BusinessKnowledgeCardProps = {
   compact?: boolean;
+  inInboxSetup?: boolean;
+  onUploadStateChange?: (uploading: boolean) => void;
   canEdit?: boolean;
   nextSection?: "channels" | "generate";
   hasBrandVoice?: boolean;
@@ -163,6 +165,8 @@ export default function BusinessKnowledgeCard({
   lastResearchedAt,
   documents,
   compact = false,
+  inInboxSetup = false,
+  onUploadStateChange,
   canEdit = true,
   nextSection,
   hasBrandVoice = false,
@@ -324,6 +328,7 @@ if (presignContentType.includes("application/json")) {
     const selectedFiles = Array.from(files);
     if (!selectedFiles.length || uploading || !canEdit) return;
     setUploading(true);
+    onUploadStateChange?.(true);
     setError(null);
     const failures: string[] = [];
     try {
@@ -349,6 +354,7 @@ if (presignContentType.includes("application/json")) {
       if (failures.length) setError(failures.join("\n"));
     } finally {
       setUploading(false);
+      onUploadStateChange?.(false);
       setUploadFile(null);
     }
   };
@@ -437,9 +443,18 @@ if (presignContentType.includes("application/json")) {
   const researched = formatDate(lastResearchedAt);
 
   if (compact) {
-    return <div className="mt-5 border-t border-[#DCE6F3] pt-5">
-      <h4 className="text-base font-medium tracking-tight text-[#26496E]">Teach AI the details.</h4>{indexStatus}
-      <p className="mt-2 text-xs leading-6 text-[#6B83A3]">Add price lists, FAQs, or a business profile. These are the facts your assistant uses.</p>
+    const sources = <>
+      {documentsState.length > 0 && <p className="mt-4 text-xs font-semibold text-[#42658D]">{documentsState.length} source {documentsState.length === 1 ? "document" : "documents"}</p>}
+      {documentsState.length > 0 && <ul className="mt-3 max-h-44 overflow-y-auto divide-y divide-[#DFE7F3]">{documentsState.map(document => <li key={document.id} className="flex min-w-0 items-center gap-3 py-3 text-xs text-[#4D6D94]"><FileText size={16} className="shrink-0" aria-hidden="true" /><span className="truncate" title={document.originalName}>{document.originalName}</span></li>)}</ul>}
+    </>;
+    return <div className={inInboxSetup ? "" : "mt-5 border-t border-[#DCE6F3] pt-5"}>
+      {!inInboxSetup && <><h4 className="text-base font-medium tracking-tight text-[#26496E]">Teach AI the details.</h4>
+        <p className="mt-2 text-xs leading-6 text-[#6B83A3]">Add price lists, FAQs, or a business profile. These are the facts your assistant uses.</p></>}
+      {indexStatus}
+      {inInboxSetup && documentsState.length > 0 && <>
+        {sources}
+        <p className="mt-4 text-sm text-[#51647d]">Need to add more? Upload more documents to give Showwork extra context.</p>
+      </>}
       {!aiActive && <WorkspaceFeatureNotice compact message="Activate your workspace to add business documents." />}
       <button type="button" disabled={uploading || !aiActive || !canEdit} onClick={() => fileInputRef.current?.click()} className="mt-4 flex min-h-24 w-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#9FBDEB] bg-[linear-gradient(135deg,#E8F1FF,#F7FAFF)] px-5 py-6 text-[#285B9E] transition hover:border-[#3478EC] hover:bg-[#E1EDFF] disabled:opacity-50">
         <UploadCloud size={23} strokeWidth={1.5} aria-hidden="true" />
@@ -450,9 +465,8 @@ if (presignContentType.includes("application/json")) {
       {uploadFile && <p role="status" className="mt-3 truncate text-xs text-[#607898]" title={uploadFile.name}>{uploadFile.name}</p>}
       {error && <p role="alert" className="mt-3 whitespace-pre-line rounded-lg bg-red-50 p-3 text-xs leading-5 text-red-700">{error}</p>}
       {businessSummaryState && !error && <p role="status" className="mt-4 flex items-center gap-2 text-xs text-[#287768]"><CheckCircle2 size={15} aria-hidden="true" />Business knowledge ready{updated ? ` · Updated ${updated}` : ""}</p>}
-      {documentsState.length > 0 && <p className="mt-4 text-xs font-semibold text-[#42658D]">{documentsState.length} source {documentsState.length === 1 ? "document" : "documents"}</p>}
-      {documentsState.length > 0 && <ul className="mt-3 max-h-44 overflow-y-auto divide-y divide-[#DFE7F3]">{documentsState.map(document => <li key={document.id} className="flex min-w-0 items-center gap-3 py-3 text-xs text-[#4D6D94]"><FileText size={16} className="shrink-0" aria-hidden="true" /><span className="truncate" title={document.originalName}>{document.originalName}</span></li>)}</ul>}
-      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "knowledge" } }))} className="mt-3 min-h-11 text-xs font-semibold text-[#2866BE]">Review business knowledge →</button>
+      {!inInboxSetup && sources}
+      {!inInboxSetup && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "knowledge" } }))} className="mt-3 min-h-11 text-xs font-semibold text-[#2866BE]">Review business knowledge <UiSymbol name="right" /></button>}
     </div>;
   }
 

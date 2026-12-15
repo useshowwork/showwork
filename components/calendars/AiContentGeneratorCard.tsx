@@ -1,4 +1,5 @@
 "use client";
+import UiSymbol from "@/components/ui/UiSymbol";
 import { trialContentDraftCost } from "@/lib/contentWorkspaceEntitlements";
 import { initialGenerationDates, generationFrequencyError } from "@/lib/content/generationSetup";
 import studioStyles from "./GenerateStudio.module.css";
@@ -356,7 +357,7 @@ const togglePlatform = (platform: string) => {
               <div hidden={wizardStep !== "direction"}><label className={studioStyles.goalField}>Content goal <span className="font-normal text-slate-400">Optional</span><select value={campaignObjective} onChange={e=>setCampaignObjective(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm"><option value="">Use my business knowledge</option>{["Brand Awareness","Engagement","Audience Education","Lead Generation","Product Adoption","Sales / Conversion","Custom Objective"].map(objective=><option key={objective}>{objective}</option>)}</select></label>
               {campaignObjective==="Custom Objective"&&<p className="mt-1 text-xs text-slate-500">Describe your goal in Creative direction.</p>}</div>
               <details ref={advancedRef} hidden={wizardStep !== "options"} open className={studioStyles.channelOptions}>
-                <summary>Channel options <span>{platforms.length > 1 ? "Grouping & timing" : "Select multiple channels to customize"}</span></summary>
+                <summary>Channel options <span>{platforms.length > 1 ? "Grouping & timing" : "Select multiple channels to customize"}</span><span className={studioStyles.summaryIcon}><UiSymbol name="chevronDown" /></span></summary>
                 {platforms.length > 1 && <div className={studioStyles.optionFields}>
                   <label>Content approach<select value={contentStrategy} onChange={event => {
                     const value = event.target.value as typeof contentStrategy;
@@ -652,7 +653,7 @@ const togglePlatform = (platform: string) => {
 
         {hasBusinessSummaryState && <aside className={studioStyles.summary} aria-label="Generation summary">
           <button type="button" className={studioStyles.wizardBack} disabled={generating || stepIndex <= 0} onClick={() => moveStep(wizardSteps[stepIndex-1])}>Back</button>
-          <div className={studioStyles.compactCount} aria-live="polite">{wizardStep === "direction" && expected ? <strong>{expected.ideas} ideas → {expected.drafts} drafts</strong> : <span>{wizardStep === "platforms" ? `${platforms.length} selected` : wizardStep === "schedule" ? "Choose dates and a weekly frequency." : "Choose shared or separate ideas and timing."}</span>}</div>
+          <div className={studioStyles.compactCount} aria-live="polite">{wizardStep === "direction" && expected ? <strong>{expected.ideas} ideas <UiSymbol name="right" /> {expected.drafts} drafts</strong> : <span>{wizardStep === "platforms" ? `${platforms.length} selected` : wizardStep === "schedule" ? "Choose dates and a weekly frequency." : "Choose shared or separate ideas and timing."}</span>}</div>
             <button
               type="button"
               onClick={() => wizardStep === "direction" ? void generate() : moveStep(wizardSteps[stepIndex+1])}

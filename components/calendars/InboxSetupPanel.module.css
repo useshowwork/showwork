@@ -58,3 +58,24 @@
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; gap: 23px; } }
 @media (max-width: 600px) { .header { padding: 20px; gap: 11px; align-items: start; } .headerIcon { display: none; } .headerCopy h3 { font-size: 21px; } .layout { padding: 20px; } .controlCard, .voiceCard, .knowledgeCard { padding: 16px; } .footer { padding: 13px 20px; } .footer > span:last-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { .switch > span, .switch > span::after { transition: none; } }
+
+.controlCard, .voiceCard, .knowledgeCard {
+  box-shadow: 0 6px 20px #193b6c0e, 0 1px 3px #1837630d;
+  transition: border-color .18s, box-shadow .18s;
+}
+.controlCard:hover, .voiceCard:hover, .knowledgeCard:hover,
+.controlCard:focus-within, .voiceCard:focus-within, .knowledgeCard:focus-within {
+  border-color: #bad0ed;
+  box-shadow: 0 9px 26px #193b6c1a, 0 1px 3px #1837630f;
+}
+.controls > .controlCard + .controlCard { margin-top: 16px; }
+.paymentCard { border-color: #c9dbf4; }
+.fieldHelp { color: #506783; font-size: .78rem; line-height: 1.55; }
+.fieldLabel + .fieldHelp { margin-bottom: 8px; }
+.select + .fieldHelp { margin-top: 8px; }
+.select:hover:not(:disabled) { border-color: #8eafdb; }
+.select:focus-visible { outline: 2px solid #337ad6; outline-offset: 2px; }
+.controlCard button:hover:not(:disabled) { filter: brightness(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .controlCard, .voiceCard, .knowledgeCard { transition: none; }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useCallback, useEffect, useState } from "react";
 import CommentAutoReplyToggle from "./CommentAutoReplyToggle";
 
@@ -325,7 +326,7 @@ export default function ReportingComments({
                   aria-hidden="true"
                   className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-50 text-lg text-slate-500 transition group-open:rotate-90"
                 >
-                  ›
+                  <UiSymbol name="chevronRight" />
                 </span>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${platformInfo.badge}`}
@@ -365,7 +366,7 @@ export default function ReportingComments({
                         target="_blank"
                         rel="noreferrer"
                       >
-                        View post <span aria-hidden="true">↗</span>
+                        View post <UiSymbol name="upRight" />
                       </a>
                     )}
                     {report.configured && report.canSync && (

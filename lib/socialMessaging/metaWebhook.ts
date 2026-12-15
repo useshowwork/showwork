@@ -7,7 +7,7 @@ import { hasMetaCommentAccess } from "@/lib/metaCommentScopes";
 import { db } from "@/lib/db";
 import { getFacebookMessengerProfile, getInstagramMessagingProfile, metaWebhookPlatform } from "@/lib/socialMessaging/meta";
 import { ingestSocialMessage } from "@/lib/socialMessaging/ingest";
-import { dispatchSocialInboxAutoReply } from "@/lib/socialMessaging/dispatchAutoReply";
+import { dispatchInboxNotifications, dispatchSocialInboxAutoReply } from "@/lib/socialMessaging/dispatchAutoReply";
 
 function validSignature(rawBody: string, signature: string | null, secret: string | undefined) {
   if (!secret || !signature?.startsWith("sha256=")) return false;
@@ -47,7 +47,7 @@ export async function ingestMetaMessagingWebhook(req: NextRequest, direct = fals
         sender?: { id?: string; name?: string; username?: string };
         recipient?: { id?: string };
         timestamp?: number;
-        message?: { mid?: string; text?: string; is_echo?: boolean; attachments?: Array<{ type?: string }> };
+        message?: { mid?: string; text?: string; is_echo?: boolean; app_id?: string | number; attachments?: Array<{ type?: string }> };
       }>;
     }>;
   };
@@ -159,11 +159,12 @@ export async function ingestMetaMessagingWebhook(req: NextRequest, direct = fals
         conversationId: senderId, messageId: providerMessageId, participantId: senderId,
         ...(participantName ? { name: participantName } : {}),
         ...(participantUsername ? { username: participantUsername } : {}),
-        text, createdAt: messageAt, outbound: isEcho,
+        text, createdAt: messageAt, outbound: isEcho, externalEcho: isEcho && !event.message?.app_id,
         autoReplyEligible: !isEcho && !!event.message?.text?.trim() && settings.aiAutoReplyEnabled,
       });
       if (inserted) importedMessageCount += 1;
       else duplicateMessageCount += 1;
+      if (inserted && !isEcho && !settings.aiAutoReplyEnabled) dispatchInboxNotifications();
       if (inserted && !isEcho && settings.aiAutoReplyEnabled) {
         await dispatchSocialInboxAutoReply(
           (await db.socialLeadMessage.findUniqueOrThrow({

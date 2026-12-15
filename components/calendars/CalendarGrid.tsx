@@ -730,7 +730,7 @@ function AddPostPanel({
   }, []);
 
   // Uploads every pending file onto one already-created post — same
-  // presign → PUT → complete flow used from the post's own detail
+  // presign -> PUT -> complete flow used from the post's own detail
   // panel.
   // Uploads every pending file to ONE source post.
   // The resulting assets can then be attached to the other
@@ -1212,7 +1212,7 @@ function AddPostPanel({
                 color: t.textMuted,
               }}
             >
-              ×
+              <UiSymbol name="close" />
             </button>
           </div>
         </div>
@@ -2190,7 +2190,7 @@ function AddPostPanel({
                           "
                           aria-label="Remove file"
                         >
-                          ×
+                          <UiSymbol name="close" />
                         </button>
                       </div>
                     );
@@ -2471,7 +2471,7 @@ function AddPostPanel({
                         </span>
 
                         <span className="hidden sm:block">
-                          ×
+                          <UiSymbol name="close" />
                         </span>
                       </button>
                     </div>
@@ -3224,7 +3224,7 @@ caption: draftDetails.caption,
                   >
                     {`${platformMeta.label} post`}
                   </h2>
-                  <span role="status" className={reviewStyles.headerSave}>{reviewSaving || briefState.busy || savingDetails ? "Saving…" : briefState.dirty || editingDetails ? "Unsaved changes" : "Saved ✓"}</span>
+                  <span role="status" className={reviewStyles.headerSave}>{reviewSaving || briefState.busy || savingDetails ? "Saving…" : briefState.dirty || editingDetails ? "Unsaved changes" : <>Saved <UiSymbol name="check" /></>}</span>
 
                   {post.postType && (
                     <span
@@ -3327,10 +3327,10 @@ caption: draftDetails.caption,
               {(detailTab === "content" || detailTab === "brief") && <button type="button" className={reviewStyles.feedbackButton} disabled={briefState.dirty || briefState.busy || editingDetails} onClick={() => setDetailTab("internal")}><MessageSquare size={16} aria-hidden="true"/><span>Feedback</span></button>}
               {editingDetails ? <button type="button" onClick={saveDetails} disabled={savingDetails} className={reviewStyles.next}>{savingDetails ? "Saving…" : "Save changes"}</button>
                 : briefState.dirty ? <button type="button" disabled={briefState.busy} onClick={() => briefSave.current?.()} className={reviewStyles.next}>Save changes</button>
-                : (detailTab === "content" || detailTab === "brief") ? <button type="button" disabled={briefState.busy || reviewSaving} onClick={() => setDetailTab("internal")} className={reviewStyles.next}>Continue to review<span aria-hidden="true">→</span></button>
+                : (detailTab === "content" || detailTab === "brief") ? <button type="button" disabled={briefState.busy || reviewSaving} onClick={() => setDetailTab("internal")} className={reviewStyles.next}>Continue to review<UiSymbol name="right" /></button>
                 : detailTab === "internal" && canInternalReview && !internallyApproved && !isApproved ? <button type="button" disabled={reviewSaving} onClick={() => setConfirmApproval(true)} className={reviewStyles.next}>{reviewSaving ? "Saving…" : "Approve for client review"}</button>
-                : detailTab === "internal" ? <button type="button" disabled={!internallyApproved} onClick={() => setDetailTab("client")} className={reviewStyles.next}>Client approval<span aria-hidden="true">→</span></button>
-                : detailTab === "client" ? <button type="button" disabled={!isApproved} onClick={() => setDetailTab("publishing")} className={reviewStyles.next}>Publishing<span aria-hidden="true">→</span></button>
+                : detailTab === "internal" ? <button type="button" disabled={!internallyApproved} onClick={() => setDetailTab("client")} className={reviewStyles.next}>Client approval<UiSymbol name="right" /></button>
+                : detailTab === "client" ? <button type="button" disabled={!isApproved} onClick={() => setDetailTab("publishing")} className={reviewStyles.next}>Publishing<UiSymbol name="right" /></button>
                 : null}
             </div>
             </div>
@@ -3480,7 +3480,7 @@ caption: draftDetails.caption,
                       "
                       aria-label="Remove this file"
                     >
-                      ×
+                      <UiSymbol name="close" />
                     </button>
 
                     {post.assets.length > 1 && (
@@ -4606,7 +4606,7 @@ caption: draftDetails.caption,
                 <h3 id="team-review-heading">{internallyApproved ? "Ready for client approval" : post.internalReviewStatus === "NEEDS_CHANGES" ? "Changes requested" : "Final team check"}</h3>
                 <p>{internallyApproved ? "Your team has approved this post." : "Review the creative, caption and schedule."}</p>
               </div>
-              <button type="button" onClick={() => setDetailTab("content")} className={reviewStyles.checkPost}>Check the post<span aria-hidden="true">↗</span></button>
+              <button type="button" onClick={() => setDetailTab("content")} className={reviewStyles.checkPost}>Check the post<UiSymbol name="upRight" /></button>
             </section>
             <aside className={reviewStyles.importantNote} aria-label="Important approval information">
               <span className={reviewStyles.importantIcon} aria-hidden="true">!</span>
@@ -5519,7 +5519,7 @@ export default function CalendarGrid({
                   color: t.textMuted,
                 }}
               >
-                ×
+                <UiSymbol name="close" />
               </button>
             )}
           </div>

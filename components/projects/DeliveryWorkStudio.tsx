@@ -1,6 +1,7 @@
 "use client";
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, FolderOpen, MessageSquare, Search } from 'lucide-react';
+import UiSymbol from "@/components/ui/UiSymbol";
 import styles from './DeliveryWorkStudio.module.css';
 type Status='all'|'PENDING'|'NEEDS_REVISION'|'APPROVED';
 type Section={id:string;name:string;count:number;pending:number;revisions:number;approved:number};
@@ -25,6 +26,6 @@ export default function DeliveryWorkStudio({sections,uploadAction,children,relea
        {active&&matches===0&&<div className={styles.noMatches}><FolderOpen size={24}/><h4>{filter==='all'?'This section is ready for your files.':'No files with this status in this section.'}</h4><p>{filter==='all'?'Use the section’s upload control to add your first files.':'Choose another section or view all files.'}</p>{filter!=='all'&&<button type="button" onClick={()=>setFilter('all')}>View all files</button>}</div>}
      </div>
    </div>}
-   <details className={styles.release}><summary>Delivery & download access<span>Manage final file release</span></summary><div>{releasePanel}</div></details>
+   <details className={styles.release}><summary>Delivery & download access<span>Manage final file release</span><span className={styles.summaryIcon}><UiSymbol name="chevronDown" /></span></summary><div>{releasePanel}</div></details>
  </div>;
 }

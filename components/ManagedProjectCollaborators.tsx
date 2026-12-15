@@ -1,5 +1,6 @@
 "use client";
 
+import UiSymbol from "@/components/ui/UiSymbol";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
@@ -270,7 +271,7 @@ export default function ManagedProjectCollaborators({
                     className="flex h-4 w-4 items-center justify-center rounded-full text-white/50 hover:bg-white/10 hover:text-white"
                     aria-label={`Remove ${s.label}`}
                   >
-                    ×
+                    <UiSymbol name="close" />
                   </button>
                 </span>
               ))}
