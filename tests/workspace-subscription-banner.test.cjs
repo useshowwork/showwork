@@ -10,7 +10,8 @@ function load(file, dependencies = {}) {
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
-  new Function('require', 'module', 'exports', code)(name => name in dependencies ? dependencies[name] : require(name), mod, mod.exports);
+  const alias = name => require('./helpers/load-typescript.cjs').load(name.slice(2) + (fs.existsSync(name.slice(2)+'.ts') ? '.ts' : '.tsx'));
+  new Function('require', 'module', 'exports', code)(name => name==='@/components/ui/UiSymbol' ? alias(name) : name in dependencies ? dependencies[name] : require(name), mod, mod.exports);
   return mod.exports;
 }
 const plans = load('lib/contentWorkspaceEntitlements.ts');
@@ -40,7 +41,7 @@ test('unpaid trials still show their subscription action', () => {
 
 test('paid subscribers keep Agency trial access visible until their original deadline', () => {
   const html = renderToStaticMarkup(React.createElement(Banner, { ...props, billingStatus: 'ACTIVE' }));
-  assert.match(html, /full Agency access/);
+  assert.match(html, /additional Agency features until/);
   assert.match(html, /Studio subscription active/);
   assert.doesNotMatch(html, /Free trial|Subscribe now|Continue without interruption|Billing cycle/);
 });
@@ -61,6 +62,6 @@ test('workspace trial notice identifies paid subscriptions and the original dead
   assert.doesNotMatch(paid, /Your selected plan applies|available for 7 days/);
   assert.equal(renderToStaticMarkup(React.createElement(Notice, { trial: true, paidPlan: 'UNLIMITED', trialEndsAt })), '');
   const unpaid = renderToStaticMarkup(React.createElement(Notice, { trial: true, trialEndsAt }));
-  assert.match(unpaid, /Agency trial access/);
+  assert.match(unpaid, /Free trial · Try one workspace with 10 shared AI credits/);
   assert.match(unpaid, /2099/);
 });

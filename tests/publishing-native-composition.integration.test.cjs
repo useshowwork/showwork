@@ -19,6 +19,7 @@ test('native canonical worker composition uses only injected mock HTTP and exact
    const creation=pathname.endsWith('/media_publish')||pathname.endsWith('/feed')||pathname==='/rest/posts'||pathname==='/2/tweets'||pathname.endsWith('/content/init/');
    if(creation){if(platform==='X')assert.equal(init.headers.Authorization,'Bearer synthetic-refreshed');creates++;assert.equal((await h.q('SELECT count(*)::integer n FROM "PublishingProviderInvocation"')).rows[0].n,1);assert.equal((await h.q(`SELECT count(*)::integer n FROM "PublishingSendCapability" WHERE state='CONSUMED'`)).rows[0].n,1);}
    if(pathname.endsWith('/status/fetch/'))return Response.json({data:{status:'PUBLISH_COMPLETE',publicaly_available_post_id:['published-one']}});
+   if(new URL(url).searchParams.get('fields')==='status_code'){assert.equal(init.method,'GET');return Response.json({status_code:'FINISHED'});}
    if(init.method==='GET')return Response.json({id:'remote-one',permalink:'https://www.instagram.com/p/synthetic'});
    return Response.json({id:creation?'remote-one':'container-one',lifecycleState:'PUBLISHED',data:{id:'remote-one',publish_id:'operation-one'}},{status:200,headers:{'x-restli-id':'remote-one'}});
   };

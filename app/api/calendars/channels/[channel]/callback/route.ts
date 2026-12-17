@@ -1,3 +1,4 @@
+import { channelReturnOrigin } from "@/lib/channelOAuthRedirect";
 import { MetaDiscoveryError } from "@/lib/metaPageDiscovery";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
@@ -66,14 +67,14 @@ export async function GET(
   const fallback = `/dashboard/calendars?view=channels&${channel}Error=missing_state`;
 
   if (!calendarId) {
-    return NextResponse.redirect(`${appUrl()}${fallback}`);
+    return NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${fallback}`);
   }
 
   const callbackPath = `/api/calendars/channels/${channel}/callback`;
   const settingsPath = `/dashboard/calendars/${calendarId}?view=channels`;
 
   const makeRedirect = (url: string) => {
-    const response = NextResponse.redirect(`${appUrl()}${url}`);
+    const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${url}`);
 
     response.cookies.set(stateCookieName, "", {
       ...channelOAuthCookieOptions(channel, 0),
@@ -172,7 +173,7 @@ export async function GET(
       });
 
       const response = NextResponse.redirect(
-        `${appUrl()}/dashboard/calendars/${calendarId}/facebook/select-page`,
+        `${channelReturnOrigin(req, appUrl())}/dashboard/calendars/${calendarId}/facebook/select-page`,
       );
 
       // OAuth state has now been consumed.

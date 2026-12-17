@@ -15,8 +15,9 @@ const account = (plan) => ({
   compedUntil: null,
 });
 
-for (const plan of ["ENGAGE", "CREATOR"])
-  test(`${plan} first business starts exactly three days of free access without Paystack`, async () => {
+for (const requested of ["ENGAGE", "CREATOR", undefined])
+  test(`${requested ?? "Four fields only"} first business starts exactly three days of free access without Paystack`, async () => {
+    const plan = requested ?? "CREATOR";
     const owner = account(null);
     let count = 0;
     const db = {
@@ -37,7 +38,8 @@ for (const plan of ["ENGAGE", "CREATOR"])
       contentWorkspaceUsage: {
         upsert: async () => assert.fail("Workspace creation must work before the trial AI credit migration"),
       },
-      $queryRaw: async () => [],
+      $queryRaw: async (sql) => sql[0].includes("INSERT INTO intelligence.business") ? [{id:"profile"}] : [],
+      $executeRaw: async (sql,calendar,business) => {assert.match(sql[0],/intelligence.binding/);assert.equal(calendar,"business");assert.equal(business,"profile")},
     };
     db.$transaction = async (fn) => fn(db);
     const route = load("app/api/calendars/route.ts", {
@@ -51,9 +53,11 @@ for (const plan of ["ENGAGE", "CREATOR"])
           assert.fail("A free trial must never initialize a payment"),
       },
     });
+    const missing = await route.POST({json:async()=>({plan,clientName:"Trial business"})});
+    assert.equal(missing.status,400);assert.equal(owner.contentWorkspaceTrialUsedAt,null);
     const before = Date.now();
     const response = await route.POST({
-      json: async () => ({ plan, clientName: "Trial business" }),
+      json: async () => ({ ...(requested ? {plan: requested} : {}), clientName: "Trial business",classification:{industry:"62",country:"NG",city:"Lagos"} }),
     });
     const body = await response.json();
     assert.equal(response.status, 200);
@@ -78,7 +82,7 @@ for (const plan of ["ENGAGE", "CREATOR"])
       );
     }
     const again = await route.POST({
-      json: async () => ({ plan, clientName: "Second business" }),
+      json: async () => ({ plan, clientName: "Second business",classification:{industry:"62",country:"NG",city:"Lagos"} }),
     });
     assert.equal(again.status, 403);
     assert.equal(count, 1);
@@ -92,7 +96,7 @@ for (const plan of ["ENGAGE", "CREATOR"])
     // Deleting the business must not give another trial.
     count = 0;
     const expired = await route.POST({
-      json: async () => ({ plan, clientName: "Restart attempt" }),
+      json: async () => ({ plan, clientName: "Restart attempt",classification:{industry:"62",country:"NG",city:"Lagos"} }),
     });
     assert.equal(expired.status, 403);
     assert.ok(owner.contentWorkspaceTrialUsedAt);

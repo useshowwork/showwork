@@ -1,4 +1,5 @@
-import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
+import { channelReturnOrigin } from "../channelOAuthRedirect";
+import { canPreviewWorkspaceComments } from "./commentPreview";
 import { MetaDiscoveryError } from "../metaPageDiscovery";
 import { linkedInCapabilities } from "@/lib/linkedin/capabilities";
 /** Existing signed OAuth/selection services, joined to canonical account actions. */
@@ -75,7 +76,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
   }
   if(path.endsWith('/instagram/connect/route.ts')){
    await deps.database.transaction(tx=>validation.validateWorkspacePermission(tx,{actor:creator.id,calendarId:params.id,permission:'channels.manage'}));
-   const state=createChannelOAuthState('instagram',params.id),response=NextResponse.redirect(buildInstagramAuthUrl({redirectUri:appUrl()+'/api/calendars/instagram/callback',state:state.state,creatorId:creator.id,commentPreview:await canPreviewWorkspaceComments(params.id,creator.id)}));response.cookies.set(state.cookieName,state.nonce,channelOAuthCookieOptions('instagram',state.maxAge));return response;
+   const state=createChannelOAuthState('instagram',params.id),response=NextResponse.redirect(buildInstagramAuthUrl({redirectUri:appUrl()+'/api/calendars/instagram/callback',state:state.state,creatorId:creator.id,commentPreview:await canPreviewWorkspaceComments(deps.database,params.id,creator.id)}));response.cookies.set(state.cookieName,state.nonce,channelOAuthCookieOptions('instagram',state.maxAge));return response;
   }
   if(path==='app/api/calendars/instagram/callback/route.ts'||path==='app/api/calendars/tiktok/callback/route.ts'){
    const channel=path.includes('/instagram/')?'instagram':'tiktok',state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value),code=request.nextUrl.searchParams.get('code');
@@ -93,7 +94,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
      const binding=await deps.database.transaction(async tx=>(await tx.query(`SELECT "currentVersion" FROM "PublishingAccountBinding" WHERE "calendarId"=$1 AND platform='TIKTOK'`,[calendarId])).rows[0]);
      const tokens=await bounded(()=>services.tiktokExchange(code,tikTokRedirectUri(),verifier));if(!tokens.scope.split(/[\s,]+/).includes('video.publish'))throw Error('TIKTOK_PERMISSION_REQUIRED');
      const profile=await bounded(()=>services.tiktokProfile(tokens.access_token));
-     const response=tikTokSelectionRedirect(new URL(appUrl()+`/dashboard/calendars/${calendarId}?view=channels`,request.nextUrl),{
+     const response=tikTokSelectionRedirect(new URL(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}?view=channels`,request.nextUrl),{
       ...profile,calendarId,actorId:creator.id,accountId:tokens.open_id,accessToken:tokens.access_token,refreshToken:tokens.refresh_token,
       accessExpiresAt:Date.now()+tokens.expires_in*1000,refreshExpiresAt:Date.now()+tokens.refresh_expires_in*1000,scopes:tokens.scope,connectionVersion:binding?.currentVersion??0,
      });
@@ -117,7 +118,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
     }
    }
    const awaitingSelection=channel==='instagram'&&await deps.database.transaction(async tx=>(await tx.query(`SELECT 1 FROM "PublishingApplicationOperation" WHERE "operationId"=$1`,[operationId+'-selection'])).rows.length>0);
-   const response=NextResponse.redirect(appUrl()+(awaitingSelection?`/dashboard/calendars/${calendarId}/instagram/select-account`:`/dashboard/calendars/${calendarId}?view=channels&${channel}Connected=true`));if(awaitingSelection)response.cookies.set('showwork_instagram_account_selection',operationId+'-selection',facebookPageSelectionCookieOptions(600));response.cookies.set(`showwork_${channel}_oauth_state`,'',channelOAuthCookieOptions(channel,0));if(channel==='tiktok')response.cookies.set(TIKTOK_PKCE_COOKIE,'',channelOAuthCookieOptions('tiktok',0));return response;
+   const response=NextResponse.redirect(channelReturnOrigin(request, appUrl())+(awaitingSelection?`/dashboard/calendars/${calendarId}/instagram/select-account`:`/dashboard/calendars/${calendarId}?view=channels&${channel}Connected=true`));if(awaitingSelection)response.cookies.set('showwork_instagram_account_selection',operationId+'-selection',facebookPageSelectionCookieOptions(600));response.cookies.set(`showwork_${channel}_oauth_state`,'',channelOAuthCookieOptions(channel,0));if(channel==='tiktok')response.cookies.set(TIKTOK_PKCE_COOKIE,'',channelOAuthCookieOptions('tiktok',0));return response;
   }
   if(path.includes('/select-page/')){
    const selection=verifyFacebookPageSelection(request.cookies.get(facebookPageSelectionCookieName())?.value);
@@ -126,12 +127,12 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    if(!page)return NextResponse.json({error:'Select a verified Page.'},{status:400});
    const operationId=policyHash({selection:request.cookies.get(facebookPageSelectionCookieName())?.value,pageId,actor:creator.id});
    await deps.actions.bindVerifiedAccount({operationId,actor:creator.id,calendarId:selection.calendarId,platform:'FACEBOOK',evidence:{connectionId:policyHash({calendarId:selection.calendarId,platform:'FACEBOOK',account:page.id}).slice(0,40),platform:'FACEBOOK',providerAccountId:page.id,accountName:page.name,accessToken:page.accessToken,tokenScopes:selection.grantedPermissions.join(','),metaAuthorization:selection.metaAuthorization,expiresAt:selection.userTokenExpiresAt?new Date(selection.userTokenExpiresAt):null}});
-   const response=NextResponse.redirect(appUrl()+`/dashboard/calendars/${selection.calendarId}?view=channels&facebookConnected=true`,303);response.cookies.set(facebookPageSelectionCookieName(),'',facebookPageSelectionCookieOptions(0));return response;
+   const response=NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${selection.calendarId}?view=channels&facebookConnected=true`,303);response.cookies.set(facebookPageSelectionCookieName(),'',facebookPageSelectionCookieOptions(0));return response;
   }
   const channel=params.channel as PublishingChannel;if(!['facebook','linkedin','x'].includes(channel))return NextResponse.json({error:'Unknown publishing channel.'},{status:404});
   const state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value);
   if(!calendarId)return NextResponse.json({error:'The OAuth state expired. Reconnect.'},{status:409});
-  const code=request.nextUrl.searchParams.get('code');if(!code||request.nextUrl.searchParams.get('error'))return NextResponse.redirect(appUrl()+`/dashboard/calendars/${calendarId}?view=channels&${channel}Error=denied`);
+  const code=request.nextUrl.searchParams.get('code');if(!code||request.nextUrl.searchParams.get('error'))return NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}?view=channels&${channel}Error=denied`);
   const operationId=policyHash({channel,state,actor:creator.id}),hash=policyHash({channel,calendarId,code});
   const reserved=await deps.database.transaction(async tx=>{
    await validation.lockForPolicyChange(tx);await validation.validateWorkspacePermission(tx,{actor:creator.id,calendarId,permission:'channels.manage'});
@@ -140,7 +141,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    await tx.query(`INSERT INTO "PublishingApplicationOperation"("operationId",actor,"requestHash",result) VALUES($1,$2,$3,$4)`,[operationId+'-oauth',creator.id,hash,{exchangeReserved:true}]);return true;
   });
   const clear=(response:NextResponse)=>{response.cookies.set(`showwork_${channel}_oauth_state`,'',channelOAuthCookieOptions(channel,0));if(channel==='x')response.cookies.set(xPkceCookieName(),'',{...channelOAuthCookieOptions(channel,0),path:'/api/calendars/channels/x/callback'});return response;};
-  if(!reserved)return clear(NextResponse.redirect(appUrl()+`/dashboard/calendars/${calendarId}?view=channels&${channel}Connected=true`));
+  if(!reserved)return clear(NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}?view=channels&${channel}Connected=true`));
   const tokens=await bounded(()=>services.exchange({channel,code,redirectUri:appUrl()+`/api/calendars/channels/${channel}/callback`,codeVerifier:channel==='x'?request.cookies.get(xPkceCookieName())?.value:undefined}));
   if(!tokens.access_token)throw Error('OAUTH_TOKEN_REQUIRED');
   if(channel==='facebook'){
@@ -149,7 +150,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    const long=await bounded(()=>services.facebookLong(tokens.access_token)),pages=await bounded(()=>services.facebookPages(long.access_token,pageHints)),permissions=await bounded(()=>services.facebookPermissions(long.access_token));
    if(!pages.length)throw new MetaDiscoveryError('META_NO_ACCESSIBLE_PAGES','Meta returned no eligible Facebook Pages for this authorization. Check the authorizing profile’s assigned Page access and selected assets, then reconnect.',pages.diagnostics);
    const selection=createFacebookPageSelection({calendarId,pages:pages.map(p=>({id:p.id,name:p.name,accessToken:p.access_token})),grantedPermissions:permissions,diagnostics:pages.diagnostics,metaAuthorization:pages.metaAuthorization,userTokenExpiresAt:expires(long.expires_in)?.getTime()??null});
-   const response=clear(NextResponse.redirect(appUrl()+`/dashboard/calendars/${calendarId}/facebook/select-page`));response.cookies.set(selection.cookieName,selection.value,facebookPageSelectionCookieOptions(selection.maxAge));return response;
+   const response=clear(NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}/facebook/select-page`));response.cookies.set(selection.cookieName,selection.value,facebookPageSelectionCookieOptions(selection.maxAge));return response;
   }
   const member=channel==='x'?await bounded(()=>services.xMember(tokens.access_token)):await bounded(()=>services.linkedinMember(tokens.access_token));
   let providerAccountId=channel==='x'?(member as Awaited<ReturnType<typeof getXMember>>).id:(member as Awaited<ReturnType<typeof getLinkedInMember>>).sub;
@@ -158,6 +159,6 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
   if(channel==='linkedin'&&existing?.providerAccountId.startsWith('urn:li:organization:')){const old=await deps.database.transaction(async tx=>(await tx.query(`SELECT s.* FROM "PublishingAccountVersion" v JOIN "SocialConnection" s ON s.id=v."connectionId" WHERE v."providerAccountId"=$1 AND s."calendarId"=$2 ORDER BY v.version DESC LIMIT 1`,[existing.providerAccountId,calendarId])).rows[0]);const pages=await bounded(()=>services.linkedinPages({...old,accessToken:tokens.access_token,tokenScopes:tokens.scope??old.tokenScopes} as SocialConnection));if(!pages.some(p=>p.id===existing.providerAccountId))throw Error('LINKEDIN_ORGANIZATION_SELECTION_REQUIRED');providerAccountId=existing.providerAccountId;}
   const platform=channel==='x'?'X':'LINKEDIN';
   await deps.actions.bindVerifiedAccount({operationId,actor:creator.id,calendarId,platform,evidence:{connectionId:policyHash({calendarId,platform,providerAccountId}).slice(0,40),platform,providerAccountId,accessToken:tokens.access_token,expiresAt:expires(tokens.expires_in),refreshToken:tokens.refresh_token,refreshTokenExpiresAt:expires(tokens.refresh_token_expires_in)??undefined,tokenScopes:tokens.scope??'',accountName:'name'in member?member.name:undefined,username:'username'in member?member.username:undefined,...(channel==='linkedin'?{linkedinMemberId:(member as Awaited<ReturnType<typeof getLinkedInMember>>).sub}:{})}});
-  return clear(NextResponse.redirect(appUrl()+`/dashboard/calendars/${calendarId}?view=channels&${channel}Connected=true`));
+  return clear(NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}?view=channels&${channel}Connected=true`));
  };
 }

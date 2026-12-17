@@ -31,10 +31,10 @@ test('auxiliary refresh preserves identity, returns no capability, and rejects r
 test('business-document deletion retains native authorization scope and delegates cleanup',async()=>{
  const boundary=load('lib/publishing/applicationBoundary.ts');const entry='app/api/calendars/[id]/business-documents/[documentId]/route.ts#DELETE@14';
  const removed=[],data={id:'doc',calendarId:'calendar',fileKey:'calendars/calendar/business-documents/one',sizeBytes:5n,calendar:{managerId:'owner'}};
- const db={socialCalendar:{update:async({data})=>{assert.equal(data.aiBusinessSummary,null);assert.equal(data.aiBusinessSummarySourceHash,null);}},calendarBusinessDocument:{findUnique:async()=>data,delete:async()=>removed.push('row')},contentWorkspaceUsage:{updateMany:async()=>({count:1})},$transaction:async fn=>fn(db)};
- const route=load('app/api/calendars/[id]/business-documents/[documentId]/route.ts',{'@/lib/auth':{getCurrentCreator:async()=>({id:'owner'})},'@/lib/db':{db},'@/lib/calendarPermissions':{hasCalendarPermission:async()=>true},'@/lib/r2':{deleteObject:async key=>removed.push(key)}});
+ const db={$queryRaw:async()=>[], $executeRaw:async (q,...v)=>{if(q.join('').includes('INSERT INTO "WorkspaceStorageCleanup"'))removed.push(JSON.parse(v[0])[0].fileKey);return 1;},socialCalendar:{findUnique:async()=>({managerId:'owner'}),update:async({data})=>{assert.equal(data.aiBusinessSummary,null);assert.equal(data.aiBusinessSummarySourceHash,null);}},calendarBusinessDocument:{findFirst:async()=>data,findUnique:async()=>data,delete:async()=>removed.push('row')},contentWorkspaceUsage:{updateMany:async()=>({count:1})},$transaction:async fn=>fn(db)};
+ const route=load('app/api/calendars/[id]/business-documents/[documentId]/route.ts',{'@/lib/auth':{getCurrentCreator:async()=>({id:'owner'})},'@/lib/db':{db},'@/lib/calendarPermissions':{hasCalendarPermission:async()=>true},'@/lib/r2':{deleteObject:async()=>assert.fail('no synchronous storage deletion')}});
  const uninstall=boundary.installDisabledPublishingApplication({host:'NEXT',publishingEnabled:false,invoke:async()=>{throw Error('RECURSIVE_ROUTE');}});
- try{const result=await boundary.runNativePublishingPolicy(entry,()=>route.DELETE(new Request('https://synthetic.invalid'),{params:Promise.resolve({id:'calendar',documentId:'doc'})}));assert.equal(result.status,200);assert.deepEqual(removed,[data.fileKey,'row']);}finally{uninstall();}
+ try{const result=await boundary.runNativePublishingPolicy(entry,()=>route.DELETE(new Request('https://synthetic.invalid'),{params:Promise.resolve({id:'calendar',documentId:'doc'})}));assert.equal(result.status,200);assert.deepEqual(removed,['row',data.fileKey]);}finally{uninstall();}
 });
 test('late reporting success or failure cannot reconnect a disconnected account',async()=>{
  for(const fail of [false,true]){
@@ -47,7 +47,9 @@ test('late reporting success or failure cannot reconnect a disconnected account'
 test('legacy upsert callers divert to canonical routes or retired factories; intended Netlify tree excludes both publishers',()=>{
  const fs=require('node:fs');
  for(const file of ['app/api/calendars/channels/[channel]/callback/route.ts','app/api/calendars/instagram/callback/route.ts','app/api/calendars/tiktok/callback/route.ts','app/api/calendars/[id]/channels/facebook/select-page/route.ts','app/api/calendars/[id]/channels/linkedin/pages/route.ts']){
-  const source=fs.readFileSync(file,'utf8');assert.ok(source.indexOf('/* canonical-integration-boundary */')<source.indexOf('await upsertSocialConnection('),file);assert.match(source,/return (?:await )?invokePublishingEntrypoint/);
+  const source=fs.readFileSync(file,'utf8');const boundary=source.indexOf('/* canonical-integration-boundary */');
+  const firstIO=source.search(/await (?:upsertSocialConnection|exchangeCodeForToken|exchangeCodeForTikTokTokens|exchangeChannelCode)\(/);
+  assert.ok(boundary>=0 && firstIO>boundary,file);assert.match(source,/return (?:await )?invokePublishingEntrypoint/);
  }
  for(const file of ['lib/publishing/worker.ts','lib/publishing/platformIntegration.ts','lib/tiktokPublishing.ts'])assert.match(fs.readFileSync(file,'utf8'),/assertLegacyFactoryNotRetired|assertLegacyPublishingAllowed/);
  assert.equal(fs.readFileSync('netlify.toml','utf8').includes('directory = "netlify/functions'), false);

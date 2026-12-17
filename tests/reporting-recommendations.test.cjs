@@ -74,7 +74,7 @@ function browser(blocked = false) {
   const events = new EventTarget(), storage = new Map(), timers = [];
   global.CustomEvent = class extends Event { constructor(name, options) { super(name); this.detail = options?.detail; } };
   global.requestAnimationFrame = fn => fn();
-  global.document = { visibilityState: "visible" };
+  global.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
   global.window = Object.assign(events, {
     sessionStorage: { getItem: key => { if (blocked) throw Error('blocked'); return storage.get(key) ?? null; }, setItem: (key, value) => { if (blocked) throw Error('blocked'); storage.set(key, value); }, removeItem: key => { if (blocked) throw Error('blocked'); storage.delete(key); } },
     setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => {},

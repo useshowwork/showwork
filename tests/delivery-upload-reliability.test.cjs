@@ -41,7 +41,7 @@ test('locked delivery contains no original URLs, reviewer data, or private metad
  const element=await page.default({params:Promise.resolve({slug:'client'})});
  assert.equal(element.props.initiallyUnlocked,false);assert.deepEqual(element.props.media,[]);assert.deepEqual(element.props.sections,[]);
  assert.equal(element.props.managedProject,null);assert.equal(JSON.stringify(element.props).includes('private.jpg'),false);
- const metadata=await page.generateMetadata({params:Promise.resolve({slug:'client'})});assert.equal(metadata.openGraph.images[0].url,'/images/shwk.jpg');
+ const metadata=await page.generateMetadata({params:Promise.resolve({slug:'client'})});assert.equal(metadata.openGraph.images[0].url,'/images/bans.webp');
 });
 test('download authorization and payment checks precede signed-link issuance',async()=>{
  for(const [access,status,payment] of [[null,403,'PAID'],[{email:'viewer'},402,'DELIVERED'],[{email:'viewer'},200,'PAID']]){

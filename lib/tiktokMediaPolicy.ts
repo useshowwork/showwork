@@ -35,10 +35,19 @@ export async function convertTikTokImage(input: Buffer): Promise<Buffer> {
   const rotated = (metadata.orientation || 1) >= 5;
   const width = rotated ? metadata.height : metadata.width;
   const height = rotated ? metadata.width : metadata.height;
+  // Keep clean, compliant JPEG pixels intact. Fall back to the existing
+  // orientation/metadata stripping path for application markers or comments.
+  if (metadata.format === "jpeg" && metadata.space === "srgb" && width && height &&
+      Math.max(width,height)<=1920 && Math.min(width,height)<=1080 && input.length<=20*1024**2 &&
+      !metadata.hasProfile && !metadata.orientation && input.indexOf(Buffer.from([255,217]))===input.length-2 &&
+      !/\xff[\xe0-\xef\xfe]/.test(input.toString("latin1"))) {
+    await image.clone().raw().toBuffer();
+    return input;
+  }
   const landscape = (width || 0) > (height || 0);
   return image.rotate().flatten({ background: "#ffffff" })
     .resize({ width: landscape ? 1920 : 1080, height: landscape ? 1080 : 1920, fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+    .jpeg({ quality: 93, chromaSubsampling: "4:4:4", mozjpeg: true }).toBuffer();
 }
 
 export async function prepareTikTokImage(input: Buffer, filename = "") {

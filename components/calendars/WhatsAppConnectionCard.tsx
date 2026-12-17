@@ -16,10 +16,17 @@ type WhatsAppSync = { historyStatus: string; contactsStatus: string; historyProg
 type Connection = { id: string; accountName: string | null; username: string | null; status: string; connectedAt: string;
   platformAccountId: string; whatsappBusinessAccountId: string | null; messagingWebhookError: string | null; accessTokenExpiresAt: string | null; whatsappSync?: WhatsAppSync | null };
 
+const setupMessages = {
+  APP_CONFIGURATION: "The server needs the WhatsApp app credentials and webhook verification token before you can connect.",
+  TOKEN_ENCRYPTION: "The server needs a valid WhatsApp credential encryption key before you can connect.",
+  EMBEDDED_SIGNUP_CONFIGURATION: "Connect with Meta is unavailable. Ask your administrator to check the WhatsApp Embedded Signup configuration.",
+};
+
 export default function WhatsAppConnectionCard({ calendarId, isManager }: { calendarId: string; isManager: boolean }) {
   const endpoint = `/api/calendars/${encodeURIComponent(calendarId)}/channels/whatsapp`;
   const [connection, setConnection] = useState<Connection | null>(null);
   const [configured, setConfigured] = useState(false);
+  const [setupIssue, setSetupIssue] = useState<keyof typeof setupMessages | null>(null);
   const [signup, setSignup] = useState<WhatsAppSignupConfig | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
   const [syncContacts, setSyncContacts] = useState(false);
@@ -41,12 +48,13 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       const data = response.data;
       if (!response.ok) throw new Error(data.error || "Could not load WhatsApp connection.");
       setConfigured(data.configured);
+      setSetupIssue(data.setupIssue ?? null);
       setSignup(data.signup ?? null);
       setConnection(data.connection);
       setBusinessAccountId(data.connection?.whatsappBusinessAccountId || "");
       setPhoneNumberId(data.connection?.platformAccountId || "");
       setError("");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load WhatsApp."); }
+    } catch (reason) { setSetupIssue(null); setError(reason instanceof Error ? reason.message : "Could not load WhatsApp."); }
     finally { setLoading(false); }
   }, [endpoint]);
   useEffect(() => { void load(); }, [load]);
@@ -146,7 +154,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       {expired && <p className="mt-3 text-xs text-[#AA8244]">The access token has expired. Update the connection to resume replies.</p>}
       {error && <p role="alert" className="mt-3 text-xs leading-5 text-[#AE6760]">{error}</p>}
       {notice && <p role="status" className="mt-3 text-xs leading-5 text-[#398D78]">{notice}</p>}
-      {!loading && !configured && <p className="mt-3 text-xs leading-5 text-[#AA8244]">Ask your administrator to complete the server setup for WhatsApp before connecting or updating a number.</p>}
+      {!loading && isManager && setupIssue && <p className="mt-3 text-xs leading-5 text-[#AA8244]">{setupMessages[setupIssue]}</p>}
     </div>
     <div className="border-t border-[#E4EBF6] bg-[#F7FAFF] p-4 sm:p-5">
       {loading ? <p className="text-xs text-[#71849E]">Loading WhatsApp…</p> : !isManager ? <p className="text-xs text-[#8295AF]">An active workspace and channel-management permission are required to manage this connection.</p> : editing ?

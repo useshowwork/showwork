@@ -261,7 +261,7 @@ test("multipart route rejects unauthenticated and unauthorized callers before st
 test("actual migration permits poster-only metadata updates without review changes but retains creative-change trigger", async () => {
   const {
     PGlite,
-  } = require("/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite");
+  } = require(process.env.SHOWWORK_REVIEW_PGLITE_PATH || "/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite");
   const pg = new PGlite();
   try {
     await pg.exec(

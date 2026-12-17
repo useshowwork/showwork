@@ -362,6 +362,7 @@ export default async function SocialCalendarPage({
     creativeBrief: clientPostBrief(p.creativeBrief),
     cta: p.cta,
     hashtags: p.hashtags,
+    instagramOptions: p.instagramOptions,
     taggedAccounts: p.taggedAccounts,
     linkUrl: p.linkUrl,
     approvalStatus: p.approvalStatus,

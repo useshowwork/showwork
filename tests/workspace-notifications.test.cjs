@@ -26,8 +26,9 @@ test('approval batches are stable per actor and reject arbitrary identifiers', (
 
 test('workspace alerts group approvals and link directly to the inbox and feedback', async () => {
   const { GET } = route(['calendar.view', 'inbox.view', 'channels.view'], async (strings, ...args) => {
-    assert.equal(args[0], 'workspace');
     const sql = strings.join('');
+    if(sql.includes('"recipientId"'))assert.deepEqual(args.slice(0,2),['member','workspace']);
+    else assert.equal(args[0], 'workspace');
     if (sql.includes('"WorkspaceNotification"')) {
       assert.match(sql, /GROUP BY COALESCE\("batchId", "eventKey"\)/);
       return [

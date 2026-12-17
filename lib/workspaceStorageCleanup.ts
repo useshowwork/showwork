@@ -252,16 +252,12 @@ export async function processWorkspaceStorageCleanup(limit = 25) {
           await lockWorkspaceFileKeys(tx, [candidate.fileKey]);
           const [job] = await tx.$queryRaw<
             Job[]
-          >`SELECT * FROM "WorkspaceStorageCleanup" WHERE id=${candidate.id} FOR UPDATE`;
-          if (
-            !job ||
-            job.state === "COMPLETE" ||
-            (job.state === "PENDING" && job.notBefore > new Date()) ||
-            (job.state === "DELETING" &&
-              job.leaseUntil &&
-              job.leaseUntil > new Date())
-          )
-            return false;
+          >`SELECT * FROM "WorkspaceStorageCleanup" WHERE id=${candidate.id}
+            AND ((state='PENDING' AND "notBefore"<=clock_timestamp())
+              OR (state='DELETING' AND "leaseUntil"<clock_timestamp()))
+            FOR UPDATE`;
+          // Use the same database clock for discovery and the locked recheck.
+          if (!job) return false;
           if (await referenced(tx, job.fileKey)) {
             await tx.$executeRaw`UPDATE "WorkspaceStorageCleanup" SET state='PENDING',"notBefore"=clock_timestamp()+interval '1 hour',"leaseToken"=NULL,"leaseUntil"=NULL,"updatedAt"=clock_timestamp() WHERE id=${job.id}`;
             return false;

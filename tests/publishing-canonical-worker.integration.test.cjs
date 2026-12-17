@@ -75,7 +75,7 @@ test('Stage 4C.5 inactive canonical durable worker',async t=>{
   await t.test(`TikTok worker reconciles ${providerStatus} without resubmitting`,()=>fixture(async h=>{
    const {emptyTikTokSettings,TIKTOK_CONSENT_VERSION}=load('lib/tiktokSettings.ts'),{tikTokConsentHash}=load('lib/tiktokConsent.ts'),{accountAuthorizationHash}=load('lib/publishing/eligibilityPolicy.ts');
    const settings={...emptyTikTokSettings,privacyLevel:'SELF_ONLY',photoTitle:'Synthetic'};
-   await h.q(`INSERT INTO "CalendarPost"(id,"calendarId",platform,caption,"postType","tikTokSettings") VALUES('tik-post','calendar','TIKTOK','Synthetic TikTok','PHOTO',$1)`,[settings]);
+   await h.q(`INSERT INTO "CalendarPost"(id,"calendarId",platform,caption,"postType","tikTokSettings","internalReviewStatus") VALUES('tik-post','calendar','TIKTOK','Synthetic TikTok','PHOTO',$1,'APPROVED')`,[settings]);
    await h.q(`INSERT INTO "CalendarPostAsset" VALUES('tik-asset','tik-post','synthetic-photo','PHOTO',0);INSERT INTO "SocialConnection"(id,"calendarId",platform,"platformAccountId","tokenScopes") VALUES('tik-connection','calendar','TIKTOK','tik-account','video.publish')`);
    const post=(await h.q(`SELECT * FROM "CalendarPost" WHERE id='tik-post'`)).rows[0];post.assets=(await h.q(`SELECT * FROM "CalendarPostAsset" WHERE "postId"='tik-post'`)).rows;
    await h.q(`UPDATE "CalendarPost" SET "tikTokConsentAccountId"='tik-account',"tikTokConsentAt"=now(),"tikTokConsentBy"='owner',"tikTokConsentVersion"=$1,"tikTokConsentHash"=$2 WHERE id='tik-post'`,[TIKTOK_CONSENT_VERSION,tikTokConsentHash(post,settings,'tik-account')]);

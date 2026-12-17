@@ -179,7 +179,7 @@ function usageService(account, used = 999, cycleStart = new Date()) {
     cycleStart,
     storageBytes: 0n,
     storageReservedBytes: 0n,
-    aiGenerationsUsed: used,
+    aiGenerationsUsed: used, trialAiCreditsUsed: used,
     aiRegenerationsUsed: 0,
   };
   const db = {
@@ -190,6 +190,12 @@ function usageService(account, used = 999, cycleStart = new Date()) {
       upsert: async () => ({ ...record }),
       findUniqueOrThrow: async () => ({ ...record }),
       updateMany: async ({ where, data }) => {
+        if (where.trialAiCreditsUsed) {
+          assert.equal(where.creator.contentWorkspaceBillingStatus, "TRIAL");
+          if (record.trialAiCreditsUsed > where.trialAiCreditsUsed.lte) return { count: 0 };
+          record.trialAiCreditsUsed += data.trialAiCreditsUsed.increment;
+          return { count: 1 };
+        }
         if (record.cycleStart.getTime() !== where.cycleStart.getTime())
           return { count: 0 };
         if (
@@ -222,18 +228,18 @@ test("concurrent drafts/automatic replies share the final included reply; human 
     true,
   );
 });
-test("Engage trial shares 50 replies across concurrent requests without a monthly reset", async () => {
+test("Engage trial shares 10 replies across concurrent requests without a monthly reset", async () => {
   const account = owner({ contentWorkspaceBillingStatus: "TRIAL" });
-  const service = usageService(account, 49, new Date("2024-01-15T00:00:00Z"));
+  const service = usageService(account, 9, new Date("2024-01-15T00:00:00Z"));
   const before = await service.getContentWorkspaceUsage(account);
-  assert.equal(before.aiGenerationLimit, 50);
+  assert.equal(before.aiGenerationLimit, 10);
   assert.equal(before.aiGenerationsRemaining, 1);
   const results = await Promise.all([
     service.consumeAiGeneration("owner"),
     service.consumeAiGeneration("owner"),
   ]);
   assert.equal(results.filter(result => result.allowed).length, 1);
-  assert.ok(results.every(result => result.limit === 50 && result.remaining === 0));
+  assert.ok(results.every(result => result.limit === 10 && result.remaining === 0));
   assert.equal((await service.consumeAiGeneration("owner")).allowed, false);
   assert.equal(policy.canUseContentWorkspaceFeature(account, "socialInbox"), true);
 });

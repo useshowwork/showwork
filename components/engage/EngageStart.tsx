@@ -1,4 +1,6 @@
 "use client";
+import Classification from "@/components/intelligence/Classification";
+import {blank,profile} from "@/lib/intelligence/profile";
 
 import UiSymbol from "@/components/ui/UiSymbol";
 import styles from "./EngagePlan.module.css";
@@ -17,19 +19,21 @@ export default function EngageStart({
   canStartTrial?: boolean;
   existingSubscription: boolean;
 }) {
+  const [classification,setClassification]=useState(blank);
   const [cycle, setCycle] = useState<"MONTHLY" | "ANNUAL">(billingCycle);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function start() {
     if (busy) return;
+    if(!profile(classification))return setError("Select an industry and country and enter a valid city.");
     setBusy(true);
     setError("");
     try {
       const response = await calendarMutationFetch("/api/calendars", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientName: name.trim(), plan: "ENGAGE" }),
+        body: JSON.stringify({ clientName: name.trim(), classification, plan: "ENGAGE" }),
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Please try again.");
@@ -53,8 +57,8 @@ export default function EngageStart({
   return (
     <div className={styles.start}>
       {active || canStartTrial ? (
-        <label className={styles.formLabel}>
-          Business name
+        <><label className={styles.formLabel}>
+          Company Name
           <input
             autoComplete="organization"
             maxLength={120}
@@ -63,7 +67,7 @@ export default function EngageStart({
             placeholder="Your business"
             className={styles.nameInput}
           />
-        </label>
+        </label><Classification value={classification} change={setClassification} name={name} rename={setName}/></>
       ) : (
         <>
           <div className={styles.cycleToggle} aria-label="Billing cycle">

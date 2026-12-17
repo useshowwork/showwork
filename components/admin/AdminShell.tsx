@@ -24,6 +24,7 @@ const groups = [
     label: "Workspace",
     links: [
       ["/admin", "Overview", LayoutDashboard],
+      ["/admin/intelligence","Showwork Intelligence",Sparkles],
       ["/admin/analytics", "Analytics", ChartNoAxesCombined],
       ["/admin/accounts", "Accounts", Users],
       ["/admin/activity", "Activity", Activity],
@@ -49,12 +50,14 @@ const groups = [
 ] as const;
 
 export default function AdminShell({
-  children,
+  children, intelligence=false,
 }: {
+  intelligence?:boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  if (pathname === "/admin/intelligence") return <>{children}</>;
   return (
     <div className="admin-shell min-h-screen bg-[#f6f8fb] text-slate-900">
       <div className="sticky top-0 z-[60] flex items-center justify-between border-b bg-white px-5 py-4 lg:hidden">
@@ -101,6 +104,7 @@ export default function AdminShell({
               </p>
               <div className="space-y-1">
                 {group.links.map(([href, label, Icon]) => {
+                  if(href==="/admin/intelligence"&&!intelligence)return null;
                   const active =
                     href === "/admin"
                       ? pathname === href

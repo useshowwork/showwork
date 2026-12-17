@@ -1,9 +1,11 @@
+import {profile} from "@/lib/intelligence/profile";
+import {bind,businessFor} from "@/lib/intelligence/business";
 import { isFreeWorkspaceTrial } from "@/lib/contentWorkspacePolicy";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed, nativePolicyExecutionAllowed } from "@/lib/publishing/applicationBoundary";
 import { complimentaryAccessSelect, workspaceComplimentaryPlan } from "@/lib/complimentaryAccess";
 import { initializeOfferSubscription } from "@/lib/billingOffers";
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "crypto";
+import { randomInt, randomUUID } from "crypto";
 import { getCurrentCreator, hashPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -35,7 +37,7 @@ function generateAccessCode(): string {
   let code = "";
 
   for (let i = 0; i < 10; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+    code += chars[randomInt(chars.length)];
   }
 
   return code;
@@ -132,6 +134,7 @@ export async function POST(req: NextRequest) {
   }
 
   let body: {
+    classification?: unknown;
     clientName?: unknown;
     plan?: unknown;
     accountType?: unknown;
@@ -152,6 +155,8 @@ export async function POST(req: NextRequest) {
       ? body.clientName.trim()
       : "";
 
+  const classification=profile(body.classification);
+  if(!classification || clientName.length>160)return NextResponse.json({error:"Enter a valid company, industry, country and city."},{status:400});
   if (!clientName) {
     return NextResponse.json(
       { error: "Client name is required" },
@@ -226,6 +231,11 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  if (!plan && body.plan === undefined && body.accountType === undefined &&
+      !creator.contentWorkspaceTrialUsedAt && creator.contentWorkspaceBillingStatus !== "ACTIVE") {
+    plan = "CREATOR";
+  }
+
   if (!plan) {
     return NextResponse.json(
       {
@@ -271,6 +281,8 @@ export async function POST(req: NextRequest) {
       };
     }
     const trialEndsAt = startsTrial ? new Date(Date.now() + CONTENT_WORKSPACE_TRIAL_DAYS * 86400000) : owner.contentWorkspaceTrialEndsAt;
+    const business=await businessFor(tx,creator.id,clientName,classification);
+    if(!business)return {error:"Select a business you manage."};
     if (!currentOwner.contentWorkspacePlan) {
       await tx.creator.update({ where: { id: owner.id }, data: { contentWorkspacePlan: selectedPlan } });
     }
@@ -287,6 +299,7 @@ export async function POST(req: NextRequest) {
       slug, clientName, passwordHash, accessCode, managerId: creator.id,
       setupVersion: 1, autoPublishEnabled: false,
     } });
+    await bind(tx,calendar.id,business);
     return { calendar, startsTrial, trialEndsAt, owner, selectedPlan };
   });
   if ("error" in creation) return NextResponse.json({ error: creation.error }, { status: 403 });
@@ -309,7 +322,7 @@ if (
   return NextResponse.json({
     calendarId: calendar.id,
     complimentary: true,
-    plan,
+    plan: getContentWorkspacePlan(creation.owner),
   });
 }
 

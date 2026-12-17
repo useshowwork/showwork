@@ -36,9 +36,9 @@ test('guided post editor exposes caption first and keeps strategy and creative c
  const Editor=load('components/calendars/CreativeBriefEditor.tsx').default;
  const html=renderToStaticMarkup(React.createElement(Editor,{calendarId:'c',post:{id:'p',platform:'INSTAGRAM',creativeBrief:brief},guided:true,onUpdated:()=>{}}));
  assert.doesNotMatch(html,/role="tablist"|role="tabpanel"/);
- assert.ok(html.indexOf('aria-label="Caption"')<html.indexOf('aria-label="Content title"'));
- assert.match(html,/<details class="disclosure"><summary>.*?Strategy/);
- assert.match(html,/<details class="disclosure"><summary>.*?Creative direction/);
+ assert.ok(html.indexOf('id="p-brief-caption-label"')<html.indexOf('id="p-brief-title-label"'));
+ assert.match(html,/<details[^>]*class="disclosure"><summary>.*?Strategy/);
+ assert.match(html,/<details[^>]*class="disclosure"><summary>.*?Creative direction/);
  assert.doesNotMatch(html,/<details open="" class="disclosure"/);
  assert.match(html,/Existing copy/);
 });
@@ -48,5 +48,5 @@ test('guided read-only post editor retains all brief content without AI or save 
  const html=renderToStaticMarkup(React.createElement(Editor,{calendarId:'c',post:{id:'p',platform:'INSTAGRAM',creativeBrief:brief},guided:true,readOnly:true,onUpdated:()=>{}}));
  assert.match(html,/Existing copy/);assert.match(html,/Help studio leads clarify handoff responsibility/);
  assert.doesNotMatch(html,/Improve with AI|Save changes/);
- assert.match(html,/<textarea[^>]*disabled=""/);
+ assert.doesNotMatch(html,/<textarea|contenteditable="true"|id="p-brief-caption-edit"/);
 });

@@ -1,3 +1,4 @@
+import { channelReturnOrigin } from "@/lib/channelOAuthRedirect";
 import { MetaDiscoveryError } from "@/lib/metaPageDiscovery";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   const oauthError = req.nextUrl.searchParams.get("error");
 
   const redirectTo = (path: string) => {
-    const response = NextResponse.redirect(`${appUrl()}${path}`);
+    const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${path}`);
     response.cookies.set("showwork_instagram_oauth_state", "", channelOAuthCookieOptions("instagram", 0));
     return response;
   };

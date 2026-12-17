@@ -29,7 +29,7 @@ test('replies never read research or obsolete summaries, and stay scoped to curr
 test('analytics receives only enabled research with matching sources and an expiry', async () => {
   let query;
   const sources=[doc('a','Audience: creatives')];
-  const db={socialCalendar:{findUnique:async()=>null},calendarBusinessDocument:{findMany:async()=>sources},businessResearchRun:{findFirst:async q=>{query=q;return {excludedFindingIds:['off'],result:{findings:[{id:'on',title:'Useful experiment'},{id:'off',title:'Unwanted speculation'}]}};}}};
+  const db={socialCalendar:{findUnique:async()=>null},calendarBusinessDocument:{findMany:async()=>sources},businessResearchRun:{findFirst:async q=>{query=q;return {excludedFindingIds:['off'],result:{findings:[{id:'on',title:'Useful experiment',sourceUrls:['https://example.org/experiment']},{id:'off',title:'Unwanted speculation',sourceUrls:['https://example.org/experiment']}]}};}}};
   const api=load('lib/knowledge/context.ts',{'@/lib/db':{db},'@/lib/openai':{}});
   const result=await api.getBusinessKnowledgeContext('a','audience','analytics');
   assert.equal(query.where.sourceHash,sourceFingerprint(sources)); assert.ok(query.where.completedAt.gte instanceof Date);
@@ -37,13 +37,13 @@ test('analytics receives only enabled research with matching sources and an expi
 });
 test('summary rebuild does not pass an old rolling summary to the model', async () => {
   let input, saved;
-  const db={socialCalendar:{findUniqueOrThrow:async()=>({clientName:'Studio'}),update:async q=>{saved=q.data;}},calendarBusinessDocument:{findMany:async()=>[doc('current','New facts only')]}};
+  const db={socialCalendar:{findUniqueOrThrow:async()=>({clientName:'Studio',manager:{contentWorkspaceBillingStatus:'ACTIVE'}}),update:async q=>{saved=q.data;}},calendarBusinessDocument:{findMany:async()=>[doc('current','New facts only')]}};
   const api=load('lib/knowledge/context.ts',{'@/lib/db':{db},'@/lib/openai':{updateBusinessSummaryWithDocument:async args=>{input=args;return 'New summary';}}});
   await api.rebuildBusinessKnowledge('a'); assert.equal(input.existingSummary,null);assert.match(input.documentText,/New facts only/);assert.equal(saved.aiBusinessSummary,'New summary');
 });
 test('concurrent source change prevents a stale summary from being saved', async () => {
   let reads=0;
-  const db={socialCalendar:{findUniqueOrThrow:async()=>({clientName:'Studio'}),update:async()=>{throw Error('must not write');}},calendarBusinessDocument:{findMany:async()=>[doc('a',++reads===1?'old':'new')]}};
+  const db={socialCalendar:{findUniqueOrThrow:async()=>({clientName:'Studio',manager:{contentWorkspaceBillingStatus:'ACTIVE'}}),update:async()=>{throw Error('must not write');}},calendarBusinessDocument:{findMany:async()=>[doc('a',++reads===1?'old':'new')]}};
   const api=load('lib/knowledge/context.ts',{'@/lib/db':{db},'@/lib/openai':{updateBusinessSummaryWithDocument:async()=> 'summary'}});
   await assert.rejects(()=>api.rebuildBusinessKnowledge('a'),/sources changed/);
 });
@@ -80,8 +80,9 @@ test('only a summary rebuilt from exactly the current sources can supplement ret
 });
 test('only one research executor can claim a queued run and failure becomes visible',async()=>{
   let claimed=false, status='QUEUED', calls=0;
-  const db={businessResearchRun:{
+  const db={socialCalendar:{findUnique:async()=>({manager:{contentWorkspaceBillingStatus:'ACTIVE'}})},businessResearchRun:{
     updateMany:async({where,data})=>{if(where.status==='QUEUED'){if(claimed)return {count:0};claimed=true;}status=data.status||status;return {count:1};},
+    findMany:async()=>[],
     findUniqueOrThrow:async()=>({id:'run',calendarId:'a',calendar:{clientName:'Business'},focus:'Audience research'})
   },calendarBusinessDocument:{findMany:async()=>[]}};
   const api=load('lib/knowledge/research.ts',{'@/lib/db':{db},'./context':{getBusinessKnowledgeContext:async()=> 'Business facts'},'@/lib/openai':{researchBusinessWithSources:async()=>{calls++;throw Error('Secret provider detail');}}});
@@ -94,5 +95,5 @@ test('research admission locks the workspace, reuses active runs and enforces co
   const api=load('lib/knowledge/research.ts',{'@/lib/db':{db:{$transaction:async fn=>fn(tx)}},'./context':{},'@/lib/openai':{}});
   assert.equal((await api.queueBusinessResearch('a','Focus')).id,'running');assert.equal(locks,1);
   recent={...recent,status:'SUCCEEDED'};
-  await assert.rejects(()=>api.queueBusinessResearch('a','Focus'),/10 minutes/);
+  await assert.rejects(()=>api.queueBusinessResearch('a','Focus'),/5 minutes/);
 });

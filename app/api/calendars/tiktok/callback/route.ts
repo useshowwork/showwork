@@ -1,3 +1,4 @@
+import { channelReturnOrigin } from "@/lib/channelOAuthRedirect";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint } from "@/lib/publishing/applicationBoundary";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { verifyChannelOAuthState, channelOAuthCookieOptions } from "@/lib/channelOAuthState";
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
   const verifier = readTikTokVerifier(req.cookies.get(TIKTOK_PKCE_COOKIE)?.value, req.cookies.get("showwork_tiktok_oauth_state")?.value);
 
   const redirectTo = (path: string) => {
-    const response = NextResponse.redirect(`${appUrl()}${path}`);
+    const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${path}`);
     response.cookies.set("showwork_tiktok_oauth_state", "", channelOAuthCookieOptions("tiktok", 0));
     response.cookies.set(TIKTOK_PKCE_COOKIE, "", channelOAuthCookieOptions("tiktok", 0));
     return response;
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
     const tokens = await exchangeCodeForTikTokTokens(code, redirectUri, verifier);
     if (!tokens.scope?.split(/[\s,]+/).includes("video.publish")) throw new Error("TikTok publishing permission was not granted.");
     const profile = await getTikTokAccountProfile(tokens.access_token);
-    const response = tikTokSelectionRedirect(new URL(`${appUrl()}${settingsPath}`, req.nextUrl), {
+    const response = tikTokSelectionRedirect(new URL(`${channelReturnOrigin(req, appUrl())}${settingsPath}`, req.nextUrl), {
       ...profile,
       calendarId,
       actorId: creator.id,

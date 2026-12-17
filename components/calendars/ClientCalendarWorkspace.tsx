@@ -41,6 +41,7 @@ type CalendarPost = {
   contentIdea: string | null;
   cta: string | null;
   hashtags: string | null;
+  instagramOptions?: string | null;
   taggedAccounts: string | null;
   linkUrl: string | null;
   approvalStatus: ApprovalStatus;

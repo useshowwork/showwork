@@ -113,10 +113,6 @@
       "reason": "Existing knowledge.manage upload finalization verifies a dedicated business-documents key prefix, reservation, storage size and quota before writing knowledge records. It changes no CalendarPost asset, approval, account destination or immutable publishing snapshot."
     },
     {
-      "entrypoint": "app/dashboard/billing/page.tsx#BillingPage@23",
-      "reason": "Native payment callback changes Project Delivery billing fields only, after existing provider verification and owner-reference checks. Content Workspace renewal remains delegated to the canonical syncContentWorkspaceRenewal adapter; the page must not be made read-only because that breaks existing delivery checkout."
-    },
-    {
       "entrypoint": "app/api/calendars/[id]/channels/linkedin/messaging/route.ts#POST@11",
       "reason": "Page Messaging subscription changes webhook metadata only and keeps channels.manage, workspace entitlement, scope and token-CAS checks. Shared token refresh is now canonical. The partner provider remains explicitly null, so the established partner-approval response is preserved."
     },

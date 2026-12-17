@@ -23,3 +23,14 @@ pnpm-lock.yaml
 .env
 .env.*
 !.env.example
+
+# Keep database archives out of build contexts.
+*.dump
+*.backup
+*.sql.gz
+backups
+**/*.dump
+**/*.backup
+**/*.sql.gz
+**/backups
+**/node_modules

@@ -10,7 +10,7 @@ async function render(state){
  const Page=load('app/dashboard/engage/page.tsx',{
   '@/lib/auth':{getCurrentCreator:async()=>creator},
   '@/lib/db':{db:{socialCalendar:{findFirst:async()=>state==='PENDING_SETUP'?null:{id:'business',clientName:'Example business'}}}},
-  '@/lib/contentWorkspaceUsage':{...policy,getContentWorkspaceUsage:async()=>state==='TRIAL' ? {aiGenerationLimit:50,aiGenerationsRemaining:0} : {aiGenerationLimit:1000,aiGenerationsRemaining:863}},
+  '@/lib/contentWorkspaceUsage':{...policy,getContentWorkspaceUsage:async()=>state==='TRIAL' ? {aiGenerationLimit:10,aiGenerationsRemaining:0} : {aiGenerationLimit:1000,aiGenerationsRemaining:863}},
   'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},
   'next/navigation':{useRouter:()=>({}),redirect:()=>assert.fail('Billing view must remain on the plan page')},
   '@/components/calendars/CalendarPaymentCallbackHandler':{__esModule:true,default:()=>null},
@@ -23,7 +23,7 @@ test('branded trial plan shows the official logo, real quota and one clear check
  assert.match(html,/Go back to all tools/);
  assert.match(html,/Go to conversations/);
  assert.match(html,/What’s included in Engage/);assert.match(html,/Showwork Engage/);
- assert.match(html,/<meter[^>]*max="50"[^>]*value="0"/);
+ assert.match(html,/<meter[^>]*max="10"[^>]*value="0"/);
  assert.match(html,/Subscribe to continue using AI replies/);
  assert.match(html,/Your free trial ends/);
  assert.match(html,/Subscribe to Engage/);
@@ -38,10 +38,10 @@ test('paid plan shows the actual annual price and does not sell another subscrip
 });
 test('new customers keep the no-card three-day trial setup in the branded layout',async()=>{
  const html=await render('PENDING_SETUP');
- assert.match(html,/Business name/);assert.match(html,/Start my 3-day free trial/);
+ for (const label of ["Company Name","Industry","Country","City"]) assert.ok(html.includes(label),label);assert.match(html,/Start my 3-day free trial/);
  assert.doesNotMatch(html,/Subscribe to Engage/);
  assert.match(html,/No card required/);
- assert.match(html,/50 AI replies total/);
+ assert.match(html,/10 AI replies total/);
 });
 
 test('expired access makes subscription the primary action and hides the inbox link',async()=>{

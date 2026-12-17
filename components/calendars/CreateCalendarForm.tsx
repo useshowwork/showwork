@@ -1,4 +1,6 @@
 "use client";
+import Classification from "@/components/intelligence/Classification";
+import {blank,profile} from "@/lib/intelligence/profile";
 import type { billingPriceQuotes } from "@/lib/billingOffers";
 import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
 
@@ -21,8 +23,9 @@ export default function CreateCalendarForm({
   contentWorkspacePlan: ContentWorkspacePlan | null;
   offerPrices?: Awaited<ReturnType<typeof billingPriceQuotes>>;
 }) {
+  const [classification,setClassification]=useState(blank);
   const [step, setStep] = useState<Step>("closed");
-  const [chosenPlan, setChosenPlan] = useState(contentWorkspacePlan);
+  const [chosenPlan, setChosenPlan] = useState<ContentWorkspacePlan>(contentWorkspacePlan ?? "CREATOR");
   const [clientName, setClientName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +52,7 @@ export default function CreateCalendarForm({
       inputRef.current?.focus();
       return;
     }
+    if (!profile(classification)) return setError("Select an industry and country and enter a valid city.");
     if (!chosenPlan) {
       setError("Choose a Marketing Workspace plan.");
       return;
@@ -61,7 +65,7 @@ export default function CreateCalendarForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          clientName: clientName.trim(),
+          clientName: clientName.trim(), classification,
           plan: chosenPlan,
         }),
       });
@@ -91,7 +95,7 @@ export default function CreateCalendarForm({
         data-onboarding="create-trigger"
         aria-expanded="false"
         onClick={() => {
-          const stage = hasExistingPlan ? "form" : "choose-plan";
+          const stage = "form";
           setStep(stage);
           window.dispatchEvent(
             new Event("showwork:workspace-dashboard-tour-dismiss"),
@@ -209,7 +213,7 @@ export default function CreateCalendarForm({
             htmlFor="new-workspace-client"
             className="mb-2 block text-sm font-medium text-[#344054]"
           >
-            Client name
+            Company Name
           </label>
           <input
             ref={inputRef}
@@ -233,6 +237,7 @@ export default function CreateCalendarForm({
             }
             className="min-h-11 w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-3 text-base text-[#101828] outline-none placeholder:text-[#98A2B3] focus:border-[#1768E8] focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
           />
+          <Classification value={classification} change={setClassification} name={clientName} rename={setClientName}/>
           <p
             id="workspace-access-note"
             className="mt-3 flex items-start gap-2 text-xs leading-5 text-[#667085]"

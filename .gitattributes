@@ -1,0 +1,8 @@
+*.dump export-ignore
+*.backup export-ignore
+*.sql.gz export-ignore
+backups/ export-ignore
+**/backups/** export-ignore
+.env export-ignore
+.env.* export-ignore
+.env.example -export-ignore

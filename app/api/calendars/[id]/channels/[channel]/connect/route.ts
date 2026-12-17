@@ -1,3 +1,4 @@
+import { linkedInReconnectOptions } from "@/lib/linkedin/reconnect";
 import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { redirectWithinChannelFlow } from "@/lib/channelOAuthRedirect";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
@@ -52,8 +53,7 @@ export async function GET(
     const currentLinkedIn = channel === "linkedin" ? await db.socialConnection.findFirst({ where: { calendarId: id, platform: "LINKEDIN", status: "CONNECTED" }, select: { platformAccountId: true, tokenScopes: true } }) : null;
     const authorizationUrl = buildChannelAuthorizationUrl({
       channel,
-      linkedInAnalytics: channel === "linkedin" && (_req.nextUrl.searchParams.get("analytics") === "true" || !!currentLinkedIn?.tokenScopes?.split(/[\s,]+/).includes("r_member_postAnalytics")),
-      linkedInPages: channel === "linkedin" && (_req.nextUrl.searchParams.get("pages") === "true" || !!currentLinkedIn?.platformAccountId.startsWith("urn:li:organization:")),
+      ...(channel === "linkedin" ? linkedInReconnectOptions(_req.nextUrl.searchParams,currentLinkedIn) : {}),
       redirectUri,
       state: oauthState.state,
       commentPreview: canPreviewMetaComments(creator.id) && canPreviewMetaComments(calendar.managerId),

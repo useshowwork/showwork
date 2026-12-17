@@ -127,8 +127,9 @@ export default async function CalendarsPage({
 
   const workspacePlan = billing ? getContentWorkspacePlan(billing) : null;
   const offerPrices = workspacePlan ? undefined : await retryDatabaseRead(() => billingPriceQuotes(creator.id));
-  const planName = workspacePlan
-    ? { ENGAGE: "Showwork Engage", CREATOR: "Creator", GROWTH: "Growth", STUDIO: "Studio", UNLIMITED: "Agency" }[workspacePlan]
+  const billedPlan = complimentary ? workspacePlan : billing?.contentWorkspacePlan;
+  const planName = billedPlan
+    ? { ENGAGE: "Showwork Engage", CREATOR: "Creator", GROWTH: "Growth", STUDIO: "Studio", UNLIMITED: "Agency" }[billedPlan]
     : "No plan";
   const billingSummary = complimentary
     ? "Complimentary"

@@ -40,7 +40,7 @@ test('production OAuth lets TikTok manage login and uses the approved callback a
 });
 test('development callback retains the configured development origin', () => {
   process.env.NODE_ENV = 'development';
-  assert.equal(load('lib/tiktokOAuthConfig.ts', { '@/lib/url': { appUrl: () => "https://useshowwork.com" } }).tikTokRedirectUri(), 'http://localhost:3000/api/calendars/tiktok/callback');
+  assert.equal(load('lib/tiktokOAuthConfig.ts', { '@/lib/url': { appUrl: () => "http://localhost:3000" } }).tikTokRedirectUri(), 'http://localhost:3000/api/calendars/tiktok/callback');
 });
 function reporting() {
   return load('lib/reporting/adapters/tiktok.ts', { '@/lib/db': {}, '@/lib/tiktokConnection': {} }).tiktokReportingAdapter;

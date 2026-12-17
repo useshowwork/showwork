@@ -1,3 +1,4 @@
+import {rights} from "@/lib/intelligence/auth";
 import "./admin.css";
 import type { Metadata } from "next";
 import AdminShell from "@/components/admin/AdminShell";
@@ -19,5 +20,5 @@ export default async function AdminLayout({
   const creator = await getCurrentCreator();
   if (!creator) redirect("/login");
   if (!isAdminEmail(creator.email)) notFound();
-  return <AdminShell>{children}</AdminShell>;
+  return <AdminShell intelligence={rights(creator.email).includes("view")}>{children}</AdminShell>;
 }

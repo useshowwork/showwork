@@ -240,3 +240,23 @@ test('Marketing Workspace explains inactive Engage access with a separate billin
   assert.match(html, /href="\/dashboard\/billing\?product=engage"[^>]*>View Engage billing/);
   assert.doesNotMatch(html, /Restore workspace access/);
 });
+
+test('callback parameters cannot bypass the billing read policy', async () => {
+  const calls = [];
+  const Page = load('app/dashboard/billing/page.tsx', {
+    '@/lib/syncContentWorkspaceRenewal': {}, 'next/navigation': {}, '@/lib/db': {}, '@/lib/subscriptionUsage': {}, '@/lib/subscriptionTiers': tiers,
+    '@/lib/publishing/applicationBoundary': {
+      publishingIntegrationInstalled: () => true,
+      nativePolicyExecutionAllowed: () => false,
+      invokePublishingEntrypoint: async key => { calls.push(key); return 'protected'; },
+    },
+    '@/lib/auth': { getCurrentCreator: async () => ({ id: 'owner' }) },
+    '@/lib/paystack': { verifyTransaction: async () => { calls.push('unexpected verification'); } },
+    './BillingSubscriptions': { default: View, __esModule: true },
+  }).default;
+  for (const query of [{}, {reference: ['invalid']}, {reference: 'showwork_sub_other_transaction'},
+    {product: 'engage', reference: 'showwork_sub_owner_transaction'}]) {
+    assert.equal(await Page({searchParams: Promise.resolve({product: 'delivery', payment: 'callback', ...query})}), 'protected');
+  }
+  assert.deepEqual(calls, Array(4).fill('app/dashboard/billing/page.tsx#BillingPage@23'));
+});

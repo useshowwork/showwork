@@ -35,6 +35,8 @@ import InstagramPreview from "@/components/calendars/InstagramPreview";
 import TikTokPreview from "@/components/calendars/TikTokPreview";
 import TikTokPrivacySelect from "@/components/calendars/TikTokPrivacySelect";
 import AutoPublishToggle from "@/components/calendars/AutoPublishToggle";
+import { ReelSettings, checkOptions, PublishingQuality } from "./PublishingQuality";
+import { instagramOptions } from "@/lib/publishing/state";
 import SocialPostPublishing from "@/components/calendars/SocialPostPublishing";
 import ImportCalendar from "@/components/calendars/ImportCalendar";
 import { uploadWorkspaceAsset } from "@/lib/workspaceVideoClient";
@@ -86,6 +88,7 @@ caption: string | null;
 contentIdea: string | null;
   cta: string | null;
   hashtags: string | null;
+  instagramOptions?: string | null;
   taggedAccounts: string | null;
   linkUrl: string | null;
   internalReviewStatus?: "PENDING" | "APPROVED" | "NEEDS_CHANGES";
@@ -2804,6 +2807,7 @@ const [aiEditFields, setAiEditFields] = useState<string[]>([]);
   const navigationBlocked = briefState.dirty || briefState.busy || editingDetails ||
     savingDetails || reviewSaving || uploading || editingWithAI || aiEditing || resubmitting;
 
+  const [igOptions,setIgOptions]=useState(()=>instagramOptions(post.instagramOptions));
   const [draftDetails, setDraftDetails] = useState({
   postDate: "",
   platform: post.platform,
@@ -2907,6 +2911,7 @@ const [aiEditFields, setAiEditFields] = useState<string[]>([]);
       .toISOString()
       .slice(0, 16);
 
+   setIgOptions(instagramOptions(post.instagramOptions));
    setDraftDetails({
   postDate: localDateTime,
   platform: post.platform,
@@ -2945,10 +2950,11 @@ const [aiEditFields, setAiEditFields] = useState<string[]>([]);
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify(post.creativeBrief ? {postDate:draftDetails.postDate?new Date(draftDetails.postDate).toISOString():undefined,platform:draftDetails.platform,taggedAccounts:draftDetails.taggedAccounts,linkUrl:draftDetails.linkUrl} : {
+          body: JSON.stringify(post.creativeBrief ? {instagramOptions:draftDetails.platform==="INSTAGRAM"?checkOptions(igOptions,post.assets):null,postDate:draftDetails.postDate?new Date(draftDetails.postDate).toISOString():undefined,platform:draftDetails.platform,taggedAccounts:draftDetails.taggedAccounts,linkUrl:draftDetails.linkUrl} : {
             postDate: draftDetails.postDate
               ? new Date(draftDetails.postDate).toISOString()
               : undefined,
+            instagramOptions:draftDetails.platform==="INSTAGRAM"?checkOptions(igOptions,post.assets):null,
             platform: draftDetails.platform,
 postType: draftDetails.postType,
 category: draftDetails.category,
@@ -4161,6 +4167,7 @@ caption: draftDetails.caption,
                     </label>
 </>}
 
+                    {draftDetails.platform==="INSTAGRAM" && <ReelSettings value={igOptions} onChange={setIgOptions} assets={post.assets}/>}
                     <label className="block">
                       <span
                         className="mb-1.5 block text-[10px] font-bold uppercase"
@@ -4765,6 +4772,7 @@ caption: draftDetails.caption,
           <div className={detailTab === "publishing" ? "mx-auto max-w-3xl space-y-6 p-4 sm:p-7" : "hidden"}>
             <h3 className="text-lg font-semibold" style={{color:t.text}}>Publishing</h3>
             {!internallyApproved && <p className="rounded-xl border p-4 text-sm" style={{borderColor:t.cardBorder,color:t.textMuted}}>Internal and client approval are required before scheduling or publishing.</p>}
+            {detailTab === "publishing" && (canEdit || canPublish) && !editingDetails && ["INSTAGRAM","TIKTOK","LINKEDIN","FACEBOOK"].includes(post.platform) && <PublishingQuality post={post} posts={posts}/>}
             {canPublish && internallyApproved && <SocialPostPublishing key={post.id + post.publishStatus + post.instagramPublishStatus + post.tikTokPublishStatus} calendarId={calendarId} post={post} />}
 
             {/* INSTAGRAM PUBLISH STATUS — only ever shown once this

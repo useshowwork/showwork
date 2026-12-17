@@ -7,6 +7,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 function load(file, mocks) {
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
+  const alias = name => require('./helpers/load-typescript.cjs').load(name.slice(2) + (fs.existsSync(name.slice(2)+'.ts') ? '.ts' : '.tsx'));
   new Function('require', 'module', 'exports', code)(name => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name.startsWith("@/components/identity/")) return require("./helpers/load-typescript.cjs").load(name.slice(2) + ".tsx", mocks);
@@ -15,6 +16,8 @@ function load(file, mocks) {
     if (name === '@/components/help/HelpLink') return require('./helpers/load-typescript.cjs').load('components/help/HelpLink.tsx');
     if (name.endsWith('.module.css')) return {__esModule:true,default:new Proxy({}, {get:(_,key)=>String(key)})};
     if (['./ChannelCapabilities','./PlatformBrandIcon'].includes(name)) return require('./helpers/load-typescript.cjs').load('components/calendars/' + name.slice(2) + '.tsx');
+    if (name.startsWith('@/')) return alias(name);
+    if (name.startsWith('./')) return require('./helpers/load-typescript.cjs').load('components/calendars/'+name.slice(2)+'.tsx', mocks);
     return require(name);
   }, mod, mod.exports);
   return mod.exports.default;
@@ -91,14 +94,14 @@ test('channel callback cleanup preserves section, unrelated filters and hash wit
 test('mobile workspace navigation exposes primary destinations and groups AI tools', () => {
   const html = manager('https://example.test/dashboard/calendars/workspace?view=research', [...sections, {id:'research',label:'Research',title:'Research',group:'AI Studio',eyebrow:'Research',description:'',content:React.createElement('div',{'data-panel':'research'})}]);
   const bar = html.match(/<nav[^>]*aria-label="Mobile workspace navigation"[\s\S]*?<\/nav>/)?.[0];
-  assert.ok(bar);for (const label of ['Home','content','inbox','AI Studio','More']) assert.ok(bar.includes(label));
+  assert.ok(bar);for (const label of ['Calendar','Generate calendar','Inbox','Menu']) assert.ok(bar.includes(label));
   assert.ok(!bar.includes('>knowledge<'));assert.ok(!bar.includes('>analytics<'));
   assert.ok(html.includes('data-panel="research"'));assert.ok(html.includes('env(safe-area-inset-bottom)'));
 });
 test('mobile navigation does not invent inaccessible workspace destinations', () => {
   const html = manager('https://example.test/dashboard/calendars/workspace?view=content',[sections[1]]);
   const bar = html.match(/<nav[^>]*aria-label="Mobile workspace navigation"[\s\S]*?<\/nav>/)?.[0];
-  assert.ok(bar.includes('content'));assert.ok(!bar.includes('AI Studio'));assert.ok(!bar.includes('>inbox<'));assert.ok(!bar.includes('>Home<'));
+  assert.ok(bar.includes('Calendar'));assert.ok(!bar.includes('Generate calendar'));assert.ok(!bar.includes('>Inbox<'));assert.ok(!bar.includes('>Home<'));
 });
 test('drawer adds a bottom-sheet presentation without changing existing side drawers', () => {
   const Drawer = load('components/navigation/MobileDrawer.tsx', {});

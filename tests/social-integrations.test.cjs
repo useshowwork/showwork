@@ -192,7 +192,7 @@ test('publishing worker requires matching lease and approved non-draft content',
 test('client revision cancels a scheduled post atomically',async()=>{
   let update;
   const stamp=new Date();
-  const current={id:'post',calendarId:'calendar',platform:'FACEBOOK',approvalStatus:'APPROVED',publishStatus:'SCHEDULED',isAiDraft:false,updatedAt:stamp,assets:[{sizeBytes:1n,fileKey:'a'}]};
+  const current={id:'post',calendarId:'calendar',platform:'FACEBOOK',internalReviewStatus:'APPROVED',approvalStatus:'APPROVED',publishStatus:'SCHEDULED',isAiDraft:false,updatedAt:stamp,assets:[{sizeBytes:1n,fileKey:'a'}]};
   const db={socialCalendar:{findUnique:async()=>({id:'calendar',collaborators:[],manager:{email:'test@example.invalid'},clientName:'Test'})},socialConnection:{findFirst:async()=>null},calendarPost:{findUnique:async()=>current,updateMany:async args=>{update=args;return{count:1};},findUniqueOrThrow:async()=>({...current,approvalNote:'Change caption'})}};
   const {POST}=load('app/api/social-calendar/[slug]/posts/[postId]/review/route.ts',{'@/lib/calendarPermissions':{canAccessCalendarById:async()=>true},'@/lib/db':{db},'@/lib/auth':{verifyViewerToken:()=>({})},'@/lib/resend':{sendCalendarPostReviewedEmail:async()=>{}},'@/lib/r2':{publicUrlFor:()=> 'https://storage.test/a'}});
   const {NextRequest}=require('next/server');
@@ -538,7 +538,11 @@ test('LinkedIn reconnection preserves previously granted analytics permission',a
     '@/lib/channelOAuth':{buildChannelAuthorizationUrl:options=>{authorization=options;return 'https://www.linkedin.com/oauth/v2/authorization';}},
     '@/lib/channelOAuthState':{createChannelOAuthState:()=>({state:'state',cookieName:'oauth',nonce:'nonce',maxAge:600}),channelOAuthCookieOptions:()=>({})},
   });
-  await route.GET(new NextRequest('https://example.test/api/calendars/c/channels/linkedin/connect'),{params:Promise.resolve({id:'c',channel:'linkedin'})});
+  const result=await route.GET(new NextRequest('https://example.test/api/calendars/c/channels/linkedin/connect'),{params:Promise.resolve({id:'c',channel:'linkedin'})});
+  assert.equal(result.status,307);
+  assert.match(result.headers.get('location'),/linkedinError=coming_soon/);
+  assert.equal(authorization,undefined);
+  authorization=load('lib/linkedin/reconnect.ts').linkedInReconnectOptions(new URLSearchParams(),{platformAccountId:'123',tokenScopes:'w_member_social,r_member_postAnalytics'});
   assert.equal(authorization.linkedInAnalytics,true);assert.equal(authorization.linkedInPages,false);
 });
 test('LinkedIn Page discovery includes only approved administrators and deduplicates organizations',async()=>{

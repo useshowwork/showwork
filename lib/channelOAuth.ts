@@ -1,4 +1,4 @@
-import { metaCommentScopes } from "@/lib/metaCommentScopes";
+import { metaCommentScopes } from "@/lib/metaCommentPolicy";
 import { metaBusinessManagementScopes } from "@/lib/metaOAuthScopes";
 import { discoverMetaPages } from "@/lib/metaPageDiscovery";
 import { linkedInMessagingConfigured } from "@/lib/linkedin/messagingAccess";

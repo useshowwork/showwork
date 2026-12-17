@@ -1,6 +1,6 @@
 "use client";
 import UiSymbol from "@/components/ui/UiSymbol";
-import { buildCaption } from "@/lib/publishing/state";
+import { buildCaption, instagramOptions } from "@/lib/publishing/state";
 import type { CreativeBrief } from "@/lib/content/brief";
 import { clientReviewLocked } from "@/lib/clientPostReview";
 import BulkApprovalBubble from "./BulkApprovalBubble";
@@ -46,6 +46,7 @@ interface CalendarPostData {
   creativeBrief?: CreativeBrief | null;
   cta: string | null;
   hashtags: string | null;
+  instagramOptions?: string | null;
   taggedAccounts: string | null;
   linkUrl: string | null;
   approvalStatus: ApprovalStatus;
@@ -320,6 +321,7 @@ const [reviewStatus, setReviewStatus] = useState<ApprovalStatus>(
 useEffect(() => {
   setReviewStatus(post.approvalStatus);
 }, [post.approvalStatus]);
+  const ig = post.platform==="INSTAGRAM" ? instagramOptions(post.instagramOptions) : null;
   const activeAsset = post.assets[activeAssetIdx] ?? post.assets[0] ?? null;
 
   const addComment = async (commentNote: string, timestampSeconds: number) => {
@@ -432,6 +434,12 @@ useEffect(() => {
         <aside className={styles.reviewDetails} id={`client-${post.id}-brief-panel`} role="tabpanel" aria-labelledby={`client-${post.id}-tab-${section}`} tabIndex={0}>
           <div className={styles.reviewSectionHeading}><h3>{sections.find(item=>item.id===section)?.label}</h3><span className={styles.approval} data-status={reviewStatus}>{APPROVAL_META[reviewStatus].text}</span></div>
           {section === "content" && <>
+          {ig && <section><h4>Instagram publishing</h4>
+            {post.assets.filter(a=>a.id!==ig.cover).length===1 && post.assets.some(a=>a.mediaType==="VIDEO") && <p>Reel · Feed sharing {ig.feed?"on":"off"} · {ig.cover?"Attached JPEG is the cover only":ig.frame?"Cover at "+ig.frame+"s":"Automatic cover"}</p>}
+            {ig.collaborators && <p>Collaborator invitations · {ig.collaborators}</p>}
+            {ig.location && <p>Place ID · {ig.location}</p>}
+            {!ig.cover && !ig.location && !ig.collaborators && !(post.assets.length===1 && post.assets[0].mediaType==="VIDEO") && <p>Feed post</p>}
+          </section>}
           {brief?.title && <section><h4>Post title</h4><p>{brief.title}</p></section>}
           {post.hook && <section><h4>Hook</h4><p>{post.hook}</p></section>}
           {caption && <section><h4>Caption</h4><p className="whitespace-pre-wrap break-words">{caption}</p></section>}

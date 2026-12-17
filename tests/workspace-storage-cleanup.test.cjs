@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { load } = require('./helpers/load-typescript.cjs');
 const normalize = row => Object.fromEntries(Object.entries(row).map(([key,value])=>[key, value!==null && ['bytes','sizeBytes','storageBytes','storageReservedBytes'].includes(key)?BigInt(value):value]));
-const { PGlite } = require('/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite');
+const { PGlite } = require(process.env.SHOWWORK_REVIEW_PGLITE_PATH || '/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite');
 
 async function fixture() {
   const pg = new PGlite();
   await pg.exec(`
     CREATE TABLE "SocialCalendar"(id TEXT PRIMARY KEY,"managerId" TEXT,"headerBannerDesktopUrl" TEXT,"headerBannerMobileUrl" TEXT,"aiBusinessSummary" TEXT,"aiBusinessSummarySourceHash" TEXT,"aiBusinessSummaryUpdatedAt" TIMESTAMP,"planStatus" TEXT,"planSubmittedAt" TIMESTAMP,"planApprovedAt" TIMESTAMP,"planApprovalNote" TEXT);
-    CREATE TABLE "CalendarPost"(id TEXT PRIMARY KEY,"calendarId" TEXT REFERENCES "SocialCalendar"(id) ON DELETE CASCADE,platform TEXT DEFAULT 'INSTAGRAM',"approvalStatus" TEXT DEFAULT 'PENDING',"publishStatus" TEXT DEFAULT 'NOT_SCHEDULED',"instagramPublishStatus" TEXT DEFAULT 'NOT_SCHEDULED',"tikTokPublishStatus" TEXT DEFAULT 'NOT_SCHEDULED',"publishWorkerStartedAt" TIMESTAMP,"tikTokInitStartedAt" TIMESTAMP,"tikTokPublishId" TEXT,"platformPostId" TEXT,"instagramMediaId" TEXT);
+    CREATE TABLE "CalendarPost"(id TEXT PRIMARY KEY,"deletedAt" TIMESTAMP,"postDate" TIMESTAMP DEFAULT now(),"calendarId" TEXT REFERENCES "SocialCalendar"(id) ON DELETE CASCADE,platform TEXT DEFAULT 'INSTAGRAM',"approvalStatus" TEXT DEFAULT 'PENDING',"publishStatus" TEXT DEFAULT 'NOT_SCHEDULED',"instagramPublishStatus" TEXT DEFAULT 'NOT_SCHEDULED',"tikTokPublishStatus" TEXT DEFAULT 'NOT_SCHEDULED',"publishWorkerStartedAt" TIMESTAMP,"tikTokInitStartedAt" TIMESTAMP,"tikTokPublishId" TEXT,"platformPostId" TEXT,"instagramMediaId" TEXT);
     CREATE TABLE "CalendarPostAsset"(id TEXT PRIMARY KEY,"postId" TEXT REFERENCES "CalendarPost"(id) ON DELETE CASCADE,"fileKey" TEXT,"sizeBytes" BIGINT,"mediaType" TEXT DEFAULT 'PHOTO',"displayOrder" INTEGER DEFAULT 0);
     CREATE TABLE "CalendarBusinessDocument"(id TEXT PRIMARY KEY,"calendarId" TEXT REFERENCES "SocialCalendar"(id) ON DELETE CASCADE,"fileKey" TEXT,"sizeBytes" BIGINT);
     CREATE TABLE "ContentWorkspaceUsage"("creatorId" TEXT PRIMARY KEY,"storageBytes" BIGINT,"storageReservedBytes" BIGINT);
@@ -31,8 +31,10 @@ async function fixture() {
         if (key==='post') { clauses.push(`"postId" IN(SELECT id FROM "CalendarPost" WHERE ${where(value,args,'CalendarPost')})`); continue; }
         if (key==='NOT' || key==='OR' || key==='AND') { const list=Array.isArray(value)?value:[value]; const nested=list.map(v=>(key==='NOT'?'NOT ':'')+'('+where(v,args,table)+')').join(key==='OR'?' OR ':' AND ');clauses.push(`(${nested})`);continue; }
         const column=`"${key}"`;
+        if (value === null) { clauses.push(column+' IS NULL'); continue; }
         if (value && typeof value==='object' && !(value instanceof Date)) {
-          if ('startsWith' in value) { args.push(value.startsWith+'%');clauses.push(`${column} LIKE $${args.length}`); }
+          if ('not' in value && value.not===null) clauses.push(column+' IS NOT NULL');
+          else if ('startsWith' in value) { args.push(value.startsWith+'%');clauses.push(`${column} LIKE $${args.length}`); }
           else if ('gte' in value) { args.push(value.gte);clauses.push(`${column}>=$${args.length}`); }
           else if ('in' in value) { const names=value.in.map(v=>{args.push(v);return '$'+args.length;});clauses.push(`${column} IN(${names.join(',')})`); }
           else throw Error('Unhandled filter '+key);

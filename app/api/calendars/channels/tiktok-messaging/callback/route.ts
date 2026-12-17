@@ -1,3 +1,4 @@
+import { channelReturnOrigin } from "@/lib/channelOAuthRedirect";
 import { recordWorkspaceNotice } from "@/lib/workspaceNotifications";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { NextRequest, NextResponse } from "next/server";
@@ -11,7 +12,7 @@ import { tikTokMessagingTokens, subscribeTikTokMessaging } from "@/lib/tiktokMes
 export const maxDuration = 60;
 export async function GET(req: NextRequest) {
   const redirect = (path: string) => {
-    const response = NextResponse.redirect(`${appUrl()}${path}`);
+    const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${path}`);
     response.cookies.set("showwork_tiktok-messaging_oauth_state", "", channelOAuthCookieOptions("tiktok-messaging", 0));
     return response;
   };

@@ -1,5 +1,5 @@
 /** Stage 4C.4 mock-only provider composition. No live native default exports/imports. */
-import { buildCaption, validatePublishContent } from './state';
+import { instagramPlan, buildCaption, validatePublishContent } from './state';
 import { parseTikTokSettings, validateTikTokSettings, tikTokPostInfo, type TikTokCreator } from '../tiktokSettings';
 import { policyHash, publishingContentHash } from './eligibilityPolicy';
 import type { CanonicalJob } from './canonicalContract';
@@ -55,7 +55,7 @@ export function createCapabilityProviderIntegration(deps:{environment:'isolated-
     JOIN "PublishingAccountVersion" v ON v."bindingId"=a.id AND v.version=b."accountVersion" LEFT JOIN "PublishingRetryGeneration" g ON g."jobId"=j.id WHERE j.id=$1`,[target.jobId])).rows[0] as CanonicalJob;
    check(r,'CANONICAL_JOB_MISSING');check(['intentId','revision','generation','platform','accountBindingId','accountVersion','providerAccountId','connectionId','contentHash'].every(k=>(r as any)[k]===(target as any)[k]),'PROVIDER_TARGET_CONFLICT');
    await deps.validation.validateExecution(tx,r);
-   const post=(await tx.query(`SELECT platform,"postType",caption,cta,hashtags,"taggedAccounts","linkUrl","tikTokSettings" FROM "CalendarPost" WHERE id=$1`,[r.postId])).rows[0];
+   const post=(await tx.query(`SELECT platform,"postType",caption,cta,hashtags,"taggedAccounts","linkUrl","tikTokSettings",to_jsonb("CalendarPost")->>'instagramOptions' AS "instagramOptions" FROM "CalendarPost" WHERE id=$1`,[r.postId])).rows[0];
    const assets=(await tx.query(`SELECT id,"fileKey","mediaType","displayOrder",to_jsonb(a)->>'objectVersion' AS "objectVersion",to_jsonb(a)->>'contentSha256' AS "contentSha256" FROM "CalendarPostAsset" a WHERE "postId"=$1 ORDER BY "displayOrder",id`,[r.postId])).rows;
    check(publishingContentHash(post,assets)===target.contentHash,'PROVIDER_CONTENT_CHANGED');return {post,assets};
   });
@@ -76,9 +76,24 @@ export function createCapabilityProviderIntegration(deps:{environment:'isolated-
   if(target.platform==='TIKTOK'){await io.reserveRate(target,'creator');creator=await io.creatorInfo(target);validateTikTokSettings(parseTikTokSettings(post.tikTokSettings),creator,video);}
   const media=await io.media(target,assets,creator);
   if(target.platform==='INSTAGRAM'){
-   for(let i=0;i<assets.length;i++){const r=await io.prepare(target,'IG_CONTAINER',{media:media[i],mediaType:assets[i].mediaType,carousel:assets.length>1,caption:assets.length===1?buildCaption({...post,linkUrl:null} as any):undefined});check(okay(r)&&ref(r.body.id),'IG_CONTAINER_NOT_READY');refs.push(ref(r.body.id)!);
-    if(assets[i].mediaType==='VIDEO'){const status=await io.prepare(target,'IG_CONTAINER_STATUS',{reference:refs.at(-1)});check(okay(status)&&status.body.status_code==='FINISHED','IG_CONTAINER_NOT_READY');}}
-   if(refs.length>1){const r=await io.prepare(target,'IG_CAROUSEL',{children:refs,caption:buildCaption({...post,linkUrl:null} as any)});check(okay(r)&&ref(r.body.id),'IG_CAROUSEL_NOT_READY');refs=[ref(r.body.id)!];}
+   const {items,fields}=instagramPlan(post.instagramOptions,assets as any[],media);
+   const ready=async(id:string)=>{
+    const status=await io.prepare(target,'IG_CONTAINER_STATUS',{reference:id});
+    check(okay(status)&&status.body.status_code==='FINISHED','IG_CONTAINER_NOT_READY');
+   };
+   const text=buildCaption({...post,linkUrl:null} as any);
+   for(const {asset,url} of items){
+    const r=await io.prepare(target,'IG_CONTAINER',{media:url,mediaType:asset.mediaType,carousel:items.length>1,...(items.length===1?{caption:text,...fields}:{})});
+    check(okay(r)&&ref(r.body.id),'IG_CONTAINER_NOT_READY');
+    refs.push(ref(r.body.id)!);
+    await ready(refs.at(-1)!);
+   }
+   if(refs.length>1){
+    const r=await io.prepare(target,'IG_CAROUSEL',{children:refs,caption:text,...fields});
+    check(okay(r)&&ref(r.body.id),'IG_CAROUSEL_NOT_READY');
+    refs=[ref(r.body.id)!];
+    await ready(refs[0]);
+   }
   }else if(target.platform==='FACEBOOK'){
    if(video&&/reel/i.test(post.postType??'')){const r=await io.prepare(target,'FB_REEL_START',{upload_phase:'start'});check(okay(r)&&ref(r.body.video_id),'FB_REEL_NOT_READY');refs=[ref(r.body.video_id)!];const upload=await io.prepare(target,'FB_REEL_UPLOAD',{video_id:refs[0],media:media[0],...(r.body.upload_url?{uploadUrl:r.body.upload_url}:{})});check(okay(upload),'FB_REEL_NOT_READY');}
    else if(!video)for(const url of media){const r=await io.prepare(target,'FB_PHOTO',{url,published:false});check(okay(r)&&ref(r.body.id),'FB_PHOTO_NOT_READY');refs.push(ref(r.body.id)!);}

@@ -1,4 +1,4 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
 import {nativeBillingFetch as fetch} from './publishing/nativeApplicationContext';
 
 function paystackSecretKey(): string {

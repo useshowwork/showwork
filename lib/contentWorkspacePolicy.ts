@@ -75,7 +75,7 @@ export function getContentWorkspacePlan(
 ): ContentWorkspacePlan | null {
   const complimentary = workspaceComplimentaryPlan(account);
   if (account.contentWorkspacePlan === "ENGAGE") return complimentary ?? "ENGAGE";
-  if (isContentWorkspaceTrialActive(account)) return "UNLIMITED";
+  if (!complimentary && isContentWorkspaceTrialActive(account)) return "UNLIMITED";
   if (complimentary) {
     const order = ["CREATOR", "GROWTH", "STUDIO", "UNLIMITED"];
     return account.contentWorkspaceBillingStatus === "ACTIVE" && account.contentWorkspacePlan &&

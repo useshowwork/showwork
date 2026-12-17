@@ -674,3 +674,32 @@ test('WhatsApp credentials are encrypted, authenticated and bound to the connect
   process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY = 'cd'.repeat(32);
   assert.throws(() => readWhatsAppToken(encrypted, owner), /could not unlock/);
 });
+
+test('WhatsApp settings distinguish missing encryption from missing Embedded Signup configuration', async () => {
+  const { NextRequest } = require('next/server');
+  const context = { params: Promise.resolve({ id: 'workspace' }) };
+  const request = new NextRequest('https://showwork.test/api');
+  const config = { appId: '11111', configId: '1806703427075642', graphVersion: 'v26.0' };
+  let appReady = false, keyReady = false, signup = null, canManage = true;
+  const route = load('app/api/calendars/[id]/channels/whatsapp/route.ts', {
+    '@/lib/auth': { getCurrentCreator: async () => ({ id: 'owner' }) },
+    '@/lib/calendarPermissions': { hasCalendarPermission: async (_actor, _workspace, permission) => permission === 'channels.view' || canManage },
+    '@/lib/db': { db: { socialConnection: { findFirst: async () => null } } },
+    '@/lib/socialMessaging/whatsapp': {
+      whatsappConfigured: () => appReady, whatsappEmbeddedSignupConfig: () => signup,
+    },
+    '@/lib/socialMessaging/whatsappCredentials': { whatsappTokenEncryptionConfigured: () => keyReady },
+  });
+  const getSettings = async () => (await route.GET(request, context)).json();
+  assert.equal((await getSettings()).setupIssue, 'APP_CONFIGURATION');
+  appReady = true;
+  signup = config;
+  assert.deepEqual(await getSettings(), { configured: false, signup: null, setupIssue: 'TOKEN_ENCRYPTION', connection: null });
+  keyReady = true;
+  signup = null;
+  assert.deepEqual(await getSettings(), { configured: true, signup: null, setupIssue: 'EMBEDDED_SIGNUP_CONFIGURATION', connection: null });
+  signup = config;
+  assert.deepEqual(await getSettings(), { configured: true, signup: config, setupIssue: null, connection: null });
+  canManage = false;
+  assert.deepEqual(await getSettings(), { configured: true, signup: null, setupIssue: null, connection: null });
+});

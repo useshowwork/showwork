@@ -56,3 +56,8 @@ dump*
 /dist-knowledge/
 .vercel
 .env*
+
+# Local database archives
+*.dump
+*.backup
+*.sql.gz

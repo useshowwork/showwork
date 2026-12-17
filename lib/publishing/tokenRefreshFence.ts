@@ -1,3 +1,4 @@
+import { refreshWindowMs } from "../channelRefresh";
 import {randomUUID} from 'node:crypto';
 import type {OwnershipDatabase} from './ownership';
 import type {PublicationTarget} from './externalAuthorization';
@@ -16,7 +17,7 @@ export function createFencedTokenRefresh(deps:{database:OwnershipDatabase;valida
   const token=await deps.coordination.reserveRefresh(key);
   const original=await bound(target);
   if(target.platform==='TIKTOK'){
-   if(original.accessTokenExpiresAt&&new Date(original.accessTokenExpiresAt).getTime()>Date.now()+60000){
+   if(original.accessTokenExpiresAt&&new Date(original.accessTokenExpiresAt).getTime()>Date.now() + refreshWindowMs(target.platform)){
     await deps.database.transaction(tx=>tx.query(`DELETE FROM "PublishingCoordinationLease" WHERE key=$1 AND token=$2`,[key,token]));
     return {operationId:randomUUID(),maySend:false};
    }

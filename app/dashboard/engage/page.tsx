@@ -1,3 +1,4 @@
+import { workspaceComplimentaryPlan } from "@/lib/complimentaryAccess";
 import { getContentWorkspacePlan, hasBundledEngageAccess } from "@/lib/contentWorkspacePolicy";
 import AccountAvatarLink from "@/components/identity/AccountAvatarLink";
 import ShowworkLogo from "@/components/brand/ShowworkLogo";
@@ -78,12 +79,13 @@ export default async function EngagePage({
     );
   }
 
-  const engage = creator.contentWorkspacePlan === "ENGAGE";
+  const engage = getContentWorkspacePlan(creator) === "ENGAGE";
+  const granted = workspaceComplimentaryPlan(creator) === "ENGAGE";
   const trial =
-    engage &&
+    engage && !granted &&
     creator.contentWorkspaceBillingStatus === "TRIAL" &&
     isContentWorkspaceTrialActive(creator);
-  const active = engage && (creator.contentWorkspaceBillingStatus === "ACTIVE" || trial);
+  const active = engage && (granted || creator.contentWorkspaceBillingStatus === "ACTIVE" || trial);
   const trialAvailable =
     !creator.contentWorkspaceTrialUsedAt &&
     creator.contentWorkspaceBillingStatus !== "ACTIVE" &&
@@ -183,7 +185,7 @@ export default async function EngagePage({
                     {trial ? (
                       <>Your free trial ends <strong>{trialEnd}</strong>. Subscribe to keep access after your trial.</>
                     ) : (
-                      <>Subscription active · {creator.contentWorkspaceBillingCycle === "ANNUAL" ? "₦149,000 / year" : "₦14,900 / month"}</>
+                      granted ? <>Complimentary access</> : <>Subscription active · {creator.contentWorkspaceBillingCycle === "ANNUAL" ? "₦149,000 / year" : "₦14,900 / month"}</>
                     )}
                   </p>
                   <Link href={home} className={styles.primary}>
@@ -201,7 +203,7 @@ export default async function EngagePage({
                         <EngageStart active={false} existingSubscription={false} billingCycle={cycle} />
                       </div>
                     </details>
-                  ) : <EngageBillingActions />}
+                  ) : creator.contentWorkspaceBillingStatus === "ACTIVE" && creator.contentWorkspacePlan === "ENGAGE" ? <EngageBillingActions /> : null}
                 </>
               ) : (
                 <>

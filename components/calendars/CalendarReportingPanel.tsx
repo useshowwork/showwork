@@ -11,6 +11,7 @@ import ReportingLeadMetrics from "./ReportingLeadMetrics";
 import ReportingVisuals from "./ReportingVisuals";
 import ReportingChannels from "./ReportingChannels";
 import ReportingComments from "./ReportingComments";
+import PublishingPerformance from "./PublishingPerformance";
 import ReportingInsights from "./ReportingInsights";
 import dashboardStyles from "./ReportingDashboard.module.css";
 
@@ -53,6 +54,7 @@ export type Report = {
     accountMetricSnapshots: Array<{ snapshotDate: string; followers: number | null; followerGrowth: number | null; reach: number | null; views: number | null; engagement: number | null; additionalMetrics?: Record<string, unknown> | null }>;
   }>;
   accountPosts: Array<{
+    linked?:boolean; checkpoints?:Record<string,import("@/lib/reporting/publishingPerformance").Observation>|null;
     id: string; connectionId: string; platform: string; platformPostId: string; caption: string | null; postType: string | null;
     publishedAt: string; permalink: string | null; views: number | null; reach: number | null;
     impressions: number | null; engagement: number | null; likes: number | null; comments: number | null;
@@ -337,6 +339,7 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
         <div className={dashboardStyles.metricGrid}>{primaryCards.map(({ title, metric, icon: Icon, tint }) => <article key={title} className={dashboardStyles.metricCard} data-unavailable={metric.value == null}><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-slate-600">{title}</p><span className={`flex h-8 w-8 items-center justify-center rounded-lg ${tint}`}><Icon className="h-4 w-4" aria-hidden="true"/></span></div><p className="mt-3 text-3xl font-semibold tracking-tight">{number(metric.value)}</p><p className="mt-1 text-xs leading-5 text-slate-500">{metric.basis}</p><div className="mt-3"><Trend metric={metric} followers={title.includes("followers") || title === "Followers"}/></div></article>)}</div>
         {canViewLeads && report.leads && <ReportingLeadMetrics leads={report.leads} onOpen={onOpenLeads || (!clientSlug ? navigateToLeads : undefined)} />}
         <ReportingVisuals timeline={timeline} posts={report.accountPosts} compact />
+        {isManager && !clientSlug && advancedAccess && report.advancedAccess && <PublishingPerformance key={calendarId} report={report}/>}
         <div className={dashboardStyles.overviewBottom}>
           <section className={dashboardStyles.topPosts}><div><h2>Top posts</h2><button type="button" onClick={() => showSection("channel-detail", true)}>View all <ArrowUpRight size={14}/></button></div><p>Ranked by available lifetime engagements.</p>{topPosts.length ? topPosts.map(post => <article key={post.id}><PlatformBrandIcon platform={post.platform} size={21}/><div><p>{post.caption || post.postType || "Published post"}</p><span>{new Date(post.publishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · {number(post.engagement)} engagements</span></div>{post.permalink && <a href={post.permalink} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label[post.platform] || post.platform} post`}><ArrowUpRight size={17}/></a>}</article>) : <p className={dashboardStyles.empty}>No post metrics for this period yet.</p>}</section>
           <section className={dashboardStyles.recommendedAction} aria-labelledby="next-move-title">

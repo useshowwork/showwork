@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Showwork Intelligence and process eligible exports
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=1h
+RandomizedDelaySec=2min
+Unit=showwork-intelligence.service
+
+[Install]
+WantedBy=timers.target

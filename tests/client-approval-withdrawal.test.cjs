@@ -21,7 +21,7 @@ function fixture(platform='X',status='SCHEDULED') {
  },
  }}},
  });
- const respond=(action,note)=>api.POST({cookies:{get:()=>({value:'viewer-token'})},json:async()=>({action,note})},{params:Promise.resolve({slug:'calendar',postId:'post'})});
+ const respond=(action,note)=>api.POST({headers:new Headers(),cookies:{get:()=>({value:'viewer-token'})},json:async()=>({action,note})},{params:Promise.resolve({slug:'calendar',postId:'post'})});
  return {respond,writes,current:()=>current,race:()=>race=true,key};
 }
 test('client can withdraw approval on every scheduled platform and preserve their feedback',async()=>{

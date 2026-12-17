@@ -64,7 +64,7 @@ test('client approval schedules connected posts only while automation is enabled
    '@/lib/db':{db:{socialCalendar:{findUnique:async()=>({id:'calendar',autoPublishEnabled:enabled,manager:{email:'owner@example.test'},collaborators:[]})},socialConnection:{findFirst:async()=>({id:'connection'})},calendarPost:{findUnique:async()=>post,updateMany:async({data})=>{post={...post,...data};return {count:1};},findUniqueOrThrow:async()=>post}}},
    '@/lib/publishing/state':{PUBLISHING_PLATFORMS:['INSTAGRAM','TIKTOK'],publishingStatus:p=>p[field],statusWhere:()=>({}),statusUpdate:(_p,s)=>({[field]:s}),buildCaption:()=>'',validatePublishContent:()=>{}},
   });
-  const response=await route.POST({cookies:{get:()=>({value:'viewer'})},json:async()=>({action:'approve'})},{params:Promise.resolve({slug:'calendar',postId:'post'})});
+  const response=await route.POST({headers:new Headers(),cookies:{get:()=>({value:'viewer'})},json:async()=>({action:'approve'})},{params:Promise.resolve({slug:'calendar',postId:'post'})});
   assert.equal(response.status,200);assert.equal(post.approvalStatus,'APPROVED');assert.equal(post[field],expected);
  }
 });

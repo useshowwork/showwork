@@ -4,7 +4,11 @@ const {load}=require('./helpers/load-typescript.cjs');
 const location=process.env.SHOWWORK_REVIEW_PGLITE_PATH||'/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite';
 test('migration, isolation, concurrency, resumable indexing, updates/deletes and model upgrades',async()=>{
  const {PGlite}=require(location);const pg=new PGlite();
- await pg.exec(`CREATE TABLE "CalendarBusinessDocument" (id TEXT PRIMARY KEY,"calendarId" TEXT NOT NULL,"originalName" TEXT NOT NULL,"websiteUrl" TEXT,"extractedText" TEXT);
+ await pg.exec(`CREATE TABLE "Creator"(id TEXT PRIMARY KEY,"contentWorkspaceBillingStatus" TEXT);
+ CREATE TABLE "SocialCalendar"(id TEXT PRIMARY KEY,"managerId" TEXT);
+ INSERT INTO "Creator" VALUES('a','ACTIVE'),('b','ACTIVE');
+ INSERT INTO "SocialCalendar" VALUES('workspace-a','a'),('workspace-b','b');
+ CREATE TABLE "CalendarBusinessDocument" (id TEXT PRIMARY KEY,"calendarId" TEXT NOT NULL,"originalName" TEXT NOT NULL,"websiteUrl" TEXT,"extractedText" TEXT);
  INSERT INTO "CalendarBusinessDocument" VALUES ('a','workspace-a','Price',null,'Nimbus Pro costs GBP 450.'),('b','workspace-b','Private',null,'PRIVATE OTHER WORKSPACE');`);
  await pg.exec(fs.readFileSync('prisma/migrations/20261025160000_hybrid_knowledge_index/migration.sql','utf8'));
  const sql={query:(q,p)=>pg.query(q,p)};

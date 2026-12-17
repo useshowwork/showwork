@@ -6,10 +6,16 @@ const ts = require('typescript');
 function route({ creator = { id: 'owner' }, owner = 'owner', confirmation = 'RESET', publishing = 0, fail = false, active = true } = {}) {
   const calls = [];
   const tx = {
-    calendarPost: { count: async () => publishing, deleteMany: async (args) => { calls.push(['posts', args]); return { count: 3 }; } },
-    calendarPostAsset: { findMany: async () => [{ fileKey: 'asset' }] },
+    $queryRaw: async () => [],
+    $executeRaw: async (q, ...values) => {
+      if (q.join('').includes('INSERT INTO "WorkspaceStorageCleanup"')) calls.push(['queue', JSON.parse(values[0])]);
+      return 1;
+    },
+    contentWorkspaceStorageReservation: {findMany:async()=>[]},
+    calendarPost: { findMany: async () => publishing ? [{id:"blocked",publishStatus:"PUBLISHING",postDate:new Date()}] : [], deleteMany: async (args) => { calls.push(['posts', args]); return { count: 3 }; } },
+    calendarPostAsset: { findMany: async () => [{ fileKey: 'calendars/calendar/post/asset', sizeBytes:5n }] },
     calendarImport: { deleteMany: async (args) => calls.push(['imports', args]) },
-    socialCalendar: { update: async (args) => calls.push(['plan', args]) },
+    socialCalendar: { findUnique:async()=>({managerId:owner}), update: async (args) => calls.push(['plan', args]) },
   };
   const mocks = {
     '@/lib/publishing/applicationBoundary': require('./helpers/load-typescript.cjs').load('lib/publishing/applicationBoundary.ts'),
@@ -19,6 +25,7 @@ function route({ creator = { id: 'owner' }, owner = 'owner', confirmation = 'RES
     '@/lib/db': { db: { socialCalendar: { findUnique: async () => owner ? { managerId: owner } : null }, $transaction: async (fn) => { const result = await fn(tx); if (fail) throw new Error('rollback'); calls.push(['commit']); return result; } } },
     '@/lib/r2': { deleteObject: async (key) => calls.push(['file', key]) },
   };
+  mocks['@/lib/workspaceDeletion'] = require('./helpers/load-typescript.cjs').load('lib/workspaceDeletion.ts', mocks);
   const mod = { exports: {} };
   const source = fs.readFileSync('app/api/calendars/[id]/reset/route.ts', 'utf8');
   new Function('require', 'module', 'exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(name => mocks[name], mod, mod.exports);
@@ -39,7 +46,7 @@ test('reset blocks while a post is publishing', async () => {
   assert.equal(r.calls.some(([kind]) => ['posts', 'file', 'plan'].includes(kind)), false);
 });
 
-test('reset clears only this calendar and removes files after committing', async () => {
+test('reset clears only this calendar and durably queues scoped file cleanup before commit', async () => {
   const r = route();
   const response = await r.run();
   assert.equal(response.status, 200);
@@ -47,7 +54,13 @@ test('reset clears only this calendar and removes files after committing', async
   assert.deepEqual(r.calls[0], ['posts', { where: { calendarId: 'calendar' } }]);
   assert.deepEqual(r.calls[1], ['imports', { where: { calendarId: 'calendar' } }]);
   assert.equal(r.calls[2][1].data.planStatus, 'BUILDING');
-  assert.deepEqual(r.calls.slice(-2), [['commit'], ['file', 'asset']]);
+  assert.equal(response.body.cleanupQueued,true);
+  assert.deepEqual(r.calls.map(c=>c[0]),['posts','imports','plan','queue','commit']);
+  const [job] = r.calls[3][1];
+  assert.equal(job.fileKey,'calendars/calendar/post/asset');
+  assert.equal(job.creatorId,'owner');
+  assert.equal(job.calendarId,'calendar');
+  assert.equal(job.bytes,'5');
 });
 
 test('transaction failure never deletes attached files', async () => {

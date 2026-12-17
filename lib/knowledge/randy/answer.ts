@@ -18,6 +18,7 @@ export function isAffirmativeGoAhead(text: string): boolean {
     'go for it', 'make it happen', 'fine by me', 'looks good',
     'save', 'save it', 'add it', 'yes save', 'yes add',
     'yes please proceed', 'yes, please proceed', 'yes, go ahead',
+    'please do that', 'sounds good, do it', 'add it to knowledge',
     'go on', 'do that', 'please continue', 'perfect, do it',
     'run research', 'run the research', 'do the research',
     'proceed with research', 'proceed with the research',

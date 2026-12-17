@@ -13,7 +13,7 @@ test('contextual help destinations have the right default product', () => {
 });
 test('canonical portfolio help escapes tenant subdomain routing', () => {
     const old = process.env.NEXT_PUBLIC_APP_URL;
-    try { process.env.NEXT_PUBLIC_APP_URL = 'https://useshowwork.com'; assert.equal(helpHref('portfolio', undefined, true), 'https://useshowwork.com/help/portfolio'); process.env.NEXT_PUBLIC_APP_URL = "https://useshowwork.com"; assert.equal(helpHref('portfolio', undefined, true), 'http://localhost:3000/help/portfolio'); } finally { if (old === undefined) delete process.env.NEXT_PUBLIC_APP_URL; else process.env.NEXT_PUBLIC_APP_URL = old; }
+    try { process.env.NEXT_PUBLIC_APP_URL = 'https://useshowwork.com'; assert.equal(helpHref('portfolio', undefined, true), 'https://useshowwork.com/help/portfolio'); process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000"; assert.equal(helpHref('portfolio', undefined, true), 'http://localhost:3000/help/portfolio'); } finally { if (old === undefined) delete process.env.NEXT_PUBLIC_APP_URL; else process.env.NEXT_PUBLIC_APP_URL = old; }
 });
 test('shared help links preserve current work and have accessible labels', () => {
     for (const product of ['workspace', 'portfolio', 'delivery']) { const html = renderToStaticMarkup(React.createElement(HelpLink, { product })); assert.ok(html.includes(`href="${helpHref(product)}"`)); assert.match(html, /target="_blank"/); assert.match(html, /noopener noreferrer/); assert.ok(html.includes('Help &amp; guides')); assert.ok(html.includes('opens in a new tab')); }

@@ -1,3 +1,5 @@
+import { publishingIntegrationInstalled, nativePolicyExecutionAllowed, invokePublishingEntrypoint } from "@/lib/publishing/applicationBoundary";
+import { getContentWorkspacePlan } from "@/lib/contentWorkspacePolicy";
 import BillingBenefits from "@/components/billing/BillingBenefits";
 import { billingPriceQuotes } from "@/lib/billingOffers";
 import { workspaceComplimentaryPlan, workspaceComplimentaryEndsAt, complimentaryAccessSelect } from "@/lib/complimentaryAccess";
@@ -46,6 +48,13 @@ export default async function BillingPage({
     cycle: cycleParam,
     historyPage,
   } = await searchParams;
+
+  // Only delivery verification can need a write. Render all billing reads through the policy.
+  const candidate = reference ?? trxref;
+  const deliveryCallback = payment === "callback" && productParam === "delivery" &&
+    typeof candidate === "string" && candidate.startsWith("showwork_sub_");
+  /* canonical-integration-boundary */ if (publishingIntegrationInstalled()) { if (!deliveryCallback && !nativePolicyExecutionAllowed("app/dashboard/billing/page.tsx#BillingPage@23")) { return await invokePublishingEntrypoint<never>("app/dashboard/billing/page.tsx#BillingPage@23", Array.from(arguments)); } } /* end-canonical-integration-boundary */
+
 
   /*
    * ------------------------------------------------------------
@@ -96,8 +105,9 @@ export default async function BillingPage({
       ? productParam
       : selectedTierParam === "ENGAGE"
         ? "engage"
-        : creator?.contentWorkspacePlan === "ENGAGE"
-          ? workspaceComplimentaryPlan(creator) ? "content-workspace" : "engage"
+        : creator && getContentWorkspacePlan(creator) === "ENGAGE"
+          ? "engage"
+          : creator && workspaceComplimentaryPlan(creator) ? "content-workspace"
           : "delivery";
 
   if (!creator) {
@@ -130,7 +140,7 @@ export default async function BillingPage({
   const ref = reference ?? trxref;
 
   let paymentVerified = false;
-  if (selectedProduct === "delivery" && payment === "callback" && ref &&
+  if (deliveryCallback && ref &&
       ref.startsWith(`showwork_sub_${creator.id}_`)) {
     try {
       const verification = await verifyTransaction(ref);
@@ -143,14 +153,6 @@ export default async function BillingPage({
       const match = planCode
         ? await resolveDeliveryPlan(planCode, creator.id)
         : null;
-        console.log("Showwork subscription callback verification:", {
-  reference: ref,
-  verificationStatus: verification?.data?.status ?? null,
-  planCode,
-  match,
-  customerCode: verification?.data?.customer?.customer_code ?? null,
-});
-
       const customerCode =
         verification?.data?.customer?.customer_code;
 
@@ -257,6 +259,8 @@ export default async function BillingPage({
    * ------------------------------------------------------------
    */
 
+  // Failed or foreign callbacks must re-enter the normal read policy.
+  /* canonical-integration-boundary */ if (publishingIntegrationInstalled()) { if (!nativePolicyExecutionAllowed("app/dashboard/billing/page.tsx#BillingPage@23")) { return await invokePublishingEntrypoint<never>("app/dashboard/billing/page.tsx#BillingPage@23", [{ searchParams: Promise.resolve({ product: productParam, tier: selectedTierParam, cycle: cycleParam, historyPage }) }]); } } /* end-canonical-integration-boundary */
   const [
     usage,
     workspaceBilling,

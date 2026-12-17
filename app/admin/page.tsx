@@ -11,6 +11,7 @@ import { getAdminTotals, getAdminAnalytics } from "@/lib/adminAnalytics";
 import { AdminMetric, ngn } from "@/components/admin/AdminMetrics";
 import AnalyticsChart from "@/components/admin/AnalyticsChart";
 import { getCurrentCreator } from "@/lib/auth";
+import { rights } from "@/lib/intelligence/auth";
 import { isAdminEmail } from "@/lib/admin";
 import { notFound, redirect } from "next/navigation";
 export default async function AdminPage() {
@@ -35,13 +36,24 @@ export default async function AdminPage() {
             A clear view of Showwork. Everything you need to start your day.
           </p>
         </div>
-        <Link
-          href="/admin/analytics"
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white"
-        >
-          Explore analytics
-          <ArrowUpRight size={16} />
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          {!creator.isDeactivated && rights(creator.email).includes("view") && (
+            <Link
+              href="/admin/intelligence"
+              className="flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-50"
+            >
+              Showwork Intelligence
+              <ArrowUpRight size={16} />
+            </Link>
+          )}
+          <Link
+            href="/admin/analytics"
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white"
+          >
+            Explore analytics
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <AdminMetric

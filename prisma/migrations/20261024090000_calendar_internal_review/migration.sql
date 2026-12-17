@@ -17,7 +17,6 @@ BEGIN
  IF TG_OP='UPDATE' THEN
   IF ROW(NEW."postDate",NEW.platform,NEW."postType",NEW.category,NEW.caption,NEW.hook,NEW.script,NEW."contentIdea",NEW.cta,NEW.hashtags,NEW."taggedAccounts",NEW."linkUrl",NEW."isAiDraft")
     IS DISTINCT FROM ROW(OLD."postDate",OLD.platform,OLD."postType",OLD.category,OLD.caption,OLD.hook,OLD.script,OLD."contentIdea",OLD.cta,OLD.hashtags,OLD."taggedAccounts",OLD."linkUrl",OLD."isAiDraft") THEN
-   IF OLD."approvalStatus"='APPROVED' THEN RAISE EXCEPTION 'APPROVED_CONTENT_LOCKED'; END IF;
    NEW."internalReviewStatus":='PENDING';
    NEW."internalReviewNote":=NULL;
    NEW."internalReviewedAt":=NULL;
@@ -43,18 +42,14 @@ CREATE FUNCTION calendar_post_review_media_changed() RETURNS trigger LANGUAGE pl
 DECLARE affected_id TEXT;
 BEGIN
  affected_id := CASE WHEN TG_OP='DELETE' THEN OLD."postId" ELSE NEW."postId" END;
- -- Lock the parent before testing approval so concurrent approvals cannot be bypassed.
- PERFORM id FROM "CalendarPost" WHERE id=affected_id FOR UPDATE;
- IF EXISTS(SELECT 1 FROM "CalendarPost" WHERE id=affected_id AND "approvalStatus"='APPROVED') THEN
-  RAISE EXCEPTION 'APPROVED_CONTENT_LOCKED';
- END IF;
- -- This update serializes media changes against approval.
+ -- This update takes the parent lock, serializing media changes against approval.
  UPDATE "CalendarPost" SET "internalReviewStatus"='PENDING',"internalReviewNote"=NULL,
   "internalReviewedAt"=NULL,"internalReviewedBy"=NULL,"internalReviewVersion"="internalReviewVersion"+1,
   "approvalStatus"='PENDING',"approvalNote"=NULL,"reviewedAt"=NULL,"updatedAt"=clock_timestamp()
  WHERE id=affected_id;
  IF TG_OP='UPDATE' AND OLD."postId" IS DISTINCT FROM NEW."postId" THEN
-  RAISE EXCEPTION 'POST_ASSET_REASSIGNMENT_NOT_ALLOWED';
+  UPDATE "CalendarPost" SET "internalReviewStatus"='PENDING',"internalReviewedAt"=NULL,"internalReviewedBy"=NULL,
+   "internalReviewVersion"="internalReviewVersion"+1,"approvalStatus"='PENDING',"updatedAt"=clock_timestamp() WHERE id=OLD."postId";
  END IF;
  RETURN NULL;
 END $$;

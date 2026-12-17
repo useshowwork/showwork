@@ -31,9 +31,14 @@ export async function GET(_req: NextRequest, { params }: Context) {
   if (!(await hasCalendarPermission(creator.id, id, "channels.view"))) return NextResponse.json({ error: "Workspace not found." }, { status: 404 });
   const connection = await db.socialConnection.findFirst({ where: { calendarId: id, platform: "WHATSAPP", status: { not: "DISCONNECTED" } },
     orderBy: { connectedAt: "desc" }, select: publicFields });
-  const canConnect = whatsappConfigured() && whatsappTokenEncryptionConfigured();
-  const signup = canConnect && await hasCalendarPermission(creator.id, id, "channels.manage") ? whatsappEmbeddedSignupConfig() : null;
-  return NextResponse.json({ configured: canConnect, signup, connection }, { headers: { "Cache-Control": "private, no-store" } });
+  const appConfigured = whatsappConfigured();
+  const encryptionConfigured = whatsappTokenEncryptionConfigured();
+  const configured = appConfigured && encryptionConfigured;
+  const canManage = await hasCalendarPermission(creator.id, id, "channels.manage");
+  const signup = configured && canManage ? whatsappEmbeddedSignupConfig() : null;
+  const setupIssue = !canManage ? null : !appConfigured ? "APP_CONFIGURATION"
+    : !encryptionConfigured ? "TOKEN_ENCRYPTION" : !signup ? "EMBEDDED_SIGNUP_CONFIGURATION" : null;
+  return NextResponse.json({ configured, signup, setupIssue, connection }, { headers: { "Cache-Control": "private, no-store" } });
 }
 export async function POST(req: NextRequest, { params }: Context) {
   if (!isSameRequestOrigin(req)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });

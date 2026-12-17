@@ -122,7 +122,7 @@ test('cancel API uses the storage owner and the feature permission belonging to 
   }
 });
 test('actual reservation and usage lock SQL executes in isolated PostgreSQL (PGlite)', async () => {
-  const {PGlite} = require('/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite');
+  const {PGlite} = require(process.env.SHOWWORK_REVIEW_PGLITE_PATH || '/private/tmp/showwork-workflow-qa/node_modules/@electric-sql/pglite');
   const pg = new PGlite();
   try {
     await pg.exec(`CREATE TABLE "ContentWorkspaceStorageReservation"(id TEXT PRIMARY KEY,"expiresAt" TIMESTAMPTZ); CREATE TABLE "ContentWorkspaceUsage"("creatorId" TEXT PRIMARY KEY); INSERT INTO "ContentWorkspaceStorageReservation" VALUES ('future',now()+interval '1 hour'),('expired',now()-interval '1 hour'); INSERT INTO "ContentWorkspaceUsage" VALUES ('owner');`);

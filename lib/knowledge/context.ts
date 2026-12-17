@@ -59,7 +59,7 @@ export async function getBusinessKnowledgeContext(calendarId: string, query: str
     connectedChannels.length ? `- Connected Social Channels: ${connectedChannels.join(', ')}` : null,
   ].filter(Boolean).join('\n') : "";
 
-  const overview = calendar?.aiBusinessSummary?.trim() && (!fullContent || calendar.aiBusinessSummarySourceHash === hash)
+  const overview = calendar?.aiBusinessSummary?.trim() && calendar.aiBusinessSummarySourceHash === hash
     ? `\n\nBUSINESS OVERVIEW (current workspace summary of business, audience and products):\n${calendar.aiBusinessSummary.slice(0, 6000)}`
     : "";
 
@@ -73,15 +73,14 @@ export async function getBusinessKnowledgeContext(calendarId: string, query: str
 
   let context = profileSection + personalitySection + (evidenceSection || (overview ? "" : "\nNo usable business source material is available. Brand personality is style only; do not invent business facts. Request clarification or hand off to a human.")) + overview;
 
-  const run = (await db.businessResearchRun.findFirst({
+  // Never use market hypotheses in customer replies or reuse findings tied to removed sources.
+  if (purpose === "reply") return context;
+  const run = await db.businessResearchRun.findFirst({
     where: { calendarId, status: "SUCCEEDED", sourceHash: hash, completedAt: { gte: new Date(Date.now() - 30 * 86400000) } },
     orderBy: { completedAt: "desc" },
-  })) ?? (await db.businessResearchRun.findFirst({
-    where: { calendarId, status: "SUCCEEDED", completedAt: { gte: new Date(Date.now() - 30 * 86400000) } },
-    orderBy: { completedAt: "desc" },
-  }));
+  });
   const result = run?.result as { findings?: { id: string; title: string; learning: string; application: string; sourceUrls: string[] }[] } | null;
-  const findings = result?.findings?.filter(f => !(run?.excludedFindingIds ?? []).includes(f.id) && f.sourceUrls.some(url => sourceAllowed(url, (calendar?.researchPlan as ResearchPlan | null)?.excludedDomains ?? []))).map(f => ({ ...f, sourceUrls: f.sourceUrls.filter(url => sourceAllowed(url, (calendar?.researchPlan as ResearchPlan | null)?.excludedDomains ?? [])) })) ?? [];
+  const findings = result?.findings?.filter(f => !(run?.excludedFindingIds ?? []).includes(f.id) && Array.isArray(f.sourceUrls) && f.sourceUrls.some(url => sourceAllowed(url, (calendar?.researchPlan as ResearchPlan | null)?.excludedDomains ?? []))).map(f => ({ ...f, sourceUrls: f.sourceUrls.filter(url => sourceAllowed(url, (calendar?.researchPlan as ResearchPlan | null)?.excludedDomains ?? [])) })) ?? [];
   if (findings.length) context += `\n\nEXTERNAL RESEARCH — hypotheses and market findings for context, not verified business facts. Observed analytics and documented facts take precedence. Cite the sources when discussing these findings:\n${JSON.stringify(findings).slice(0, 14000)}`;
   return context;
 }

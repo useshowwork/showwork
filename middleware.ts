@@ -4,6 +4,13 @@ const ROOT_DOMAIN = "useshowwork.com";
 
 /** Old and new portfolio hosts resolve to the same database-backed slug route. */
 export function middleware(req: NextRequest) {
+  if(req.nextUrl.pathname.startsWith("/pulse/")){
+    const response=NextResponse.next();
+    response.headers.set("Referrer-Policy","no-referrer");
+    response.headers.set("X-Robots-Tag","noindex, nofollow");
+    response.headers.set("Content-Security-Policy","script-src 'self' 'unsafe-inline'"+(process.env.NODE_ENV==="development"?" 'unsafe-eval'":"")+"; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'");
+    return response;
+  }
   const capture = (response: NextResponse) => {
     const code = req.nextUrl.searchParams.get("ref")?.trim().toUpperCase();
     // Last explicit referral link wins for 30 days; signup validates active partner eligibility.
@@ -14,6 +21,20 @@ export function middleware(req: NextRequest) {
   // Do not interpret forwarded hosts, arbitrary origins, nested hosts or malformed DNS labels as tenants.
   if (!/^[a-z\d.-]+(?::\d+)?$/i.test(authority)) return capture(NextResponse.next());
   const hostname = authority.replace(/:\d+$/, "").replace(/\.$/, "").toLowerCase();
+  // A provider may require the apex callback even for a www session.
+  // Retry only on the other first-party host. The handler still validates
+  // the signed state, nonce, session and permissions before exchanging code.
+  const callback = /^\/api\/calendars\/(instagram\/login-callback|(?:instagram|tiktok|channels\/(?:facebook|linkedin|x|tiktok-messaging))\/callback)$/.exec(req.nextUrl.pathname);
+  if (callback && req.method === "GET" && [ROOT_DOMAIN, "www." + ROOT_DOMAIN].includes(hostname)
+    && req.nextUrl.searchParams.has("state") && !req.nextUrl.searchParams.has("sw_host_retry")) {
+    const channel = callback[1] === "instagram/login-callback" ? "instagram-login" : callback[1].split("/").at(-2);
+    if (!req.cookies.has(`showwork_${channel}_oauth_state`)) {
+      const alternate = new URL(req.nextUrl.pathname, hostname === ROOT_DOMAIN ? "https://www.useshowwork.com" : "https://useshowwork.com");
+      alternate.search = req.nextUrl.search;
+      alternate.searchParams.set("sw_host_retry", "1");
+      return NextResponse.redirect(alternate, { status: 307, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+    }
+  }
   if ([ROOT_DOMAIN, `www.${ROOT_DOMAIN}`, "localhost", "127.0.0.1"].includes(hostname)) return capture(NextResponse.next());
 
   const suffix = hostname.endsWith(`.${ROOT_DOMAIN}`) ? `.${ROOT_DOMAIN}`
@@ -35,5 +56,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next|api|favicon.ico|images).*)"],
+  matcher: ["/api/calendars/:channel/callback", "/api/calendars/instagram/login-callback", "/api/calendars/channels/:channel/callback", "/((?!_next|api|favicon.ico|images).*)"],
 };

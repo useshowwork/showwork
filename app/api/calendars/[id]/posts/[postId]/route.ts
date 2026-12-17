@@ -1,3 +1,4 @@
+import { instagramOptions } from "@/lib/publishing/state";
 import { removeWorkspaceContent, WorkspaceDeletionConflict } from "@/lib/workspaceDeletion";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
 import { postContentEditError } from "@/lib/publishing/editGuard";
@@ -86,6 +87,7 @@ export async function PATCH(
   contentIdea,
   cta,
   hashtags,
+  instagramOptions: options,
   taggedAccounts,
   linkUrl,
   tikTokPrivacyLevel,
@@ -105,9 +107,13 @@ export async function PATCH(
     return NextResponse.json({ error: "Choose a valid TikTok privacy level." }, { status: 400 });
   }
 
+  try { instagramOptions(options); } catch {
+    return NextResponse.json({error:"Check the Instagram cover, collaborators and location."},{status:400});
+  }
   const updated = await db.calendarPost.update({
     where: { id: postId },
     data: {
+      instagramOptions: options,
       tikTokConsentAt: null, tikTokConsentHash: null, tikTokConsentBy: null, tikTokConsentAccountId: null, tikTokConsentVersion: null,
       ...(tikTokPrivacyLevel !== undefined ? { tikTokPrivacyLevel } : {}),
       ...(postDate

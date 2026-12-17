@@ -1,4 +1,4 @@
-import { isFreeWorkspaceTrial } from "@/lib/contentWorkspacePolicy";
+import { getContentWorkspacePlan, isFreeWorkspaceTrial } from "@/lib/contentWorkspacePolicy";
 import { NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { hasCalendarPermission } from "@/lib/calendarPermissions";
@@ -19,7 +19,7 @@ export async function GET(
     where: { id },
     include: { manager: true },
   });
-  if (!calendar || (calendar.manager.contentWorkspacePlan !== "ENGAGE" && !isFreeWorkspaceTrial(calendar.manager)))
+  if (!calendar || (getContentWorkspacePlan(calendar.manager) !== "ENGAGE" && !isFreeWorkspaceTrial(calendar.manager)))
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   const usage = await getContentWorkspaceUsage(calendar.manager);
   return NextResponse.json(

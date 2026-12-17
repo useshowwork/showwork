@@ -75,7 +75,9 @@ test('malformed assessor responses fail closed without returning model prose',as
 test('generation route never queues a request needing clarification',async()=>{
  const api=load('app/api/calendars/[id]/ai-generate/route.ts',{
   '@/lib/knowledge/generationPreflight':{generationPreflight:async()=>NextResponse.json({code:'KNOWLEDGE_CLARIFICATION_REQUIRED'},{status:422})},
-  '@/lib/auth':{getCurrentCreator:()=>assert.fail('generation authentication should not run')},
+  '@/lib/auth':{getCurrentCreator:async()=>({id:'owner'})},
+  '@/lib/calendarPermissions':{hasCalendarPermission:async(...args)=>{assert.deepEqual(args,['owner','a','ai.generate']);return true;}},
+  '@/lib/contentWorkspaceUsage':{getCalendarFreeTrialOwner:async()=>null},
   '@/lib/calendarAiGeneration':{generateCalendarDrafts:()=>assert.fail('draft creation')},
   '@/lib/aiGenerationJobs':{enqueueAiGeneration:()=>assert.fail('queue creation')},
   '@/lib/publishing/applicationBoundary':{publishingIntegrationInstalled:()=>assert.fail('canonical dispatch')},

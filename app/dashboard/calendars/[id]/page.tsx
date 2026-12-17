@@ -1,3 +1,4 @@
+import BusinessSettings from "@/components/intelligence/BusinessSettings";
 import { instagramLoginScopeMarker } from "@/lib/instagramLoginScopes";
 import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { ENGAGE_CHANNEL_PLATFORMS } from "@/lib/engagePolicy";
@@ -230,6 +231,13 @@ compedUntil: true,
 
   const workspaceActive = await canAccessCalendarById(calendar.id);
   const canManageChannels = workspaceActive && can("channels.manage");
+  const channelWarnings = can("channels.view") ? await db.socialConnection.findMany({
+    where: { calendarId: calendar.id, OR: [
+      { status: "NEEDS_REAUTH" },
+      { status: "CONNECTED", accessTokenExpiresAt: { lte: new Date() } },
+    ] },
+    select: { platform: true }, distinct: ["platform"],
+  }) : [];
   const directInstagram = !calendar.instagramUsername ? await db.socialConnection.findFirst({
     where: { calendarId: calendar.id, platform: "INSTAGRAM", status: "CONNECTED", tokenScopes: { contains: instagramLoginScopeMarker }, accessTokenExpiresAt: { gt: new Date() } },
     select: { username: true },
@@ -267,6 +275,7 @@ caption: p.caption,
 contentIdea: p.contentIdea,
     cta: p.cta,
     hashtags: p.hashtags,
+    instagramOptions: p.instagramOptions,
     taggedAccounts: p.taggedAccounts,
     linkUrl: p.linkUrl,
     approvalStatus: p.approvalStatus,
@@ -601,6 +610,11 @@ contentIdea: p.contentIdea,
         return can(required[section.id]);
       }).sort((a,b) => isEngage ? ["inbox", "leads", "channels", "knowledge"].indexOf(a.id) - ["inbox", "leads", "channels", "knowledge"].indexOf(b.id) : 0).map(section => ({ ...section, content: (
         <>
+          {isOwner && (section.id === "channels" || section.id === "settings") && <BusinessSettings key={calendar.id} calendar={calendar.id} initial={calendar.clientName}/>}
+          {channelWarnings.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            {channelWarnings.map(row => row.platform).join(", ")} access needs attention.{" "}
+            {canManageChannels ? <a className="font-semibold underline" href={`/dashboard/calendars/${calendar.id}?view=channels`}>Review channels and reconnect</a> : "Ask a workspace manager to reconnect."}
+          </div>}
           {agencyTrial && <WorkspaceFeatureNotice trial paidPlan={calendar.manager.contentWorkspaceBillingStatus === "ACTIVE" ? calendar.manager.contentWorkspacePlan : null} trialEndsAt={calendar.manager.contentWorkspaceTrialEndsAt} />}
           {!workspaceActive && <WorkspaceFeatureNotice message={section.id === "channels"
             ? "This workspace is outside your active plan access or workspace allowance. Channel connections are available in active workspaces."

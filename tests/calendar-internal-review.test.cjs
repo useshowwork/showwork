@@ -36,6 +36,8 @@ test('PostgreSQL migration enforces visibility lifecycle and stale-review protec
  INSERT INTO "CalendarPost"(id,"approvalStatus") VALUES('old-approved','APPROVED'),('old-pending','PENDING');
  INSERT INTO "CalendarPost"(id,"instagramPublishStatus") VALUES('old-scheduled','SCHEDULED');`);
  await db.exec(fs.readFileSync('prisma/migrations/20261024090000_calendar_internal_review/migration.sql','utf8'));
+ await db.exec(fs.readFileSync('prisma/migrations/20261210190000_allow_immediate_tiktok_publish/migration.sql','utf8'));
+ await db.exec(fs.readFileSync('prisma/migrations/202612160003_reconcile_review_guard/migration.sql','utf8'));
  const row=async id=>(await db.query('SELECT * FROM "CalendarPost" WHERE id=$1',[id])).rows[0];
  assert.equal((await row('old-approved')).internalReviewStatus,'APPROVED');assert.equal((await row('old-scheduled')).internalReviewStatus,'APPROVED');assert.equal((await row('old-pending')).internalReviewStatus,'PENDING');
  await db.exec(`INSERT INTO "CalendarPost"(id,caption) VALUES('new','First draft')`);

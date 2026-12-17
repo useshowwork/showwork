@@ -73,8 +73,18 @@ test('Inbox Agent can read and send replies without receiving AI setup facts', a
   const f = accessFixture('INBOX_AGENT'); let sends = 0; let saved;
   const db = { ...f.db, socialLeadConversation: { findFirst: async () => ({ connection: {}, platform: 'INSTAGRAM', participantPlatformId: 'contact', providerConversationId: 'external', calendar: {}, leadStatus: 'NEW' }), update: async () => {} }, socialLeadMessage: { createMany: async ({ data }) => { saved = { ...data[0], id: 'message' }; }, findFirstOrThrow: async () => saved } };
   const mocks = { ...f.mocks, '@/lib/db': { db }, '@/lib/calendarPermissions': f.api, '@/lib/auth': { getCurrentCreator: async () => ({ id: 'member' }) }, '@/lib/socialMessaging/registry': { supportsMessaging: () => true, sendSocialInboxMessage: async () => { sends++; return 'provider-id'; } } };
+  mocks['@/lib/socialMessaging/outbound'] = {
+    reconcileStaleInboxSends: async () => {},
+    sendDurableInboxReply: async input => {
+      assert.equal(input.operationKey,'agent-send');
+      await input.send();
+      await db.socialLeadMessage.createMany({data:[{sentByCreatorId:input.actorId,platformCreatedAt:new Date(),text:input.text}]});
+      return {state:'SENT',messageId:saved.id};
+    },
+  };
+  db.socialLeadMessage.findUniqueOrThrow = async ({where}) => { assert.equal(where.id,saved.id); return saved; };
   const reply = load('app/api/calendars/[id]/inbox/[conversationId]/reply/route.ts', mocks);
-  assert.equal((await reply.POST({ json: async () => ({ text: 'Hello' }) }, { params: Promise.resolve({ id: 'workspace', conversationId: 'thread' }) })).status,200);
+  assert.equal((await reply.POST({ headers:new Headers({'idempotency-key':'agent-send'}), json: async () => ({ text: 'Hello' }) }, { params: Promise.resolve({ id: 'workspace', conversationId: 'thread' }) })).status,200);
   assert.equal(sends,1); assert.equal(saved.sentByCreatorId,'member');
   const inbox = load('app/api/calendars/[id]/inbox/route.ts', { ...mocks, '@/lib/socialInbox': { getSocialInbox: async () => ({ settings: { aiAutoReplyInstructions: 'private', aiReplyProfile: { tone: 'warm', pricingAndPolicies: 'Private policy' } } }) } });
   const response = await inbox.GET({ nextUrl: new URL('https://site.test') }, { params: Promise.resolve({ id: 'workspace' }) });

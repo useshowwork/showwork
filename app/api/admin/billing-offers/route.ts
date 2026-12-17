@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { parseBillingOffer } from "@/lib/adminBillingOfferRules";
 import { addCalendarMonths } from "@/lib/billingOfferRules";
 import { refreshComplimentaryGrantsForAccounts } from "@/lib/complimentaryGrants";
-import type { BillingCycle, SubscriptionTier, ContentWorkspacePlan } from "@prisma/client";
+import type { Prisma, BillingOffer, BillingCycle, SubscriptionTier, ContentWorkspacePlan } from "@prisma/client";
 
 async function adminAccount() {
   const admin = await getCurrentCreator();
@@ -25,17 +25,18 @@ export async function GET(req: NextRequest) {
   const [offers, creators, needsAttention, selectedCreator, emailStates] = await Promise.all([
     db.billingOffer.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: {
       _count: { select: { recipients: true, subscriptions: true } },
+      subscriptions: { where: { status: "COMPLIMENTARY" }, orderBy: { discountEndsAt: "desc" }, take: 1, select: { discountEndsAt: true } },
       recipients: { take: 5, include: { creator: { select: accountSelect } } },
     } }),
     db.creator.findMany({ where: { isDeactivated: false, ...(recipientFilter === "PARTNERS" ? { partnerProfile: { is: { status: "ACTIVE" } } } : {}), ...(q ? { OR: [
       { email: { contains: q, mode: "insensitive" as const } }, { name: { contains: q, mode: "insensitive" as const } },
-    ] } : {}) }, select: accountSelect, take: 50, orderBy: { email: "asc" } }),
+    ] } : {}) }, select: { ...accountSelect, billingOfferRecipients: { select: { offerId: true } } }, take: 50, orderBy: { email: "asc" } }),
     db.billingOfferSubscription.findMany({ where: { status: "RESTORE_PENDING" },
       select: { id: true, title: true, product: true, lastError: true, creator: { select: { email: true } } }, take: 50 }),
     req.nextUrl.searchParams.get("creator") ? db.creator.findFirst({ where: { id: req.nextUrl.searchParams.get("creator")!, isDeactivated: false }, select: accountSelect }) : Promise.resolve(null),
     db.billingBenefitNotification.groupBy({ by: ["offerId", "status"], _count: { _all: true } }),
   ]);
-  const decorate = (account: typeof creators[number]) => ({ ...account,
+  const decorate = (account: Omit<typeof creators[number], "billingOfferRecipients">) => ({ ...account,
     hasComplimentaryAccess: !!deliveryComplimentaryTier(account) || !!workspaceComplimentaryPlan(account) });
   return NextResponse.json({ offers, creators: creators.map(decorate), needsAttention,
     selectedCreator: selectedCreator ? decorate(selectedCreator) : null, emailStates });
@@ -72,18 +73,7 @@ export async function POST(req: NextRequest) {
         billingCycle: details.billingCycle as BillingCycle | null,
         recipients: { create: creatorIds.map(creatorId => ({ creatorId })) },
       } });
-      if (details.percent === 100) {
-        const products = details.product === "BOTH" ? ["DELIVERY", "CONTENT_WORKSPACE"] : [details.product];
-        await tx.billingOfferSubscription.createMany({ data: creatorIds.flatMap(creatorId => products.map(product => ({
-          offerId: created.id, creatorId, product,
-          plan: product === "DELIVERY" ? details.deliveryTier! : details.workspacePlan!,
-          billingCycle: "MONTHLY" as const, title: details.title, percent: 100, durationMonths: details.durationMonths,
-          standardPriceNgn: 0, discountedPriceNgn: 0, status: "COMPLIMENTARY",
-          activatedAt: now, discountEndsAt: addCalendarMonths(now, details.durationMonths),
-        }))) });
-        await refreshComplimentaryGrantsForAccounts(tx, creatorIds);
-      }
-      await queueOfferEmails(tx, created, "GRANTED", details.audience === "SELECTED" ? creatorIds : undefined);
+      await grantBenefits(tx, created, creatorIds, now);
       return created;
     }, { timeout: 30000, isolationLevel: "Serializable" });
     scheduleBenefitEmailDelivery(offer.id);
@@ -143,8 +133,69 @@ export async function PUT(req: NextRequest) {
   let body;
   try { body = await req.json(); if (typeof body.offerId !== "string" || !body.offerId) throw new Error(); }
   catch { return NextResponse.json({ error: "Invalid offer" }, { status: 400 }); }
+  if (body.action === "edit") return editOffer(body);
   await db.billingBenefitNotification.updateMany({ where: { offerId: body.offerId, status: "FAILED" },
     data: { status: "PENDING", nextAttemptAt: new Date(), attempts: 0, lastError: null } });
   scheduleBenefitEmailDelivery(body.offerId);
   return NextResponse.json({ ok: true });
+}
+
+
+async function grantBenefits(tx: Prisma.TransactionClient, details: BillingOffer, creatorIds: string[], now: Date) {
+  if (details.percent === 100) {
+    const products = details.product === "BOTH" ? ["DELIVERY", "CONTENT_WORKSPACE"] : [details.product];
+    await tx.billingOfferSubscription.createMany({ data: creatorIds.flatMap(creatorId => products.map(product => ({
+      offerId: details.id, creatorId, product,
+      plan: product === "DELIVERY" ? details.deliveryTier! : details.workspacePlan!,
+      billingCycle: "MONTHLY" as const, title: details.title, percent: 100, durationMonths: details.durationMonths,
+      standardPriceNgn: 0, discountedPriceNgn: 0, status: "COMPLIMENTARY",
+      activatedAt: now, discountEndsAt: addCalendarMonths(now, details.durationMonths),
+    }))) });
+    await refreshComplimentaryGrantsForAccounts(tx, creatorIds);
+  }
+  await queueOfferEmails(tx, { ...details, createdAt: now }, "GRANTED", details.audience === "SELECTED" ? creatorIds : undefined);
+}
+
+async function editOffer(body: Record<string, unknown>) {
+  const id = body.offerId as string;
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const ids = body.creatorIds;
+  const invalid = (error: string) => NextResponse.json({ error }, { status: 400 });
+  if (title.length < 3 || title.length > 100) return invalid("Enter an offer name of 3 to 100 characters.");
+  if (!Array.isArray(ids) || ids.length > 500 || ids.some(id => typeof id !== "string" || !id || id.length > 100))
+    return invalid("Select up to 500 accounts.");
+  if (body.recipientFilter !== "ALL" && body.recipientFilter !== "PARTNERS") return invalid("Invalid account filter.");
+  try {
+    const result = await db.$transaction(async tx => {
+      const offer = await tx.billingOffer.findUnique({ where: { id }, include: {
+        recipients: { where: { creatorId: { in: ids } }, select: { creatorId: true, revokedAt: true } },
+      } });
+      const now = new Date();
+      if (!offer || offer.revokedAt || (offer.availableUntil && offer.availableUntil <= now))
+        return invalid("This offer is no longer available.");
+      if (ids.length && offer.audience !== "SELECTED") return invalid("This offer already applies to everyone.");
+      if (offer.recipients.some(r => r.revokedAt)) return invalid("Remove previously stopped recipients from the selection.");
+      const existing = new Set(offer.recipients.map(r => r.creatorId));
+      const added = [...new Set<string>(ids)].filter(id => !existing.has(id));
+      if (added.length) {
+        if (offer.percent === 100 && body.acknowledgeExistingBilling !== true)
+          return invalid("Confirm the existing billing terms.");
+        const count = await tx.creator.count({ where: { id: { in: added }, isDeactivated: false,
+          ...(body.recipientFilter === "PARTNERS" ? { partnerProfile: { is: { status: "ACTIVE" } } } : {}) } });
+        if (count !== added.length) return invalid("Some accounts are no longer eligible. Refresh your selection.");
+      }
+      const updated = await tx.billingOffer.update({ where: { id }, data: { title } });
+      if (added.length) {
+        await tx.billingOfferRecipient.createMany({ data: added.map(creatorId => ({ offerId: id, creatorId })) });
+        await grantBenefits(tx, updated, added, now);
+      }
+      return { added: added.length };
+    }, { timeout: 30000, isolationLevel: "Serializable" });
+    if (result instanceof NextResponse) return result;
+    if (result.added) scheduleBenefitEmailDelivery(id);
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("Billing offer edit failed", error);
+    return NextResponse.json({ error: "Could not save changes. Refresh the offer and retry." }, { status: 500 });
+  }
 }

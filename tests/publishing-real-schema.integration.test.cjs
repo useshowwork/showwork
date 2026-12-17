@@ -30,6 +30,8 @@ test('canonical proposal against the actual Prisma application schema',async()=>
   assert.equal((await cluster.pool.query(`SELECT "approvalStatus" FROM "CalendarPost" WHERE id='post'`)).rows[0].approvalStatus,'PENDING');
   await actions.account({operationId:'connect-real',actor:'owner',calendarId:'calendar',bindingId:'binding',expectedVersion:0,proof:'synthetic-proof'});
   const binding=(await cluster.pool.query(`SELECT "currentVersion" FROM "PublishingAccountBinding" WHERE id='binding'`)).rows[0];assert.equal(binding.currentVersion,1);
+  await assert.rejects(actions.review({operationId:'before-internal-review',calendarId:'calendar',postId:'post',credential:'synthetic-viewer',approved:true}),/INTERNAL_REVIEW_REQUIRED/);
+  await cluster.pool.query(`UPDATE "CalendarPost" SET "internalReviewStatus"='APPROVED' WHERE id='post'`);
   await actions.review({operationId:'approve-real',calendarId:'calendar',postId:'post',credential:'synthetic-viewer',approved:true});
   const scheduled=await actions.publishing({operationId:'schedule-real',actor:'owner',postId:'post',platform:'X',intentId:'intent',expectedRevision:0,dueAt:new Date(),destination:{accountBindingId:'binding',accountVersion:1}},'schedule');
   const spool=await shared('lib/publishing/providerSpool.ts').createSyntheticProviderSpool(path.join(cluster.socketDirectory,'actual-schema-spool'));

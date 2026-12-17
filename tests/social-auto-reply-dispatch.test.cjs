@@ -8,6 +8,7 @@ function load(processReplies, after) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   new Function('require', 'module', 'exports', code)(name => {
+    if (name === './handoffNotifications') return { deliverHandoffNotifications: async () => {} };
     if (name === './autoReply') return { processSocialInboxAutoReplies: processReplies };
     if (name === 'next/server') return { after };
     throw Error(`Unexpected import ${name}`);

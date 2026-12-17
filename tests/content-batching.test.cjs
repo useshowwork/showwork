@@ -11,11 +11,11 @@ test('large calendars use small bounded calls and retain all original slot ident
   assert.match(input.instructions,new RegExp(`exactly ${batch.length} canonical`));
   await new Promise(resolve=>setTimeout(resolve,2));active--;
   return JSON.stringify({posts:batch.map(p=>({...p,caption:`Caption ${p.contentUnit}`}))});
- },request,slots);
+ },request,slots,{concurrency:2});
  assert.deepEqual(sizes,[3,3,1]);assert.equal(maxActive,2);assert.deepEqual(JSON.parse(result).posts.map(p=>p.contentUnit),[1,2,3,4,5,6,7]);
 });
 test('failed batch is not automatically retried or returned as partial success',async()=>{
- let calls=0;await assert.rejects(writeContentBatches(async()=>{calls++;throw Object.assign(Error('timeout'),{name:'TimeoutError'});},request,slots),/timeout/);assert.equal(calls,2);
+ let calls=0;await assert.rejects(writeContentBatches(async()=>{calls++;throw Object.assign(Error('timeout'),{name:'TimeoutError'});},request,slots,{concurrency:2}),/timeout/);assert.equal(calls,2);
 });
 test('duplicated or foreign identities are rejected before drafts can be saved',async()=>{
  await assert.rejects(writeContentBatches(async()=>JSON.stringify({posts:[slots[0],slots[0],slots[2]]}),request,slots.slice(0,3)),/unexpected or duplicate/);

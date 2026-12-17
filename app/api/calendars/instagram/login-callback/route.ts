@@ -1,3 +1,4 @@
+import { channelReturnOrigin } from "@/lib/channelOAuthRedirect";
 import { canPreviewWorkspaceComments } from "@/lib/metaCommentScopes";
 import { type NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
@@ -10,7 +11,7 @@ import { appUrl } from "@/lib/url";
 export async function GET(request: NextRequest) {
   const cookie = "showwork_instagram-login_oauth_state";
   const redirect = (path: string) => {
-    const response = NextResponse.redirect(new URL(path, appUrl() || request.nextUrl.origin));
+    const response = NextResponse.redirect(new URL(path, channelReturnOrigin(request, appUrl()) || request.nextUrl.origin));
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(cookie, "", channelOAuthCookieOptions("instagram-login", 0));
     return response;

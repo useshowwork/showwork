@@ -1,3 +1,4 @@
+import { instagramOptions } from './state';
 import {formatImportedRow} from '../calendarImport/formatting';
 import { canPreviewMetaComments } from "@/lib/metaCommentScopes";
 import { trialPaidAiNotice, trialContentDraftCost, WORKSPACE_TRIAL_MAX_DRAFTS, WORKSPACE_TRIAL_INSTRUCTION_LIMIT } from "../contentWorkspaceEntitlements";
@@ -92,10 +93,11 @@ export function createCanonicalApplicationActions(deps:{database:OwnershipDataba
   await permission(input.actor,input.calendarId,'calendar.edit');return replay(input.operationId,input.actor,input,async tx=>{
    const {v}=services(tx);await v.lockForPolicyChange(tx);await v.validateWorkspacePermission(tx,{actor:input.actor,calendarId:input.calendarId,permission:'calendar.edit'});const p=await post(tx,input.postId,input.calendarId);
    if(p.approvalStatus==='APPROVED')throw Error('APPROVED_CONTENT_LOCKED');if(p.publishWorkerStartedAt||p.tikTokInitStartedAt||p.tikTokPublishId||p.instagramMediaId||p.platformPostId)throw Error('PENDING_RECONCILIATION');await invalidate(tx,p,input.actor,input.operationId);
-   const patch=input.patch??{};const allowed=['postDate','platform','postType','category','hook','script','contentIdea','cta','hashtags','taggedAccounts','linkUrl','tikTokPrivacyLevel','creativeBrief','creativeDevelopment','expectedUpdatedAt'];
+   const patch=input.patch??{};const allowed=['postDate','platform','postType','category','hook','script','contentIdea','cta','hashtags','taggedAccounts','instagramOptions','linkUrl','tikTokPrivacyLevel','creativeBrief','creativeDevelopment','expectedUpdatedAt'];
    if(patch.expectedUpdatedAt && new Date(String(patch.expectedUpdatedAt)).getTime()!==new Date(p.updatedAt).getTime())throw Error('CONTENT_CHANGED_RELOAD_REQUIRED');
    const assignments:string[]=[],values:unknown[]=[p.id];for(const [key,value] of Object.entries(patch)){if(key==='expectedUpdatedAt')continue;if(!allowed.includes(key))throw Error('UNSUPPORTED_POST_FIELD');let normalized:unknown=value;
-    if(key==='creativeBrief'){normalized=value===null?null:JSON.stringify(parseCreativeBrief(value));}
+    if(key==='instagramOptions'){instagramOptions(value);}
+    else if(key==='creativeBrief'){normalized=value===null?null:JSON.stringify(parseCreativeBrief(value));}
     else if(key==='creativeDevelopment'){if(value!==null&&(typeof value!=='object'||Array.isArray(value)||JSON.stringify(value).length>150000))throw Error('INVALID_CREATIVE_DEVELOPMENT');normalized=value===null?null:JSON.stringify(value);}
     else if(key==='postDate'){normalized=new Date(String(value));if(!Number.isFinite((normalized as Date).getTime()))throw Error('INVALID_POST_DATE');}
     else if(key==='platform'){if(!['INSTAGRAM','TIKTOK','FACEBOOK','LINKEDIN','X','YOUTUBE'].includes(String(value)))throw Error('INVALID_PLATFORM');}

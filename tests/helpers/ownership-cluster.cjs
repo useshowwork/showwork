@@ -4,7 +4,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawnSync}=require('node:child_process');
 const {Pool}=require('pg');
 exports.startOwnershipCluster=async function(){
- const bin='/tmp/showwork-postgres17-build/install/bin';
+ const bin=process.env.SHOWWORK_PG_BIN || path.join(os.homedir(),'.local/share/showwork-dev/pg17/bin');
  if(!fs.existsSync(path.join(bin,'postgres')))throw Error('DISPOSABLE_POSTGRES_UNAVAILABLE');
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'sw-owner-'));
  fs.chmodSync(directory,0o700);

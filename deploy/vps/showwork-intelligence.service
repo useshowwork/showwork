@@ -1,0 +1,15 @@
+[Unit]
+Description=Showwork Intelligence aggregation, retention and export worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=showwork
+ExecStart=/usr/bin/curl --silent --show-error --fail --request POST --max-time 65 --config /etc/showwork/intelligence-curl.conf
+TimeoutStartSec=70
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077

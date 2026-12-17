@@ -1,3 +1,4 @@
+const React = require('react');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -78,14 +79,14 @@ test('confirmation keeps success visible; View calendar closes the modal before 
   const review = h.nodes(tree, node => node.type === 'input' && node.props.type === 'checkbox').at(-1);
   review.props.onChange({ target: { checked: true } });
   tree = h.render();
-  const confirm = h.nodes(tree, node => node.type === 'button' && String(node.props.children).startsWith('Confirm import'))[0];
+  const confirm = h.nodes(tree, node => node.type === 'button' && React.Children.toArray(node.props.children).includes('Import 1 post'))[0];
   assert.equal(confirm.props.disabled, false);
   confirm.props.onClick();
   await new Promise(resolve => setImmediate(resolve));
   tree = h.render();
   assert.deepEqual(h.calls, ['imported']);
   assert.equal(h.modal.open, true);
-  h.nodes(tree, node => node.type === 'button' && node.props.children === 'View calendar')[0].props.onClick();
+  h.nodes(tree, node => node.type === 'button' && React.Children.toArray(node.props.children).includes('Go to calendar '))[0].props.onClick();
   assert.equal(h.modal.open, false);
   assert.deepEqual(h.calls, ['imported', 'close', 'navigate:content', 'refresh']);
 });

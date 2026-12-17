@@ -11,6 +11,7 @@ function loadPage({ total = 12, matches = total, billing = null, signedIn = true
   const retryCode = ts.transpileModule(fs.readFileSync("lib/retryDatabaseRead.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   new Function("module", "exports", retryCode)(retryModule, retryModule.exports);
   const mocks = {
+    "@/lib/billingOffers": { billingPriceQuotes: async () => ({}) },
     "@/components/brand/ShowworkLogo": stub,
     "@/components/identity/AccountAvatarLink": stub,
     "@/components/identity/IdentityImage": stub,
@@ -38,7 +39,8 @@ function loadPage({ total = 12, matches = total, billing = null, signedIn = true
   };
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync('app/dashboard/calendars/page.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  new Function('require', 'module', 'exports', code)(name => name in mocks ? mocks[name] : require(name), mod, mod.exports);
+  const alias = name => require('./helpers/load-typescript.cjs').load(name.slice(2) + (fs.existsSync(name.slice(2)+'.ts') ? '.ts' : '.tsx'), { 'next/navigation': { useRouter: () => ({}) } });
+  new Function('require', 'module', 'exports', code)(name => name in mocks ? mocks[name] : name.startsWith("@/") ? alias(name) : require(name), mod, mod.exports);
   return { page: params => mod.exports.default({ searchParams: Promise.resolve(params) }), calls };
 }
 test('workspace search stays scoped to the owner and collaborator membership', async () => {

@@ -27,6 +27,7 @@ test('cannot finish setup before knowledge and content are ready', async () => {
 });
 test('first-time generation is blocked before enqueueing or canonical dispatch', async () => {
     const api = load('app/api/calendars/[id]/ai-generate/route.ts', {
+        '@/lib/contentWorkspaceUsage': { getCalendarFreeTrialOwner: async () => null },
         '@/lib/knowledge/generationPreflight': { generationPreflight: async req => req },
         '@/lib/auth': { getCurrentCreator: async () => ({ id: 'owner' }) },
         '@/lib/calendarPermissions': { hasCalendarPermission: async () => true },
@@ -41,6 +42,7 @@ test('first-time generation is blocked before enqueueing or canonical dispatch',
 test('generation proceeds with business sources and no brand voice', async () => {
     let enqueued = false;
     const api = load('app/api/calendars/[id]/ai-generate/route.ts', {
+        '@/lib/contentWorkspaceUsage': { getCalendarFreeTrialOwner: async () => null },
         '@/lib/knowledge/generationPreflight': { generationPreflight: async req => req },
         '@/lib/auth': { getCurrentCreator: async () => ({ id: 'owner' }) },
         '@/lib/calendarPermissions': { hasCalendarPermission: async () => true },

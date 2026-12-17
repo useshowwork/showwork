@@ -45,3 +45,19 @@ test('publishing eligibility covers exactly ten Growth clients and retains the C
  assert.equal(workspaceEligibility(owner('GROWTH'),11,new Date()).allowed,false);
  assert.equal(workspaceEligibility(owner('CREATOR'),6,new Date()).allowed,false);
 });
+
+test('complimentary Growth uses its own limits during a trial and preserves higher paid plans', () => {
+  const {workspaceEligibility} = load('lib/publishing/eligibilityPolicy.ts');
+  const now = new Date();
+  const future = new Date(now.getTime() + 86400000);
+  const owner = {...account('CREATOR'), contentWorkspaceBillingStatus:'TRIAL', contentWorkspaceTrialEndsAt:future,
+    workspaceCompedPlan:'GROWTH', workspaceCompedUntil:future};
+  assert.equal(policy.getContentWorkspacePlan(owner),'GROWTH');
+  assert.equal(workspaceEligibility(owner,10,now).allowed,true);
+  assert.equal(workspaceEligibility(owner,11,now).allowed,false);
+  assert.equal(policy.getContentWorkspacePlan({...owner,...account('STUDIO')}),'STUDIO');
+  const engage = {...owner,workspaceCompedPlan:'ENGAGE'};
+  assert.equal(policy.getContentWorkspacePlan(engage),'ENGAGE');
+  assert.equal(workspaceEligibility(engage,1,now).allowed,false);
+  assert.equal(workspaceEligibility(engage,1,now,'WORKSPACE').allowed,true);
+});

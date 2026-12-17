@@ -18,6 +18,7 @@ const boundary=load('lib/publishing/applicationBoundary.ts');
 const requests=load('lib/publishing/clientRequests.ts');
 exports.withBillingDependencies = dependencies => ({
   './contentWorkspacePolicy': policy,
+  '@/lib/contentWorkspacePolicy': policy,
   './publishing/nativeApplicationContext': load('lib/publishing/nativeApplicationContext.ts'),
   '@/lib/publishing/nativeApplicationContext': load('lib/publishing/nativeApplicationContext.ts'),
   '@/lib/publishing/applicationBoundary': boundary,

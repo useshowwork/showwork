@@ -66,20 +66,15 @@ export async function publishingFetch(input: string | URL | Request, init?: Requ
   if(publishingRetentionRequired()&&legacyUrl.protocol==='https:'&&!legacyUrl.username&&!legacyUrl.password&&!legacyHeaders.has('x-http-method-override')&&![...legacyUrl.searchParams.keys()].some(k=>k.toLowerCase().includes('method'))&&(auxiliaryRead||directMessage)){
     return globalThis.fetch(input,{...init,redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(30000),...(init?.signal?[init.signal]:[])])});
   }
-  if (publishingIntegrationInstalled()) await assertLegacyPublishingAllowed("lib/publishing/executionContext.ts#egress");
   const context = execution.getStore();
+  // Canonical hosts must never fall through to a legacy publication, even
+  // before bootstrap. Explicit legacy workers still use this transport.
+  if (legacyMutation && retiredCreation && publishingRetentionRequired())
+    throw Error("TRANSPORT_RETIRED");
+  if (publishingIntegrationInstalled()) await assertLegacyPublishingAllowed("lib/publishing/executionContext.ts#egress");
   if (!context) return globalThis.fetch(input, { ...init, redirect: "error" });
-  const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-  const body = typeof init?.body === "string" ? init.body : "";
-  const publication = method === "POST" && (
-    url.hostname === "graph.instagram.com" && url.pathname.endsWith("/media_publish") ||
-    url.hostname === "graph.facebook.com" && (url.pathname.endsWith("/media_publish") || url.pathname.endsWith("/feed") || url.pathname.endsWith("/video_reels") && body.includes('"finish"')) ||
-    url.hostname === "graph-video.facebook.com" && url.pathname.endsWith("/videos") ||
-    url.hostname === "api.x.com" && url.pathname === "/2/tweets" ||
-    url.hostname === "api.linkedin.com" && url.pathname === "/rest/posts" ||
-    url.hostname === "open.tiktokapis.com" && /\/post\/publish\/(content|video)\/init\/$/.test(url.pathname)
-  );
+  const url = legacyUrl;
+  const publication = legacyMutation && retiredCreation;
   context.signal.throwIfAborted();
   if (publication) await context.beforePublication?.();
   const originalSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);

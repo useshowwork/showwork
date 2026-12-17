@@ -122,7 +122,7 @@ const params = () => ({ params: Promise.resolve({ id: 'workspace', conversationI
 test('draft route scopes lookup to workspace, preserves history, and never sends or persists a message', async () => {
   const route = draftRoute(); const res = await route.POST(request(), params());
   assert.equal(res.status, 200); const body = await res.json(); assert.equal(body.sourceMessageId, 'latest');
-  assert.deepEqual(route.calls[0].db.where, { id: 'thread', calendarId: 'workspace' });
+  assert.deepEqual(route.calls[0].db.where, { id: 'thread', calendarId: 'workspace', connection: {status: {in: ['CONNECTED','NEEDS_REAUTH']}} });
   const input = route.calls[1].ai; assert.equal(input.mode, 'draft'); assert.equal(input.profile.tone, 'premium');
   assert.equal(input.profile.pricingAndPolicies, profile().pricingAndPolicies);
   assert.equal(input.conversation[0].text, 'Friday in Lagos');
@@ -147,10 +147,10 @@ test('settings validates profile, saves facts, and preserves profiles for legacy
   res = await mod.POST(request({ ...body, aiReplyProfile: profile({ tone: 'invalid' }) }), params()); assert.equal(res.status, 400);
   delete body.aiReplyProfile; res = await mod.POST(request(body), params()); assert.equal(res.status, 200); assert.equal(Object.hasOwn(write.update, 'aiReplyProfile'), false);
 });
-function workerFixture({ superseded = false, answered = false, quotaAllowed = true } = {}) {
+function workerFixture({ superseded = false, answered = false, quotaAllowed = true, platform = "INSTAGRAM" } = {}) {
   let generated, sent = 0; const updates = []; const time = new Date('2026-10-02T11:00:00Z');
   const inbound = { id: 'inbound', conversationId: 'thread', platformCreatedAt: time, autoReplyAttemptCount: 0, text: 'How much?', conversation: {
-    platform: 'INSTAGRAM', providerConversationId: 'external-thread', participantPlatformId: 'person', participantName: 'Ada', connection: {},
+    platform, providerConversationId: 'external-thread', participantPlatformId: 'person', participantName: 'Ada', connection: {},
     calendar: { clientName: 'Studio', aiBusinessSummary: 'Facts', instagramPageId: null }, messages: [
       ...(superseded || answered ? [{ id: 'newer', direction: answered ? 'OUTBOUND' : 'INBOUND', status: answered ? 'SENT' : 'RECEIVED', text: 'More context', platformCreatedAt: new Date(time.getTime()+1000) }] : []),
       { id: 'inbound', direction: 'INBOUND', status: 'RECEIVED', text: 'How much?', platformCreatedAt: time },
@@ -158,7 +158,11 @@ function workerFixture({ superseded = false, answered = false, quotaAllowed = tr
   } };
   const db = { socialLeadConversation: { findUniqueOrThrow: async () => ({ aiPausedAt: null, aiControlVersion: 0 }) }, socialInboxSettings: { findMany: async () => [{ calendarId: 'workspace' }], findUnique: async () => ({ aiAutoReplyEnabled: true, aiReplyProfile: profile(), aiAutoReplyInstructions: 'No emojis' }) },
     socialLeadMessage: { findFirst: async () => null, findMany: async () => [inbound], updateMany: async () => ({ count: 1 }), update: async args => updates.push(args.data) },
-    $transaction: async fn => fn({ socialLeadMessage: { createMany: async () => ({count:1}), update: async args => updates.push(args.data) }, socialLeadConversation: { update: async () => {} } }),
+    $transaction: async fn => fn({
+      socialLeadMessage: { ...db.socialLeadMessage, createMany: async () => ({count:1}) },
+      socialLeadConversation: { update: async () => {},updateMany:async()=>({count:1}),findUniqueOrThrow:async()=>({aiControlVersion:1,platform,calendar:{managerId:'owner',collaborators:[]}}) },
+      inboxHandoffNotification: {createMany:async()=>({count:1})}
+    }),
   };
   const api = load('lib/socialMessaging/autoReply.ts', { './outbound': require('./helpers/mock-inbox-outbound.cjs').outboundMock(db), '@/lib/knowledge/context': { getBusinessKnowledgeContext: async () => 'Facts from current documents' }, '@/lib/socialMessaging/handoffNotifications': { deliverHandoffNotifications: async () => {} }, '@/lib/contentWorkspaceUsage': { consumeCalendarAiGeneration: async () => ({ allowed: quotaAllowed, limit: 2000 }) }, '@/lib/calendarPermissions': { canUseCalendarFeature: async () => true }, '@/lib/db': { db }, '@/lib/openai': { generateSocialInboxAutoReply: async input => { generated=input; return { shouldReply: true, replyText: 'NGN 50,000.', handoffReason: null }; } }, '@/lib/socialMessaging/whatsapp': { whatsappAutoReplyHandoff: async () => null }, '@/lib/socialMessaging/registry': { supportsMessaging: () => true, sendSocialInboxMessage: async () => { sent++; return 'sent-id'; } } });
   return { ...api, updates, getGenerated: () => generated, getSent: () => sent };
@@ -182,7 +186,7 @@ test('staff AI drafts stop at the included monthly generation limit', async () =
 });
 
 test('automatic reply quota exhaustion pauses pending messages without consuming retries', async () => {
-  const f = workerFixture({ quotaAllowed: false });
+  const f = workerFixture({ quotaAllowed: false, platform: "X" });
   const result = await f.processSocialInboxAutoReplies();
   assert.equal(result.sent, 0); assert.equal(f.getGenerated(), undefined);
   assert.equal(f.updates[0].autoReplyClaimedAt, null);
@@ -235,4 +239,13 @@ test('AI reply formatting reaches the returned draft and keeps provider output f
  const raw='Our service includes planning, a creative review and a final delivery through your private workspace. You can review the available packages at https://example.test/packages before choosing what suits your business. The approved package price is ₦50,000.00, with a deposit required before work starts. Which package would you like to discuss?';
  let body;const generate=fakeModel({shouldReply:true,replyText:raw,handoffReason:null},value=>body=value);
  const result=await generate(generationInput());assert.match(result.replyText,/\n\n/);assert.equal(result.replyText.replace(/\s+/g,' '),raw);assert.match(body.instructions,/correct sentence punctuation/);assert.match(body.instructions,/real blank line between paragraphs/);
+});
+
+test('Instagram hands exhausted AI replies off to a human without sending', async()=>{
+  const f=workerFixture({quotaAllowed:false});
+  const summary=await f.processSocialInboxAutoReplies();
+  assert.equal(summary.sent,0);
+  assert.equal(summary.handedOff,1);
+  assert.equal(f.getGenerated(),undefined);
+  assert.match(f.updates[0].autoReplyHandoffReason,/AI reply allowance/);
 });

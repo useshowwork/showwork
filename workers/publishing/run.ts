@@ -1,14 +1,14 @@
 import {publishingHostConfiguration} from '@/lib/publishing/hostConfiguration';
 /** Entry command is inert unless both --run and an explicit enable flag are supplied. */
 async function main(){
- if (process.env.SITE_V1_WORKER_ENABLED !== "true") {
-  console.error("Publishing worker execution in site_v1 is disabled. All publishing workers run exclusively in the functions package (functions/workers/bullmq or functions/workers/publishing).");
-  process.exitCode = 1;
-  return;
- }
  const nodeMajor = Number(process.versions.node.split('.')[0]); if (nodeMajor !== 22 && nodeMajor !== 25) throw Error('NODE_VERSION_UNSUPPORTED');
  const command=process.argv.slice(2);if(command.length!==1||!['--run','--check','--reconcile'].includes(command[0]))throw Error('NATIVE_WORKER_EXPLICIT_COMMAND_REQUIRED');
  const config=publishingHostConfiguration(process.env);
+ // Offline diagnostics must work with no deployment credentials. Reject any
+ // enabled configuration on this host before importing a runtime or opening IO.
+ if (process.env.SITE_V1_WORKER_ENABLED !== "true" &&
+     (config.enabled || ('reconciliation' in config && config.reconciliation)))
+   throw Error('SITE_V1_WORKER_DISABLED');
  if(command[0]==='--check'){console.log(JSON.stringify({state:config.enabled?'configured':'disabled',publishingEnabled:config.enabled,databaseConnected:false,maySend:false}));return;}
  const reconcile=command[0]==='--reconcile';
  if(!(reconcile?'reconciliation'in config&&config.reconciliation:config.enabled)){console.log(JSON.stringify({state:'disabled',publishingEnabled:false,databaseConnected:false,maySend:false}));return;}

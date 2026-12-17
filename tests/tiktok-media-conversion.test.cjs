@@ -77,3 +77,11 @@ test('HEIC files use a portable decoder when the native image build cannot read 
  const m=load('lib/tiktokMedia.ts',{'@/lib/r2':{},sharp:native,'heic-convert':async options=>{assert.equal(options.buffer,input);assert.equal(options.format,'PNG');decoded=true;return png;}});
  const result=await m.prepareTikTokImage(input,'iphone.HEIC');assert.equal(decoded,true);assert.equal((await sharp(result).metadata()).format,'jpeg');
 });
+test('clean compliant JPEG avoids a second lossy encode while EXIF is removed',async()=>{
+ const source=await image().jpeg().toBuffer();
+ assert.deepEqual(await media().convertTikTokImage(source),source);
+ const tagged=await image().jpeg().withMetadata({orientation:6}).toBuffer();
+ const out=await sharp(await media().convertTikTokImage(tagged)).metadata();
+ assert.equal(out.exif,undefined);
+ assert.equal(out.width,48);
+});

@@ -65,6 +65,7 @@ export async function GET(
         contentIdea: post.contentIdea,
         cta: post.cta,
         hashtags: post.hashtags,
+        instagramOptions: post.instagramOptions,
         taggedAccounts: post.taggedAccounts,
         linkUrl: post.linkUrl,
         approvalStatus: post.approvalStatus,
