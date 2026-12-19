@@ -9,6 +9,7 @@
     "test": "node scripts/isolated-tests.cjs",
     "dev": "node scripts/local-database.cjs dev",
     "build": "node scripts/package-media-binaries.cjs && prisma generate && next build",
+    "prestart": "prisma migrate deploy && prisma migrate status",
     "start": "NODE_OPTIONS='--no-experimental-webstorage' next start",
     "lint": "next lint",
     "postinstall": "prisma generate",
