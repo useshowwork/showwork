@@ -12,8 +12,7 @@ export function canBulkApproveInternal(post: ReviewPost) {
 export function canBulkApproveClient(post: ReviewPost) {
   return ["PENDING", "NEEDS_REVISION"].includes(post.approvalStatus) && !post.isAiDraft
     && (post.internalReviewStatus === undefined || post.internalReviewStatus === "APPROVED")
-    && ![post.publishStatus, post.instagramPublishStatus, post.tikTokPublishStatus].some(status => status && ["SCHEDULED", "PUBLISHING", "PUBLISHED"].includes(status))
-    && (!!post.assets?.length || (["FACEBOOK", "LINKEDIN", "X"].includes(post.platform ?? "") && !!post.caption?.trim()));
+    && ![post.publishStatus, post.instagramPublishStatus, post.tikTokPublishStatus].some(status => status && ["SCHEDULED", "PUBLISHING", "PUBLISHED"].includes(status));
 }
 
 export async function approveCalendarPosts<T extends ReviewPost>({ posts, mode, calendarKey, batchId, request, onUpdated, onProgress }: {

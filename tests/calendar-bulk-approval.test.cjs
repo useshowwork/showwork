@@ -9,13 +9,19 @@ test('internal eligibility follows existing review locks and includes requested 
  assert.equal(canBulkApproveInternal(post('draft',{isAiDraft:true})),true);
  for(const extra of [{approvalStatus:'APPROVED'},{internalReviewStatus:'APPROVED'},{publishStatus:'SCHEDULED'},{instagramPublishStatus:'PUBLISHING'},{tikTokPublishStatus:'PUBLISHED'}])assert.equal(canBulkApproveInternal(post('skip',extra)),false);
 });
-test('client approval includes ready media and supported text posts without exposing unreviewed content',()=>{
+test('clients can approve internally reviewed posts before media delivery on every platform',()=>{
  const ready=post('ready',{internalReviewStatus:'APPROVED'});
  assert.equal(canBulkApproveClient(ready),true);
  assert.equal(canBulkApproveClient({...ready,approvalStatus:'NEEDS_REVISION'}),true);
- for(const extra of [{internalReviewStatus:'PENDING'},{approvalStatus:'APPROVED'},{isAiDraft:true},{assets:[]},{publishStatus:'PUBLISHING'},{instagramPublishStatus:'PUBLISHED'}])assert.equal(canBulkApproveClient({...ready,...extra}),false);
- for(const platform of ['FACEBOOK','LINKEDIN','X'])assert.equal(canBulkApproveClient({...ready,platform,assets:[],caption:'A text post'}),true);
- assert.equal(canBulkApproveClient({...ready,platform:'X',assets:[],caption:' '}),false);
+ for(const extra of [{internalReviewStatus:'PENDING'},{approvalStatus:'APPROVED'},{isAiDraft:true},{publishStatus:'SCHEDULED'},{publishStatus:'PUBLISHING'},{instagramPublishStatus:'PUBLISHED'}])assert.equal(canBulkApproveClient({...ready,...extra}),false);
+ for(const platform of ['INSTAGRAM','TIKTOK','FACEBOOK','LINKEDIN','X']){
+  for(const caption of [null,' ','A caption']){
+   const item={...ready,platform,assets:[],caption};
+   assert.equal(canBulkApproveClient(item),true);
+   assert.equal(canBulkApproveClient({...item,internalReviewStatus:undefined}),true);
+   assert.equal(canBulkApproveClient({...item,internalReviewStatus:'PENDING'}),false);
+  }
+ }
 });
 test('internal approval preserves notes, submits current versions, and reports partial failures',async()=>{
  const posts=[post('one',{internalReviewNote:'Original feedback'}),post('changed'),post('three'),post('approved',{internalReviewStatus:'APPROVED'})];
@@ -53,4 +59,29 @@ test('posts added after a bulk approval starts are not silently included',async(
  const posts=[post('first')];const ids=[];
  await approveCalendarPosts({posts,mode:'internal',calendarKey:'workspace',onUpdated:p=>ids.push(p.id),request:async()=>{posts.push(post('added-later'));return Response.json({post:post('first',{internalReviewStatus:'APPROVED'})});}});
  assert.deepEqual(ids,['first']);
+});
+
+test('client approval before media delivery never schedules incomplete posts',async()=>{
+ const {publishingStatus}=load('lib/publishing/state.ts');
+ for(const platform of ['INSTAGRAM','TIKTOK','FACEBOOK','LINKEDIN','X']){
+  for(const caption of [null,'Approved copy']){
+   const item=post('post',{calendarId:'workspace',platform,caption,assets:[],internalReviewStatus:'APPROVED',publishStatus:'NOT_SCHEDULED',instagramPublishStatus:'NOT_SCHEDULED',tikTokPublishStatus:'NOT_SCHEDULED'});
+   let updated;
+   const db={
+    socialCalendar:{findUnique:async()=>({id:'workspace',manager:{isDeactivated:true},collaborators:[],autoPublishEnabled:true})},
+    socialConnection:{findFirst:async()=>({id:'connected'})},
+    calendarPost:{findUnique:async()=>item,updateMany:async({data})=>{updated={...item,...data};return {count:1}},findUniqueOrThrow:async()=>updated}
+   };
+   const {POST}=load('app/api/social-calendar/[slug]/posts/[postId]/review/route.ts',{
+    '@/lib/auth':{verifyViewerToken:()=>({name:'Client',email:'client@example.test'})},
+    '@/lib/calendarPermissions':{canAccessCalendarById:async()=>true},
+    '@/lib/db':{db},'@/lib/workspaceNotifications':{approvalBatch:()=>null,recordWorkspaceNotice:async()=>{}},
+    '@/lib/resend':{},'@/lib/r2':{},'@/lib/publishing/applicationBoundary':{publishingIntegrationInstalled:()=>false},
+   });
+   const res=await POST({cookies:{get:()=>({value:'test'})},json:async()=>({action:'approve'})},{params:Promise.resolve({slug:'workspace',postId:'post'})});
+   assert.equal(res.status,200,platform);
+   assert.equal(updated.approvalStatus,'APPROVED');
+   assert.equal(publishingStatus(updated),caption&&['FACEBOOK','LINKEDIN','X'].includes(platform)?'SCHEDULED':'NOT_SCHEDULED',platform);
+  }
+ }
 });

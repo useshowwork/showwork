@@ -84,16 +84,6 @@ export async function POST(
     );
   }
 
-  if (post.assets.length === 0 && (!post.caption?.trim() || ["INSTAGRAM", "TIKTOK"].includes(post.platform))) {
-    return NextResponse.json(
-      {
-        error:
-          "Nothing has been uploaded to this post yet",
-      },
-      { status: 400 }
-    );
-  }
-
   const { action, note } = await req.json();
 
   const approved = action === "approve";
@@ -118,7 +108,10 @@ export async function POST(
     return NextResponse.json({ error: "This post is already publishing or published and cannot be reviewed again." }, { status: 409 });
   }
   const connection = await db.socialConnection.findFirst({ where: { calendarId: calendar.id, platform: post.platform, status: "CONNECTED" } });
-  const canSchedule = calendar.autoPublishEnabled !== false && approved && !post.isAiDraft && !!connection && PUBLISHING_PLATFORMS.includes(post.platform) && post.platform !== "TIKTOK";
+  // Content approval can precede media delivery. Only schedule publishable content.
+  const hasPublishContent = post.assets.length > 0 ||
+    (!!post.caption?.trim() && ["FACEBOOK", "LINKEDIN", "X"].includes(post.platform));
+  const canSchedule = hasPublishContent && calendar.autoPublishEnabled !== false && approved && !post.isAiDraft && !!connection && PUBLISHING_PLATFORMS.includes(post.platform) && post.platform !== "TIKTOK";
   if (canSchedule) {
     try {
       validatePublishContent(post.platform, post.assets, buildCaption(post), post.postType);

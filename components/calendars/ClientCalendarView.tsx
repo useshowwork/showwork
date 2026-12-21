@@ -403,7 +403,7 @@ useEffect(() => {
 
   const reviewLocked = clientReviewLocked(post);
   const caption = buildCaption({ ...post, linkUrl: undefined });
-  const canReview = !reviewLocked && (post.assets.length > 0 || (["FACEBOOK", "LINKEDIN", "X"].includes(post.platform) && !!post.caption?.trim()));
+  const canReview = !reviewLocked;
   return (
     <dialog ref={dialogRef} className={styles.reviewDialog} aria-labelledby="post-review-title" aria-busy={submitting}
       onCancel={(event) => { event.preventDefault(); if (!submitting) onClose(); }}
@@ -426,7 +426,7 @@ useEffect(() => {
             {activeAsset?.mediaType === "VIDEO" ? <video key={activeAsset.id} ref={videoRef} src={activeAsset.contentUrl} poster={activeAsset.posterUrl ?? undefined} controls playsInline preload="metadata" />
               : activeAsset?.mediaType === "PHOTO" ? <img src={activeAsset.contentUrl} alt={post.contentIdea || "Post creative"} />
               : activeAsset ? <div className={styles.reviewEmpty}><FileText size={36} /><h3>Document preview</h3><a href={activeAsset.contentUrl} target="_blank" rel="noopener noreferrer">Open document <ArrowUpRight size={16} /></a></div>
-              : <div className={styles.reviewEmpty}><FileText size={36} /><h3>{post.caption ? "Text post" : "Your creative is on its way"}</h3><p className="whitespace-pre-wrap break-words">{caption || "The preview will appear here when your team uploads it."}</p></div>}
+              : <div className={styles.reviewEmpty}><FileText size={36} /><h3>{"Post content"}</h3><p className="whitespace-pre-wrap break-words">{caption || "No media attached. You can review and approve the post details now."}</p></div>}
           </div>
           {post.assets.length > 1 && <div className={styles.reviewThumbnails} aria-label="Choose an asset">{post.assets.map((asset, index) => <button key={asset.id} type="button" aria-label={`View asset ${index + 1}`} aria-pressed={index === activeAssetIdx} onClick={() => setActiveAssetIdx(index)}>{asset.mediaType === "PHOTO" ? <img src={asset.contentUrl} alt="" /> : asset.mediaType === "VIDEO" ? <Play size={20} /> : <FileText size={20} />}<span>{index + 1}</span></button>)}</div>}
           {activeAsset?.mediaType === "VIDEO" && <div className={styles.reviewVideoComments}><CalendarVideoComments comments={comments} readOnly={false} getCurrentTime={() => videoRef.current?.currentTime ?? 0} onSeekTo={(time) => { if (videoRef.current) { videoRef.current.currentTime = time; void videoRef.current.play(); } }} onAddComment={addComment} /></div>}
@@ -475,8 +475,8 @@ useEffect(() => {
           <div className={styles.reviewActions}><button type="button" onClick={() => { setRequestingRevision(false); setError(null); }} disabled={submitting}>Cancel</button><button type="button" className={styles.reviewPrimary} onClick={() => respond("request_revision")} disabled={submitting || !note.trim()}>{submitting ? "Sending…" : reviewStatus === "APPROVED" ? "Send feedback & pause publishing" : "Send feedback"}</button></div>
         </div> : <>
           <div className={styles.reviewFooterMessage}>
-            <strong>{reviewLocked ? "Publishing has started" : reviewStatus === "APPROVED" ? <><UiSymbol name="check" /> You approved this post</> : reviewStatus === "NEEDS_REVISION" ? "Publishing is paused" : canReview ? "Ready to go?" : "Not ready for review yet"}</strong>
-            <p>{reviewLocked ? "This post can no longer be changed here. Contact your team if something needs attention." : reviewStatus === "APPROVED" ? "Changed your mind? Request changes before publishing begins." : reviewStatus === "NEEDS_REVISION" ? "Your feedback has been sent. Publishing stays paused until you approve again." : canReview ? "Approve this post or let your team know what to change." : "Check back once your team has added the content."}</p>
+            <strong>{reviewLocked ? "Publishing has started" : reviewStatus === "APPROVED" ? <><UiSymbol name="check" /> You approved this post</> : reviewStatus === "NEEDS_REVISION" ? "Publishing is paused" : "Ready to approve?"}</strong>
+            <p>{reviewLocked ? "This post can no longer be changed here. Contact your team if something needs attention." : reviewStatus === "APPROVED" ? "Changed your mind? Request changes before publishing begins." : reviewStatus === "NEEDS_REVISION" ? "Your feedback has been sent. Publishing stays paused until you approve again." : "Approve this post or let your team know what to change."}</p>
           </div>
           <div className={styles.reviewActions}>
             {canReview && <button type="button" onClick={() => { setRequestingRevision(true); setError(null); }} disabled={submitting}>Request changes</button>}
@@ -1128,7 +1128,7 @@ export default function ClientCalendarView({
       {currentPlanStatus === "PLAN_APPROVED" && (
         <div className="mt-8 rounded-xl border p-5 text-sm"
           style={{ background: "rgba(74,222,128,0.1)", borderColor: "rgba(74,222,128,0.18)", color: "#4ade80" }}>
-          You&apos;ve approved this plan — click any post below to review its actual content as it gets uploaded.
+          You&apos;ve approved this plan. Review posts individually or approve all eligible posts together.
         </div>
       )}
       <BulkApprovalBubble mode="client" calendarKey={slug} posts={posts} hidden={!!selectedPost || viewMode === "inbox"} onUpdated={updated => {
