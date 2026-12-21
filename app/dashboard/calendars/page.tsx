@@ -99,7 +99,7 @@ export default async function CalendarsPage({
         },
       }),
     ]));
-  if (billing?.contentWorkspaceBillingStatus === "ACTIVE")
+  if (process.env.SHOWWORK_READ_ONLY !== "true" && billing?.contentWorkspaceBillingStatus === "ACTIVE")
     await syncContentWorkspaceRenewal(creator.id);
   const totalPages = Math.max(1, Math.ceil(matchingCalendars / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);

@@ -11,7 +11,7 @@ type Item = {
 };
 
 const icons = {
-  message: MessageSquare, handoff: Headphones, "team-feedback": MessageSquare,
+  COMMENT_REVIEW: MessageSquare, message: MessageSquare, handoff: Headphones, "team-feedback": MessageSquare,
   "client-feedback": MessageSquare, "team-approved": CheckCheck, "client-approved": CheckCheck,
   channel: Plug, uploaded: Upload, generated: CalendarDays, imported: CalendarDays,
 };
@@ -53,10 +53,12 @@ export default function WorkspaceNotifications({ calendarId }: { calendarId: str
     void refresh();
     const timer = window.setInterval(refresh, open ? 10000 : 30000);
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("showwork:comment-review",refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("showwork:comment-review",refresh);
     };
   }, [calendarId, open]);
 
@@ -88,7 +90,7 @@ export default function WorkspaceNotifications({ calendarId }: { calendarId: str
             return (
               <li key={item.id}>
                 <a href={item.href} className={styles.item} data-unread={!read.has(item.version)} onClick={() => markRead([item.version])}>
-                  <span className={styles.icon} data-urgent={item.kind === "handoff"}><Icon size={17} aria-hidden="true" /></span>
+                  <span className={styles.icon} data-urgent={item.kind === "handoff" || item.kind === "COMMENT_REVIEW"}><Icon size={17} aria-hidden="true" /></span>
                   <span className={styles.copy}>
                     <strong>{item.title}</strong>
                     {item.description && <span>{item.description}</span>}

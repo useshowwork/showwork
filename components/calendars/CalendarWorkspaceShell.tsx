@@ -3,7 +3,7 @@
 import CollapsibleMobileDock from "@/components/navigation/CollapsibleMobileDock";
 
 import ShowworkLogo from "@/components/brand/ShowworkLogo";
-import { CircleHelp, Menu, Sparkles, ArrowLeft, LayoutDashboard, CalendarRange, UsersRound, ChartNoAxesCombined, MessagesSquare, ContactRound, PanelsTopLeft, Cable, BrainCircuit, BookOpenText, WandSparkles, SendHorizontal, ChevronsLeft, ChevronsRight, ChevronRight, CreditCard } from "lucide-react";
+import { MessageSquareText, CircleHelp, Menu, Sparkles, ArrowLeft, LayoutDashboard, CalendarRange, UsersRound, ChartNoAxesCombined, MessagesSquare, ContactRound, PanelsTopLeft, Cable, BrainCircuit, BookOpenText, WandSparkles, SendHorizontal, ChevronsLeft, ChevronsRight, ChevronRight, CreditCard } from "lucide-react";
 import menuStyles from "./WorkspaceMenu.module.css";
 import AccountAvatarLink from "@/components/identity/AccountAvatarLink";
 import WorkspaceLogo from "@/components/identity/WorkspaceLogo";
@@ -25,6 +25,7 @@ type WorkspaceSectionId =
   | "content"
   | "team"
   | "analytics"
+  | "comments"
   | "inbox"
   | "leads"
   | "access"
@@ -61,7 +62,7 @@ type NavCluster = {
 function SectionIcon({ name, className = "h-[18px] w-[18px]" }: { name: WorkspaceSectionId; className?: string }) {
   const icons = {
     overview: LayoutDashboard, content: CalendarRange, team: UsersRound,
-    analytics: ChartNoAxesCombined, inbox: MessagesSquare, leads: ContactRound,
+    analytics: ChartNoAxesCombined, comments:MessageSquareText, inbox: MessagesSquare, leads: ContactRound,
     access: PanelsTopLeft, channels: Cable, research: BrainCircuit,
     knowledge: BookOpenText, generate: WandSparkles, publish: SendHorizontal, settings: PanelsTopLeft,
   };
@@ -221,7 +222,7 @@ export default function CalendarWorkspaceShell({
     const compact = (items: Array<WorkspaceSection | undefined>) =>
       items.filter(Boolean) as WorkspaceSection[];
 
-    if (product === "engage") return [{ label: "Showwork Engage", items: compact([byId("inbox"), byId("leads"), byId("channels"), byId("knowledge")]) }];
+    if (product === "engage") return [{ label: "Showwork Engage", items: compact([byId("inbox"), byId("comments"), byId("leads"), byId("channels"), byId("knowledge")]) }];
     return [
   {
     label: "Workspace",
@@ -243,7 +244,7 @@ export default function CalendarWorkspaceShell({
 
   {
     label: "Leads & Messages",
-    items: compact([byId("inbox"), byId("leads")]),
+    items: compact([byId("inbox"), byId("comments"), byId("leads")]),
   },
 
   {
@@ -291,10 +292,10 @@ export default function CalendarWorkspaceShell({
   };
 
   const aiSections = (["knowledge", "generate", "research"] as WorkspaceSectionId[]).map(id => visibleSections.find(section => section.id === id)).filter(Boolean) as WorkspaceSection[];
-  const primaryMobile = ((product === "engage" ? ["inbox", "leads", "channels", "knowledge"] : ["content", "generate", "inbox"]) as WorkspaceSectionId[]).map(id => visibleSections.find(section => section.id === id)).filter(Boolean) as WorkspaceSection[];
+  const primaryMobile = ((product === "engage" ? ["inbox", "comments", "leads", "channels", "knowledge"] : ["content", "generate", "inbox", "comments"]) as WorkspaceSectionId[]).map(id => visibleSections.find(section => section.id === id)).filter(Boolean) as WorkspaceSection[];
   const moreSections = visibleSections.filter(section => !["content", "inbox", "analytics", "knowledge", "research", "generate"].includes(section.id)).sort((a, b) => Number(a.id === "overview") - Number(b.id === "overview"));
   const openSheet = (sheet: "more" | "ai") => { setMobileSheet(sheet); setMobileOpen(true); };
-  const engageDescriptions: Partial<Record<WorkspaceSectionId, string>> = { inbox: "Messages & AI replies", leads: "Contacts & follow-ups", channels: "Facebook, Instagram & WhatsApp", knowledge: "Your business & brand voice" };
+  const engageDescriptions: Partial<Record<WorkspaceSectionId, string>> = { comments:"Public conversations", inbox: "Messages & AI replies", leads: "Contacts & follow-ups", channels: "Facebook, Instagram & WhatsApp", knowledge: "Your business & brand voice" };
   const billingHref = product === "engage" ? "/dashboard/billing?product=engage" : "/dashboard/billing?product=content-workspace";
   const trialCredits = showTrialCredits && calendarId && (
     <EngageReplyAllowance calendarId={calendarId} engage={product === "engage"} sidebar canSubscribe={canViewBilling} />
@@ -352,7 +353,7 @@ export default function CalendarWorkspaceShell({
       </MobileDrawer>
       <CollapsibleMobileDock hidden={keyboardOpen}>
       <nav aria-label="Mobile workspace navigation" data-workspace-bottom-nav hidden={keyboardOpen} className={`${menuStyles.bottomNav} ${product === "engage" ? menuStyles.engageDock : ""} lg:hidden`}>
-        {primaryMobile.map(item => <button key={item.id} onClick={() => select(item.id)} aria-current={item.id === active.id ? "page" : undefined} className={menuStyles.dockItem}><SectionIcon name={item.id} className="h-5 w-5"/><span>{product === "engage" ? (item.id === "inbox" ? "Inbox" : item.id === "knowledge" ? "Knowledge" : item.label) : item.id === "content" ? "Calendar" : item.id === "generate" ? "Generate calendar" : "Inbox"}</span></button>)}
+        {primaryMobile.map(item => <button key={item.id} onClick={() => select(item.id)} aria-current={item.id === active.id ? "page" : undefined} className={menuStyles.dockItem}><SectionIcon name={item.id} className="h-5 w-5"/><span>{product === "engage" ? (item.id === "inbox" ? "Inbox" : item.id === "knowledge" ? "Knowledge" : item.label) : item.id === "content" ? "Calendar" : item.id === "generate" ? (primaryMobile.length > 3 ? "Generate" : "Generate calendar") : item.id === "comments" ? "Comments" : "Inbox"}</span></button>)}
         {product !== "engage" && <button onClick={() => openSheet("more")} aria-current={!primaryMobile.some(item => item.id === active.id) ? "true" : undefined} aria-expanded={mobileOpen && mobileSheet === "more"} aria-haspopup="dialog" className={menuStyles.dockItem}><Menu size={20}/>Menu</button>}
       </nav>
       </CollapsibleMobileDock>
@@ -392,11 +393,11 @@ export default function CalendarWorkspaceShell({
           <div
             className={`${menuStyles.contentSurface} ${active.id === "access" ? menuStyles.sharingSurface : ""} mx-auto ${
               active.id === "content" ? "max-w-none" : "max-w-[1480px]"
-            } ${["inbox", "team", "analytics"].includes(active.id) ? "px-3 py-4 sm:px-4 lg:px-5" : "px-4 py-6 sm:px-5 md:py-8 lg:px-7 xl:px-9"}`}
+            } ${["inbox", "comments", "team", "analytics"].includes(active.id) ? "px-3 py-4 sm:px-4 lg:px-5" : "px-4 py-6 sm:px-5 md:py-8 lg:px-7 xl:px-9"}`}
           >
             {/* CONTEXT BAR */}
-            {calendarId && active.id !== "inbox" && sections.some(section => section.id === "inbox") && <InboxHandoffAlert calendarId={calendarId} />}
-            {active.id === "access" ? null : ["overview", "content", "generate", "knowledge", "channels", "research", "inbox", "team", "analytics"].includes(active.id) ? <h1 className="sr-only">{active.title}</h1> : (
+            {calendarId && active.id !== "inbox" && active.id !== "comments" && sections.some(section => section.id === "inbox") && <InboxHandoffAlert calendarId={calendarId} />}
+            {active.id === "access" ? null : ["overview", "content", "generate", "knowledge", "channels", "research", "inbox", "comments", "team", "analytics"].includes(active.id) ? <h1 className="sr-only">{active.title}</h1> : (
             <div className="mb-6 flex flex-col gap-4 px-1 py-1 md:flex-row md:items-end md:justify-between">
               <div className="min-w-0 max-w-4xl">
                 <div className="flex flex-wrap items-center gap-2">
@@ -432,7 +433,7 @@ export default function CalendarWorkspaceShell({
               </div>;
             })}
 
-            {active.id !== "inbox" && active.id !== "access" && <div className="mt-8 flex items-center justify-between border-t border-[#E4E9F0] pt-5 text-[9px] font-semibold uppercase tracking-[0.13em] text-[#A0A8B4]">
+            {active.id !== "inbox" && active.id !== "comments" && active.id !== "access" && <div className="mt-8 flex items-center justify-between border-t border-[#E4E9F0] pt-5 text-[9px] font-semibold uppercase tracking-[0.13em] text-[#A0A8B4]">
               <span className="inline-flex items-center gap-3"><ShowworkLogo width={80}/><span>{product === "engage" ? "Showwork Engage" : "Marketing Workspace"}</span></span>
               <span className="hidden sm:inline">{clientName}</span>
             </div>}

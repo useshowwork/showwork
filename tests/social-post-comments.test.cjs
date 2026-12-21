@@ -47,6 +47,7 @@ test('auto-reply rechecks the per-post setting and replies, and never retries an
     socialConnection: { findUniqueOrThrow: async () => direct },
     publishedSocialPost: { findFirst: async () => ({ calendarPost: { commentAutoReplySince: enabled ? since : null } }) },
   };
+  db.commentPolicy = { findUnique: async () => null };
   const { sendSocialPostComment } = load('lib/socialComments/service.ts', {
     '@/lib/db': { db },
     '@/lib/metaCommentScopes': { canPreviewWorkspaceComments: async () => true },
@@ -126,4 +127,42 @@ test('TikTok comments use the Business grant, preserve IDs and require a public 
   assert.deepEqual(JSON.parse(requests.at(-1).init.body),
     { business_id: 'business', video_id: 'video', comment_id: commentId, text: 'Price details' });
   await assert.rejects(adapter.readTikTokCommentThreads({ ...connection, tikTokMessagingScopes: 'comment.list' }, 'video'), /grant comment access/);
+});
+
+test('local preview scopes cached reads to the account and does not dispatch replies', async t => {
+  const old = {...process.env};
+  t.after(()=>{for(const k of ['NODE_ENV','SHOWWORK_READ_ONLY']) if(old[k]===undefined) delete process.env[k];else process.env[k]=old[k]});
+  process.env.NODE_ENV='development';
+  process.env.SHOWWORK_READ_ONLY='true';
+  let calls=0;
+  const page={threads:[],complete:true};
+  const {previewThreads}=load('lib/socialComments/preview.ts',{
+    './meta':{readMetaCommentThreads: async (_,post)=>{calls++;if(post==='missing')throw Error('provider');return page}},
+    './tiktok':{}
+  });
+  const [one,two]=await Promise.all([previewThreads(direct,['post'],false),previewThreads(direct,['post'],false)]);
+  assert.equal(one.pages.size,1);
+  assert.equal(two.pages.size,1);
+  assert.equal(calls,1);
+  await previewThreads({...direct,calendarId:'another'},['post'],false);
+  assert.equal(calls,2);
+  const partial=await previewThreads(direct,['post','missing'],false);
+  assert.equal(partial.failed,1);
+  assert.equal(partial.pages.size,1);
+  process.env.SHOWWORK_READ_ONLY='false';
+  await assert.rejects(previewThreads(direct,['post'],false),/Local preview required/);
+});
+
+test('preview deduplicates synced threads, omits owner and filters dates without retaining stale analysis',()=>{
+ const {mergePreview}=load('lib/socialComments/preview.ts',{'./meta':{},'./tiktok':{}});
+ const thread={id:'a',at:'2026-12-18T00:00:00Z',text:'changed',authorId:'buyer',replies:[]};
+ const stored=[{id:'stored',providerCommentId:'a',text:'old',intent:'COMPLAINT',sendState:'SENT'}];
+ const threads=[thread,{...thread,id:'b',authorId:direct.platformAccountId},{...thread,id:'c',at:'2025-12-18T00:00:00Z'}];
+ const rows=mergePreview(direct,'post',{threads,complete:true},stored,'2026-12-01',null);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].id,'stored');
+ assert.equal(rows[0].intent,null);
+ assert.equal(rows[0].sendState,'SENT');
+ assert.equal(mergePreview(direct,'post',{threads:[],complete:true},stored,null,null).length,0);
+ assert.equal(mergePreview(direct,'post',{threads:[],complete:false},stored,null,null).length,1);
 });

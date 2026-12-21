@@ -70,6 +70,7 @@ test("the setup opens on Business Knowledge and lists saved documents before off
   const knowledge = { aiActive: true, businessSummary: null, summaryUpdatedAt: null, documents: [] };
   const empty = renderToStaticMarkup(createElement(Setup, { ...props, knowledge }));
   assert.match(empty, /Step 1 of 7/);
+  assert.match(empty, /<button type="button"[^>]*aria-label="Close inbox setup"/);
   assert.match(empty, /Upload documents or price lists/);
   assert.doesNotMatch(empty, /name="inbox-payment"/);
   const populated = renderToStaticMarkup(createElement(Setup, {

@@ -127,3 +127,14 @@ test('workspace help opens independently without replacing the current workspace
   assert.ok(html.includes('Help &amp; guides'));
   assert.ok(html.includes('data-workspace-panel="content"'));
 });
+
+test("Comments has a dedicated workspace tab and opens by URL only when available", () => {
+  const url = "https://example.test/dashboard/calendars/workspace?view=comments";
+  const comment = {id:"comments",label:"Comments",title:"Comments",group:"Leads & Messages",eyebrow:"Comments",description:"",content:React.createElement("div",{"data-panel":"comments"})};
+  const html = manager(url,[...sections,comment]);
+  assert.match(html, /data-section="comments"[^>]*aria-current="page"/);
+  assert.match(html, /data-panel="comments"/);
+  const bar = html.match(/<nav[^>]*aria-label="Mobile workspace navigation"[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(bar.includes(">Comments<"));
+  assert.doesNotMatch(manager(url,sections), /data-section="comments"|data-panel="comments"/);
+});

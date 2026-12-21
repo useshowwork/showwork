@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Bot, Check, Clock, Landmark, Repeat2, Settings2, UsersRound, Plug } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Bot, Check, Clock, Landmark, Repeat2, Settings2, UsersRound, Plug, X } from "lucide-react";
 import { defaultFollowUpPolicy, enabledFollowUpKinds, followUpDelayLabel, followUpDelays, followUpKinds } from "@/lib/socialMessaging/followUpPolicy";
 import { defaultResponsePolicy, parseResponsePolicy } from "@/lib/socialMessaging/responsePolicy";
 import { normalizeReplyProfile, validateReplyProfile } from "@/lib/socialMessaging/replyProfile";
@@ -31,7 +31,9 @@ type CompletedSettings = Pick<InboxWorkflowSettings, "aiAutoReplyEnabled" | "aiR
   paymentChoice: "approved" | "team";
 };
 
-export default function EngageInboxSetup({ calendarId, knowledge, canManageChannels, accounts, settings, autoRepliesAccess, saving, error, onComplete }: {
+export default function EngageInboxSetup({ calendarId, knowledge, canManageChannels, accounts, settings, autoRepliesAccess, saving, error, open, onDismiss, onComplete }: {
+  open: boolean;
+  onDismiss: () => void;
   calendarId: string;
   knowledge?: InboxBusinessKnowledge;
   canManageChannels?: boolean;
@@ -63,16 +65,18 @@ export default function EngageInboxSetup({ calendarId, knowledge, canManageChann
   const [stepError, setStepError] = useState("");
 
   useEffect(() => {
+    if (!open) return;
     const dialog = dialogRef.current;
     dialog?.showModal();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { dialog?.close(); document.body.style.overflow = previous; };
-  }, []);
+  }, [open]);
   useEffect(() => {
+    if (!open) return;
     bodyRef.current?.scrollTo(0, 0);
     headingRef.current?.focus({ preventScroll: true });
-  }, [step]);
+  }, [step, open]);
 
   async function advance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,12 +112,15 @@ export default function EngageInboxSetup({ calendarId, knowledge, canManageChann
     });
   }
 
-  return <dialog ref={dialogRef} className={styles.wizard} aria-labelledby={titleId} onCancel={event => event.preventDefault()}>
+  return <dialog ref={dialogRef} className={styles.wizard} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); if (!saving) onDismiss(); }}>
     <form onSubmit={advance} className={styles.wizardForm}>
       <header className={styles.wizardHeader}>
         <Settings2 size={20} aria-hidden="true" />
         <span>Set up your Engage inbox</span>
         <span>Step {step + 1} of {steps.length}</span>
+        <button type="button" className={styles.closeSetup} aria-label="Close inbox setup" title="Close inbox setup" disabled={saving} onClick={onDismiss}>
+          <X size={20} aria-hidden="true" />
+        </button>
       </header>
       <progress className={styles.progress} value={step + 1} max={steps.length} aria-label="Inbox setup progress" />
       <div className={styles.wizardLayout}>

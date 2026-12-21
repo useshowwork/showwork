@@ -275,7 +275,17 @@ export async function processSocialInboxAutoReply(messageId: string) {
 }
 
 export async function processSocialInboxAutoReplies(messageIds?: string[]) {
-  try { return await processSocialInboxAutoRepliesInternal(messageIds); }
+  try {
+    if (messageIds) return await processSocialInboxAutoRepliesInternal(messageIds);
+    const [summary, comments] = await Promise.all([
+      processSocialInboxAutoRepliesInternal(),
+      import("@/lib/socialComments/worker").then(m => m.processCommentAutomation()).catch(() => {
+        console.error("Comment automation worker failed.");
+        return { checked: 0, failed: 1 };
+      }),
+    ]);
+    return { ...summary, comments };
+  }
   finally {
     if (!messageIds) await processInboxResponseDeadlines().catch(() => console.error("Inbox response deadline processing failed."));
     await deliverHandoffNotifications().catch(() => console.error("Inbox handoff email queue could not run; scheduled worker will retry."));

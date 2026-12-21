@@ -31,7 +31,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       FROM "WorkspaceNotification" n
       LEFT JOIN "CalendarPost" p ON p.id = n."postId" AND p."calendarId" = n."calendarId" AND p."deletedAt" IS NULL
       WHERE n."calendarId" = ${id}
-        AND ((kind = 'channel' AND ${channels}) OR (kind <> 'channel' AND ${content}))
+        AND ((kind = 'channel' AND ${channels}) OR (kind = 'COMMENT_REVIEW' AND ${inbox}) OR (kind NOT IN ('channel','COMMENT_REVIEW') AND ${content}))
         AND ("batchId" IS NOT NULL OR n."postId" IS NULL OR p.id IS NOT NULL)
       GROUP BY COALESCE("batchId", "eventKey"), kind, "batchId" IS NOT NULL, "batchId"
       ORDER BY MAX(n."createdAt") DESC, id DESC LIMIT 60
@@ -81,6 +81,11 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
   const notifications = activity.map(row => {
     const query = new URLSearchParams({ view: row.kind === "channel" ? "channels" : "content" });
+    if(row.kind==="COMMENT_REVIEW"){
+      query.set("view","comments");
+      query.set("commentsTab","Needs review");
+      query.set("comment",row.id.replace(/^comment-review-/,""));
+    }
     if (row.postId) query.set("post", row.postId);
     if (row.focusDate) query.set("date", row.focusDate);
     if (row.postId && row.kind === "team-feedback") query.set("review", "team");

@@ -17,7 +17,7 @@
 .wizardForm { display: flex; flex-direction: column; max-height: min(778px, calc(100dvh - 34px)); }
 .wizardHeader, .wizardFooter { display: flex; flex-shrink: 0; align-items: center; gap: 10px; padding: 17px 26px; font-weight: 650; }
 .wizardHeader > svg { color: var(--setup-blue); flex-shrink: 0; }
-.wizardHeader span:last-child { margin-left: auto; color: var(--setup-muted); font-size: .78rem; white-space: nowrap; }
+.wizardHeader span:last-of-type { margin-left: auto; color: var(--setup-muted); font-size: .78rem; white-space: nowrap; }
 .progress { width: 100%; height: 3px; flex-shrink: 0; border: 0; background: #e9eff8; accent-color: var(--setup-blue); }
 .progress::-webkit-progress-bar { background: #e9eff8; }
 .progress::-webkit-progress-value { background: var(--setup-blue); }
@@ -102,3 +102,8 @@
 .channelCard a { background: #edf4ff; color: #154ba9; }
 .channelCard a:hover, .channelCard a:focus-visible { background: #dceaff; }
 .channelConnected { color: #166344; }
+
+.closeSetup { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border: 0; border-radius: 50%; background: #f1f5fa; color: var(--setup-ink); cursor: pointer; }
+.closeSetup:hover { background: #e5efff; color: var(--setup-blue); }
+.closeSetup:focus-visible { outline: 2px solid var(--setup-blue); outline-offset: 2px; }
+.closeSetup:disabled { opacity: .5; cursor: wait; }

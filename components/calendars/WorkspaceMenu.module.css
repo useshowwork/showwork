@@ -332,3 +332,13 @@ a.trialCredits:hover { background:#ffffff20; }
   .railBody .iconNavigation { flex:none; overflow-y:visible; }
   .railBody { overflow-y:auto; }
 }
+
+.desktopFrame[data-workspace-product="marketing"]:has([data-workspace-panel="comments"]:not([hidden])) {
+  --workspace-wash: #f8f9fb;
+}
+.desktopFrame[data-workspace-product="marketing"] .contentSurface:has([data-workspace-panel="comments"]:not([hidden])) {
+  background: white;
+  box-shadow: none;
+  padding: clamp(12px, 1.4vw, 22px);
+  border-radius: 10px;
+}

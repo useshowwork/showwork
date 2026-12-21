@@ -1,0 +1,113 @@
+button.launch {
+  color: #2262dc;
+  background: #f4f8ff;
+  border-color: #dbe7ff;
+}
+.dialog {
+  width: min(500px, 94vw);
+  margin: auto;
+  max-height: 90dvh;
+  border: 1px solid #e4e8ee;
+  border-radius: 16px;
+  padding: 0;
+  color: #172339;
+  background: #fff;
+  box-shadow: 0 24px 72px #101c3233;
+  font: inherit;
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog::backdrop {
+  background: #101c3266;
+  backdrop-filter: blur(3px);
+}
+.dialog :is(header, footer),
+.row,
+.dialog label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dialog header,
+.dialog footer {
+  padding: 15px 22px;
+}
+.dialog header span {
+  margin-left: auto;
+}
+.dialog header button {
+  border: none;
+  padding: 6px;
+}
+.progress {
+  height: 3px;
+  flex: none;
+  background: #edf1f7;
+}
+.progress div {
+  background: #2262dc;
+  height: 100%;
+  transition: width 0.2s;
+}
+.dialog section {
+  display: grid;
+  gap: 13px;
+  padding: 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog section > svg,
+.dialog a {
+  color: #2262dc;
+  justify-self: start;
+}
+.dialog section h2 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.dialog p,
+.dialog span {
+  color: #596984;
+}
+.dialog span {
+  font-size: 12px;
+}
+.dialog section button {
+  display: grid;
+  justify-content: start;
+  text-align: left;
+  font-weight: 500;
+  padding: 13px;
+  gap: 3px;
+}
+.dialog section button[aria-pressed="true"] {
+  border-color: #2262dc;
+  background: #f4f8ff;
+  color: #174cab;
+}
+.row {
+  padding: 12px 0;
+  border-block: 1px solid #edf0f5;
+}
+.dialog footer {
+  border-top: 1px solid #e4e8ee;
+}
+.dialog footer button:last-child {
+  background: #2262dc;
+  color: white;
+  margin-left: auto;
+  padding-inline: 20px;
+}
+.dialog footer button:last-child:hover:not(:disabled) {
+  background: #154eb7;
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress div {
+    transition: none;
+  }
+}

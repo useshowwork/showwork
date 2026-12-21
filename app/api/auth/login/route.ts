@@ -11,6 +11,9 @@ export async function POST(req: NextRequest) {
   if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
   }
+  const preview = process.env.NODE_ENV === "development" && process.env.SHOWWORK_READ_ONLY === "true";
+  if (preview && email !== process.env.SHOWWORK_PREVIEW_EMAIL)
+    return NextResponse.json({error:"Invalid email or password"}, {status:401});
   let creator;
   try {
     creator = await db.creator.findUnique({ where: { email } });
@@ -22,7 +25,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: "Unable to sign in right now. Please try again." }, { status: 500 });
   }
-  if (!creator) {
+  if (!creator || (preview && (creator.isDeactivated || creator.id !== process.env.SHOWWORK_PREVIEW_OWNER))) {
     return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   }
   const valid = await verifyPassword(password, creator.passwordHash);
@@ -34,7 +37,7 @@ export async function POST(req: NextRequest) {
   // admin activity page tracking how often each creator actually uses
   // the platform. Best-effort: if this write somehow fails, it should
   // never block the person from actually logging in.
-  try {
+  if (!preview) try {
     await db.creator.update({
       where: { id: creator.id },
       data: { lastLoginAt: new Date() },

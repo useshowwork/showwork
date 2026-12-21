@@ -48,6 +48,7 @@ import WhatsAppConnectionCard from "@/components/calendars/WhatsAppConnectionCar
 import BusinessKnowledgeCard from "@/components/calendars/BusinessKnowledgeCard";
 import AiContentGeneratorCard from "@/components/calendars/AiContentGeneratorCard";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import CommentDesk from "@/components/calendars/CommentDesk";
 import CalendarWorkspaceShell, { type WorkspaceSection } from "@/components/calendars/CalendarWorkspaceShell";
 import CalendarReportingPanel from "@/components/calendars/CalendarReportingPanel";
 import { normalizeReplyProfile } from "@/lib/socialMessaging/replyProfile";
@@ -402,6 +403,10 @@ contentIdea: p.contentIdea,
         </div>
       ),
     },
+    ...(commentsAccess && featureAccess("socialInbox") ? [{
+     id:"comments" as const,label:"Comments",eyebrow:"Leads & Messages",title:"Comments",description:"Manage public conversations.",group:"Leads & Messages" as const,
+     content:<CommentDesk key={calendar.id} calendarId={calendar.id}/>
+    }]:[]),
     {
       id: "inbox",
       label: isEngage ? "Conversations" : "Inbox",
@@ -604,11 +609,11 @@ contentIdea: p.contentIdea,
       isManager={isManager}
       settings={isEngage ? <EngageSettings calendarId={calendar.id} canManageTeam={can("people.manage")} isOwner={isOwner} /> : can("workspace.manage") ? <Link href={`/dashboard/calendars/${calendar.id}?view=settings`} className={headerStyles.settingsTrigger} aria-label="Workspace settings"><Settings className="h-4 w-4" aria-hidden="true"/><span className="hidden sm:inline">Settings</span></Link> : undefined}
       sections={sections.filter(section => {
-        if (isEngage && !["inbox", "leads", "channels", "knowledge"].includes(section.id)) return false;
-        const required: Record<string, TeamPermission> = { overview: "workspace.manage", content: "calendar.view", team: "people.view", analytics: "analytics.view", inbox: "inbox.view", leads: "leads.view", access: "delivery.manage", channels: "channels.view", knowledge: "knowledge.view", research: "knowledge.view", generate: "ai.generate", settings: "workspace.manage" };
+        if (isEngage && !["inbox", "comments", "leads", "channels", "knowledge"].includes(section.id)) return false;
+        const required: Record<string, TeamPermission> = { overview: "workspace.manage", content: "calendar.view", team: "people.view", analytics: "analytics.view", inbox: "inbox.view", comments:"inbox.view", leads: "leads.view", access: "delivery.manage", channels: "channels.view", knowledge: "knowledge.view", research: "knowledge.view", generate: "ai.generate", settings: "workspace.manage" };
         if (section.id === "overview") return can("workspace.manage") && can("calendar.view") && can("analytics.view") && can("inbox.view") && can("leads.view");
         return can(required[section.id]);
-      }).sort((a,b) => isEngage ? ["inbox", "leads", "channels", "knowledge"].indexOf(a.id) - ["inbox", "leads", "channels", "knowledge"].indexOf(b.id) : 0).map(section => ({ ...section, content: (
+      }).sort((a,b) => isEngage ? ["inbox", "comments", "leads", "channels", "knowledge"].indexOf(a.id) - ["inbox", "comments", "leads", "channels", "knowledge"].indexOf(b.id) : 0).map(section => ({ ...section, content: (
         <>
           {isOwner && (section.id === "channels" || section.id === "settings") && <BusinessSettings key={calendar.id} calendar={calendar.id} initial={calendar.clientName}/>}
           {channelWarnings.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">

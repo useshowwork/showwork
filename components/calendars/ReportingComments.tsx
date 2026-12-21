@@ -1,506 +1,330 @@
 "use client";
+import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import { useFeed, Notice, label } from "./commentData";
+import { counts, responseStats, trends } from "@/lib/socialComments/metrics";
+import s from "./Comments.module.css";
 
-import UiSymbol from "@/components/ui/UiSymbol";
-import { useCallback, useEffect, useState } from "react";
-import CommentAutoReplyToggle from "./CommentAutoReplyToggle";
-
-type Reply = { id: string; author: string | null; text: string; at: string };
-type Comment = {
-  id: string;
-  author: string | null;
-  text: string;
-  commentedAt: string;
-  replies: Reply[];
-  sentReply: Reply | null;
-  sentiment: string | null;
-  intent: string | null;
-  topic: string | null;
-  suggestedReply: string | null;
-  requiresReview: boolean;
-  sendState: string;
-};
-type Post = {
-  id: string;
-  calendarPostId: string | null;
-  platformPostId: string;
-  platform: string;
-  caption: string | null;
-  publishedAt: string | null;
-  permalink: string | null;
-  autoReply: boolean;
-  comments: Comment[];
-};
-type Report = {
-  tikTokEnabled: boolean;
-  configured: boolean;
-  canManage: boolean;
-  canReply: boolean;
-  canSync: boolean;
-  channels: { platform: string; available: boolean }[];
-  posts: Post[];
-};
-
-const platformPresentation = (platform: string) =>
-  platform === "TIKTOK"
-    ? { label: "TikTok", badge: "bg-slate-900 text-white" }
-    : platform === "INSTAGRAM"
-      ? {
-          label: "Instagram",
-          badge: "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200",
-        }
-      : {
-          label: "Facebook",
-          badge: "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-200",
-        };
-
-function postTitle(post: Post) {
-  const caption = post.caption?.replace(/\s+/g, " ").trim();
-  return caption || "Published post";
-}
-
-function postDate(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }).format(new Date(value))
-    : "Date unavailable";
-}
-
-function ReplyEditor({
-  comment,
-  onSend,
-}: {
-  comment: Comment;
-  onSend: (text: string) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState(comment.suggestedReply ?? "");
-  const [sending, setSending] = useState(false);
+function chart(
+  title: string,
+  list: [string, number][],
+  empty = "No observations in this selection",
+) {
+  const max = Math.max(1, ...list.map((x) => x[1]));
   return (
-    <form
-      className="mt-3 space-y-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setSending(true);
-        try {
-          await onSend(draft.trim());
-        } finally {
-          setSending(false);
-        }
-      }}
-    >
-      <label className="block text-xs font-semibold text-slate-700">
-        {comment.suggestedReply ? "Suggested reply" : "Public reply"}
-        <textarea
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          maxLength={1000}
-          rows={2}
-          className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm font-normal"
-        />
-      </label>
-      <button
-        type="submit"
-        disabled={!draft.trim() || sending}
-        className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-      >
-        {sending ? "Sending…" : "Send reply"}
-      </button>
-    </form>
+    <section>
+      <h3>{title}</h3>
+      {list.length ? (
+        list.slice(0, 6).map(([key, value]) => (
+          <div key={key} className={s.rank}>
+            <span title={key}>{key}</span>
+            <div>
+              <i style={{ width: (100 * value) / max + "%" }} />
+            </div>
+            <strong>{value}</strong>
+          </div>
+        ))
+      ) : (
+        <small>{empty}</small>
+      )}
+    </section>
   );
 }
-
+const duration = (ms: number | null) =>
+  ms == null
+    ? "—"
+    : ms < 60000
+      ? "<1 min"
+      : ms < 3600000
+        ? Math.round(ms / 60000) + " min"
+        : (ms / 3600000).toFixed(1) + " h";
 export default function ReportingComments({
   calendarId,
   platform,
+  from,
+  to,
 }: {
   calendarId: string;
   platform: string;
+  from: string;
+  to: string;
 }) {
-  const endpoint = `/api/calendars/${calendarId}/reporting/comments`;
-  const [report, setReport] = useState<Report | null>(null);
-  const [error, setError] = useState("");
-  const [syncing, setSyncing] = useState(false);
-  const [reviewOnly, setReviewOnly] = useState(false);
-  const [topicFilter, setTopicFilter] = useState<string | null>(null);
-  const load = useCallback(
-    async (signal?: AbortSignal) => {
-      const response = await fetch(
-        `${endpoint}?platform=${encodeURIComponent(platform)}`,
-        { cache: "no-store", signal },
-      );
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error ?? "Could not load comments.");
-      if (!signal?.aborted) setReport(data);
-    },
-    [endpoint, platform],
+  const end = Date.parse(to);
+  const query = new URLSearchParams({
+    platform,
+    from,
+    to: Number.isFinite(end) ? new Date(end + 86400000).toISOString() : "",
+  });
+  const feed = useFeed(calendarId, query.toString()),
+    { data, act, busy } = feed;
+  const [advice, set] = useState<{ text: string; sample: number }>();
+  const rows = data?.posts.flatMap((p) => p.comments) ?? [];
+  const stats = responseStats(rows);
+  const bars = trends(rows, from, to);
+  const max = Math.max(1, ...bars.map((b) => b.value));
+  const topics = (kind: string) =>
+    counts(
+      rows
+        .filter((r) => r.intent === kind)
+        .map((r) => r.topic || r.text.trim().toLowerCase())
+        .filter(Boolean),
+    );
+  const classified = rows.filter((r) => r.intent);
+  const purchase = rows.filter((r) => r.intent === "PURCHASE_INTENT");
+  const sentiments = counts(
+    rows.filter((r) => r.sentiment).map((r) => label(r.sentiment!)),
   );
-  useEffect(() => {
-    const abort = new AbortController();
-    void load(abort.signal).catch((cause) => {
-      if (!abort.signal.aborted) setError(cause.message);
-    });
-    return () => abort.abort();
-  }, [load]);
-  async function action(body: object) {
-    setError("");
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await response.json();
-      await load();
-      if (!response.ok)
-        throw new Error(data.error ?? "Could not update comments.");
-      if (data.failed)
-        setError(
-          "Some posts could not be synced. Check the channel’s comment permissions and try again.",
-        );
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Could not update comments.",
-      );
-    }
-  }
-  async function sync(platformPostId?: string) {
-    setSyncing(true);
-    try {
-      await action({ action: "sync", platformPostId });
-    } finally {
-      setSyncing(false);
-    }
-  }
-  const comments = report?.posts.flatMap((post) => post.comments) ?? [];
-  const topics = new Map<string, number>();
-  for (const comment of comments)
-    if (comment.topic && comment.intent === "ENQUIRY")
-      topics.set(comment.topic, (topics.get(comment.topic) ?? 0) + 1);
-  const topTopics = [...topics]
-    .sort((a, b) => b[1] - a[1])
-    .filter(([, count]) => count > 1)
-    .slice(0, 3);
-
-  const visible = (comment: Comment) =>
-    (!reviewOnly || comment.requiresReview) &&
-    (!topicFilter || comment.topic === topicFilter);
-
+  const people = counts(
+    rows.flatMap((r) =>
+      r.replyBy ? [r.replyBy] : r.automatic ? ["auto"] : [],
+    ),
+  );
+  const hasData = !!data?.channels.length;
   return (
-    <section className="grid min-w-0 gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className={s.root}>
+      <header className={s.top}>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Comments</h2>
-          <p className="text-sm text-slate-600">
-            {report?.tikTokEnabled
-              ? "Instagram, Facebook and TikTok comments and replies grouped by post."
-              : "Instagram and Facebook comments and replies grouped by post."}
-          </p>
+          <h2>Audience feedback</h2>
+          <small>
+            Top-level comments synced for the selected period · UTC
+            {rows.some((r) => r.estimatedFields) &&
+              " · Includes estimates from comment wording"}
+          </small>
         </div>
-        {report?.configured && report.canSync && (
-          <button
-            type="button"
-            disabled={syncing}
-            onClick={() => void sync()}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium disabled:opacity-50"
-          >
-            {syncing ? "Syncing…" : "Sync comments"}
-          </button>
-        )}
       </header>
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
-        >
-          {error}
-        </p>
-      )}
-      {!report && !error && (
-        <p role="status" className="text-sm text-slate-600">
-          Loading comments…
-        </p>
-      )}
-      {report && !report.configured && (
-        <p className="rounded-lg bg-white p-3 text-sm text-slate-700">
-          Comment access is still being set up.
-        </p>
-      )}
-      {report?.configured &&
-        !report.channels.some((channel) => channel.available) && (
-          <p className="rounded-lg bg-white p-3 text-sm text-slate-700">
-            Connect or reconnect a channel and grant comment access.
-            {report.tikTokEnabled &&
-              " TikTok requires TikTok Business authorization."}
-          </p>
-        )}
-      {comments.length > 0 && (
+      <Notice feed={feed} />
+      {hasData && (
         <>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className={s.kpis}>
             {[
-              ["Synced comments", comments.length],
+              ["Synced comments", stats.total],
               [
-                "Enquiries",
-                comments.filter((comment) => comment.intent === "ENQUIRY")
-                  .length,
+                "Automated replies",
+                data.readOnly ? "—" : rows.filter((r) => r.automatic).length,
               ],
               [
-                "Positive",
-                comments.filter((comment) => comment.sentiment === "POSITIVE")
-                  .length,
+                "Team replies",
+                data.readOnly ? "—" : rows.filter((r) => r.replyBy).length,
               ],
               [
                 "Needs review",
-                comments.filter((comment) => comment.requiresReview).length,
+                data.readOnly
+                  ? "—"
+                  : rows.filter((r) => r.requiresReview).length,
               ],
-            ].map(([label, count]) => (
-              <div
-                key={label}
-                className="rounded-xl border border-slate-200 bg-white p-3"
-              >
-                <dt className="text-xs text-slate-600">{label}</dt>
-                <dd className="text-xl font-semibold">{count}</dd>
+              [
+                "Linked leads",
+                rows.some((r) => r.converted != null)
+                  ? rows.filter((r) => r.converted).length
+                  : "—",
+              ],
+              ["Unanswered", stats.open],
+              [
+                "Response rate",
+                stats.rate == null ? "—" : stats.rate.toFixed(1) + "%",
+              ],
+              ["Avg. first response", duration(stats.mean)],
+              ["Purchase intent", classified.length ? purchase.length : "—"],
+            ].map(([name, value]) => (
+              <div key={name}>
+                <small>{name}</small>
+                <strong>{value}</strong>
               </div>
             ))}
-          </dl>
-          <p className="text-xs text-slate-600">
-            Insights reflect synced comments on the posts shown.{" "}
-            {comments.filter((comment) => !comment.intent).length} awaiting
-            analysis.
-          </p>
-          {topTopics.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <h3 className="text-sm font-semibold">
-                Recommendations from comments
-              </h3>
-              <ul className="mt-2 space-y-2 text-sm text-slate-700">
-                {topTopics.map(([topic, count]) => (
-                  <li key={topic}>
-                    Address <strong>{topic}</strong> in a future caption or FAQ.
-                    It came up in {count} synced enquiries.{" "}
-                    <button
-                      type="button"
-                      className="font-medium text-blue-700 underline"
-                      aria-pressed={topicFilter === topic}
-                      onClick={() =>
-                        setTopicFilter(topicFilter === topic ? null : topic)
-                      }
-                    >
-                      {topicFilter === topic
-                        ? "Show all comments"
-                        : "View comments"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={reviewOnly}
-              onChange={(event) => setReviewOnly(event.target.checked)}
-            />{" "}
-            Needs review only
-          </label>
-        </>
-      )}
-      {report?.posts
-        .filter(
-          (post) =>
-            (!reviewOnly && !topicFilter) || post.comments.some(visible),
-        )
-        .map((post) => {
-          const platformInfo = platformPresentation(post.platform);
-          const commentCount = post.comments.length;
-          return (
-            <details
-              key={post.id}
-              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300"
-              open={reviewOnly || topicFilter ? true : undefined}
-            >
-              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 sm:px-5 [&::-webkit-details-marker]:hidden">
-                <span
-                  aria-hidden="true"
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-50 text-lg text-slate-500 transition group-open:rotate-90"
-                >
-                  <UiSymbol name="chevronRight" />
-                </span>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${platformInfo.badge}`}
-                >
-                  {platformInfo.label}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-slate-900 sm:text-base">
-                    {postTitle(post)}
-                  </span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    <time dateTime={post.publishedAt ?? undefined}>
-                      {postDate(post.publishedAt)}
-                    </time>
-                  </span>
-                </span>
-                <span
-                  className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex ${commentCount ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
-                >
-                  {commentCount
-                    ? `${commentCount} comment${commentCount === 1 ? "" : "s"}`
-                    : "No comments"}
-                </span>
-              </summary>
-              <div className="border-t border-slate-100 bg-slate-50/60 p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-                  <p className="text-sm text-slate-600">
-                    {commentCount
-                      ? `${commentCount} synced comment${commentCount === 1 ? "" : "s"} on this post.`
-                      : "No comments have been synced for this post yet."}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-sm">
-                    {post.permalink?.startsWith("https://") && (
-                      <a
-                        className="font-semibold text-blue-700 hover:text-blue-800"
-                        href={post.permalink}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        View post <UiSymbol name="upRight" />
-                      </a>
-                    )}
-                    {report.configured && report.canSync && (
-                      <button
-                        type="button"
-                        disabled={syncing}
-                        onClick={() => void sync(post.platformPostId)}
-                        className="font-semibold text-blue-700 hover:text-blue-800 disabled:opacity-50"
-                      >
-                        {syncing ? "Syncing…" : "Sync this post"}
-                      </button>
+          </div>
+          <small>
+            {stats.answered} confirmed replies · {stats.timed} timed ·{" "}
+            {stats.unknown} unconfirmed · {classified.length} classified.
+            Resolved without a reply does not count as answered. A dash means
+            unavailable.
+          </small>
+          {!rows.length ? (
+            <p className={s.empty}>
+              No synced comments in this period. Check the date range and
+              account permissions.
+            </p>
+          ) : (
+            <div className={s.charts}>
+              <section>
+                <h3>Conversation volume</h3>
+                <small>
+                  {from} – {to} ·{" "}
+                  {bars.length > 1
+                    ? Math.round(
+                        (Date.parse(bars[1].day) - Date.parse(bars[0].day)) /
+                          86400000,
+                      )
+                    : 1}{" "}
+                  day intervals · peak {max}
+                </small>
+                <div className={s.plot}>
+                  {bars.map((b) => (
+                    <div
+                      key={b.day}
+                      title={b.day + " · " + b.value + " synced"}
+                      tabIndex={0}
+                      aria-label={b.day + " · " + b.value + " synced"}
+                      style={{
+                        height: Math.max(1, (100 * b.value) / max) + "%",
+                      }}
+                    />
+                  ))}
+                </div>
+                <small>
+                  Gaps indicate no synced records. Coverage depends on channel
+                  access.
+                </small>
+              </section>
+              {chart(
+                "Sentiment · " +
+                  rows.filter((r) => r.sentiment).length +
+                  " assessed",
+                sentiments,
+                "No sentiment data yet",
+              )}
+              {chart(
+                "Frequently asked questions",
+                topics("ENQUIRY"),
+                "No classified enquiries",
+              )}
+              {chart(
+                "Common complaints",
+                topics("COMPLAINT"),
+                "No classified complaints",
+              )}
+              {chart(
+                "Purchase intent · potential leads",
+                topics("PURCHASE_INTENT"),
+                "No purchase signals classified",
+              )}
+              {chart(
+                "Most discussed posts",
+                data.posts
+                  .filter((p) => p.comments.length)
+                  .sort((a, b) => b.comments.length - a.comments.length)
+                  .slice(0, 5)
+                  .map((p, i) => [
+                    i +
+                      1 +
+                      ". " +
+                      p.channel.name +
+                      " · " +
+                      (p.caption || p.platformPostId),
+                    p.comments.length,
+                  ]),
+              )}
+              {(["PURCHASE_INTENT", "ENQUIRY", "COMPLAINT"] as const).map(
+                (k) => (
+                  <div key={k}>
+                    {chart(
+                      "Posts · " + label(k),
+                      data.posts
+                        .map(
+                          (p) =>
+                            [
+                              p.caption || p.platformPostId,
+                              p.comments.filter((r) => r.intent === k).length,
+                            ] as [string, number],
+                        )
+                        .filter(([, n]) => n > 0)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5),
                     )}
                   </div>
-                </div>
-                <div className="mt-4 grid gap-4">
-                  {report.configured && report.canManage && (
-                    <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                      <CommentAutoReplyToggle
-                        calendarId={calendarId}
-                        postId={post.calendarPostId ?? post.id}
-                        imported={!post.calendarPostId}
-                        enabled={post.autoReply}
-                        onChange={(enabled) =>
-                          setReport(
-                            (current) =>
-                              current && {
-                                ...current,
-                                posts: current.posts.map((item) =>
-                                  item.id === post.id
-                                    ? { ...item, autoReply: enabled }
-                                    : item,
-                                ),
-                              },
-                          )
-                        }
-                      />
-                    </div>
-                  )}
-                  {!commentCount && (
-                    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-5 text-center">
-                      <p className="text-sm font-medium text-slate-700">
-                        Nothing to review yet
-                      </p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Sync this post when you are ready to check for new
-                        comments.
-                      </p>
-                    </div>
-                  )}
-                  {post.comments.filter(visible).map((comment) => {
-                    const replies = [...comment.replies];
-                    if (
-                      comment.sentReply &&
-                      !replies.some(
-                        (reply) => reply.id === comment.sentReply?.id,
-                      )
-                    )
-                      replies.push(comment.sentReply);
-                    return (
-                      <article
-                        key={comment.id}
-                        className="rounded-lg border border-slate-200 p-3"
-                      >
-                        <p className="text-xs text-slate-600">
-                          {comment.author || "Commenter"} ·{" "}
-                          <time dateTime={comment.commentedAt}>
-                            {new Date(comment.commentedAt).toLocaleString()}
-                          </time>
-                        </p>
-                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-900">
-                          {comment.text || "Comment without text"}
-                        </p>
-                        {(comment.intent ||
-                          comment.sentiment ||
-                          comment.requiresReview) && (
-                          <p className="mt-2 text-xs text-slate-600">
-                            {[
-                              comment.intent?.toLowerCase(),
-                              comment.sentiment?.toLowerCase(),
-                              comment.requiresReview ? "Needs review" : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </p>
-                        )}
-                        {replies.length > 0 && (
-                          <ul className="mt-3 grid gap-2 border-l-2 border-slate-200 pl-3">
-                            {replies.map((reply) => (
-                              <li key={reply.id} className="text-sm">
-                                <span className="font-medium">
-                                  {reply.author || "Reply"}
-                                </span>
-                                <p className="whitespace-pre-wrap break-words">
-                                  {reply.text}
-                                </p>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {["SENDING", "UNKNOWN"].includes(comment.sendState) &&
-                          !replies.length && (
-                            <p className="mt-2 text-xs text-amber-800">
-                              Reply delivery is awaiting confirmation. Check the
-                              post before replying again.
-                            </p>
-                          )}
-                        {report.configured &&
-                          report.canReply &&
-                          comment.sendState === "NONE" && (
-                            <ReplyEditor
-                              comment={comment}
-                              onSend={(text) =>
-                                action({
-                                  action: "reply",
-                                  commentId: comment.id,
-                                  text,
-                                })
-                              }
-                            />
-                          )}
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
-            </details>
-          );
-        })}
-      {report && !report.posts.length && (
-        <p className="text-sm text-slate-600">
-          Published posts from connected channels will appear here after
-          reporting sync.
-        </p>
+                ),
+              )}
+              <section>
+                <h3>Team responses</h3>
+                <small>
+                  Replies sent through Showwork · count and average reply time
+                </small>
+                {!people.length && <p>No attributed replies available.</p>}
+                {people.map(([id, count]) => (
+                  <div className={s.bar} key={id}>
+                    <span>
+                      {id === "auto"
+                        ? "Automation"
+                        : (data.team.find((m) => m.id === id)?.name ??
+                          "Former member")}
+                    </span>
+                    <strong>
+                      {count} ·{" "}
+                      {duration(
+                        responseStats(
+                          rows
+                            .filter((r) =>
+                              id === "auto" ? r.automatic : r.replyBy === id,
+                            )
+                            .map((r) => ({ ...r, answeredAt: r.teamReplyAt })),
+                        ).mean,
+                      )}
+                    </strong>
+                  </div>
+                ))}
+              </section>
+              <section>
+                <h3>Recommended actions</h3>
+                {purchase.some((r) => r.status === "Unanswered") ? (
+                  <p>
+                    {purchase.filter((r) => r.status === "Unanswered").length}{" "}
+                    unanswered purchase signals. Review these before less urgent
+                    questions.
+                  </p>
+                ) : stats.open ? (
+                  <p>
+                    Review {stats.open} unanswered comments. Resolve threads
+                    that need no public reply.
+                  </p>
+                ) : (
+                  <p>
+                    Review recurring questions for additions to Business
+                    Knowledge.
+                  </p>
+                )}
+                {topics("COMPLAINT").length > 0 && (
+                  <p>
+                    Review the leading complaint with the team and update the
+                    relevant guidance in Business Knowledge.
+                  </p>
+                )}
+                {data.analyze &&
+                data.posts.some((p) => p.channel.ai && p.comments.length) ? (
+                  <>
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        const result = await act("recommend");
+                        if (result?.recommendation)
+                          set({
+                            text: result.recommendation,
+                            sample: result.sample!,
+                          });
+                      }}
+                    >
+                      <Sparkles size={15} />
+                      Generate AI recommendations
+                    </button>
+                    {advice && (
+                      <>
+                        <p>{advice.text}</p>
+                        <small>
+                          AI analysis of {advice.sample} eligible comments ·
+                          aggregate counts only
+                        </small>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <small>
+                    AI recommendations require eligible channels, plan and
+                    analytics permissions.
+                  </small>
+                )}
+              </section>
+            </div>
+          )}
+        </>
       )}
-    </section>
+    </div>
   );
 }

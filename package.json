@@ -8,6 +8,7 @@
     "db:local": "node scripts/local-database.cjs migrate",
     "test": "node scripts/isolated-tests.cjs",
     "dev": "node scripts/local-database.cjs dev",
+    "dev:isolated": "node scripts/local-database.cjs dev --isolated",
     "build": "node scripts/package-media-binaries.cjs && prisma generate && next build",
     "prestart": "prisma migrate deploy && prisma migrate status",
     "start": "NODE_OPTIONS='--no-experimental-webstorage' next start",
@@ -75,6 +76,7 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@prisma/adapter-pg": "^5.22.0",
     "@secretlint/secretlint-rule-preset-recommend": "13.0.7",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.7",

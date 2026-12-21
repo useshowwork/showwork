@@ -4,6 +4,20 @@ const ROOT_DOMAIN = "useshowwork.com";
 
 /** Old and new portfolio hosts resolve to the same database-backed slug route. */
 export function middleware(req: NextRequest) {
+  if (process.env.NODE_ENV === "development" && process.env.SHOWWORK_READ_ONLY === "true") {
+    const path = req.nextUrl.pathname;
+    const host = req.headers.get("host");
+    const origin = req.headers.get("origin");
+    const session = path === "/api/auth/login" || path === "/api/auth/logout";
+    const manualReply = /^\/api\/calendars\/[\w-]+\/reporting\/comments$/.test(path) &&
+      origin === "http://" + host && req.headers.get("x-showwork-action") === "manual-reply";
+    const safe = ["GET","HEAD"].includes(req.method) || ((session || manualReply) && req.method === "POST");
+    if (!["localhost:3000","127.0.0.1:3000"].includes(host ?? "") || (origin && origin !== "http://" + host) ||
+        !safe || /\/(cron|webhooks?|callback|connect|disconnect|refresh|sync|publish|send|verify-payment)(\/|$)/i.test(path))
+      return NextResponse.json({error:"Local preview is read-only."},{status:403});
+    return NextResponse.next();
+  }
+  if (req.nextUrl.pathname.startsWith("/api/") && !/^\/api\/calendars\/(?:[^/]+\/callback|instagram\/login-callback|channels\/[^/]+\/callback)$/.test(req.nextUrl.pathname)) return NextResponse.next();
   if(req.nextUrl.pathname.startsWith("/pulse/")){
     const response=NextResponse.next();
     response.headers.set("Referrer-Policy","no-referrer");
@@ -56,5 +70,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/calendars/:channel/callback", "/api/calendars/instagram/login-callback", "/api/calendars/channels/:channel/callback", "/((?!_next|api|favicon.ico|images).*)"],
+  matcher: ["/api/:path*", "/((?!_next|api|favicon.ico|images).*)"],
 };

@@ -51,10 +51,20 @@ test('restricted members do not fetch inbox records and outsiders cannot fetch a
   const query = async (sql, ...args) => {
     queries++;
     assert.match(sql.join(''), /WorkspaceNotification/);
-    assert.deepEqual(args, ['workspace', true, false]);
+    assert.deepEqual(args, ['workspace', true, false, false]);
     return [];
   };
   assert.equal((await route(null, query).GET(request, params)).status, 404);
   assert.equal((await route(['channels.view'], query).GET(request, params)).status, 200);
   assert.equal(queries, 1);
+});
+
+test('comment alerts are inbox-scoped and open the exact review', async () => {
+ const {GET}=route(['inbox.view'],async(strings,...args)=>{
+   if(!strings.join('').includes('WorkspaceNotification'))return [];
+   assert.deepEqual(args,['workspace',false,true,false]);
+   return [{id:'comment-review-example',kind:'COMMENT_REVIEW',count:1,title:'Comment needs review',createdAt}];
+ });
+ const {items}=await (await GET(request,params)).json();
+ assert.equal(items[0].href,'/dashboard/calendars/workspace?view=comments&commentsTab=Needs+review&comment=example');
 });
