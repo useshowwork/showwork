@@ -1,3 +1,4 @@
+import { marketingQuery } from "@/lib/content/editorial";
 import { isFreeWorkspaceTrial } from "@/lib/contentWorkspacePolicy";
 import { trialAiCreditNotice, trialBulkGenerationNotice, trialContentDraftCost, WORKSPACE_TRIAL_MAX_DRAFTS, WORKSPACE_TRIAL_INSTRUCTION_LIMIT } from "@/lib/contentWorkspaceEntitlements";
 import { notifyCalendarWorkflow } from "@/lib/calendarWorkflowEmails";
@@ -137,7 +138,7 @@ export async function generateCalendarDrafts(req: NextRequest, { params }: { par
       clientName: calendar.clientName,
       recentContent: await recentContentMemory(id),
       campaignObjective: body.campaignObjective as string|undefined,
-      businessSummary: await getBusinessKnowledgeContext(id, String(customInstructions ?? ""), "content", { platforms: platforms as string[], contentStrategy: contentStrategy as string | undefined }),
+      businessSummary: await getBusinessKnowledgeContext(id, marketingQuery(body.campaignObjective, customInstructions), "content", { publicationDates:[startDate,endDate], platforms: platforms as string[], contentStrategy: contentStrategy as string | undefined }),
       startDate,
       endDate,
       postsPerWeek: (postsPerWeek as number | undefined) ?? 3,

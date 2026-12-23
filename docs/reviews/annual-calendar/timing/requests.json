@@ -1,0 +1,94 @@
+[
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_campaign_brief",
+    "status": 200,
+    "ms": 23969,
+    "usage": {
+      "input_tokens": 2804,
+      "input_tokens_details": {
+        "cache_write_tokens": 502,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 502
+        },
+        "cached_tokens": 2299
+      },
+      "output_tokens": 714,
+      "output_tokens_details": {
+        "reasoning_tokens": 409
+      },
+      "total_tokens": 3518
+    },
+    "requestId": "req_ed1c9300eee0431a8234dadfaa88d155"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_calendar_originality",
+    "status": 200,
+    "ms": 2654,
+    "usage": {
+      "input_tokens": 2863,
+      "input_tokens_details": {
+        "cache_write_tokens": 510,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 510
+        },
+        "cached_tokens": 2350
+      },
+      "output_tokens": 15,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 2878
+    },
+    "requestId": "req_627eeeacaa724db8876d41413c650b01"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_brief_calendar",
+    "status": 200,
+    "ms": 15207,
+    "usage": {
+      "input_tokens": 4696,
+      "input_tokens_details": {
+        "cache_write_tokens": 728,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 728
+        },
+        "cached_tokens": 3965
+      },
+      "output_tokens": 556,
+      "output_tokens_details": {
+        "reasoning_tokens": 91
+      },
+      "total_tokens": 5252
+    },
+    "requestId": "req_e357409704804ff1b50193180c0cbf50"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_brief_quality",
+    "status": 200,
+    "ms": 13263,
+    "usage": {
+      "input_tokens": 4312,
+      "input_tokens_details": {
+        "cache_write_tokens": 1054,
+        "cache_write_tokens_details": {
+          "ttl_12h_tokens": 0,
+          "ttl_30m_tokens": 1054
+        },
+        "cached_tokens": 3255
+      },
+      "output_tokens": 402,
+      "output_tokens_details": {
+        "reasoning_tokens": 172
+      },
+      "total_tokens": 4714
+    },
+    "requestId": "req_385154816b50496c97c421a35a5a66b4"
+  }
+]

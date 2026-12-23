@@ -1,0 +1,31 @@
+[
+  {
+    "contentUnit": 1,
+    "date": "2026-12-31",
+    "quarter": 4,
+    "boundaries": [
+      "month end",
+      "quarter end",
+      "year end period"
+    ],
+    "weekday": "Thursday"
+  },
+  {
+    "contentUnit": 2,
+    "date": "2027-01-01",
+    "quarter": 1,
+    "boundaries": [
+      "month start",
+      "quarter start",
+      "new year period"
+    ],
+    "occasions": [
+      {
+        "market": "Nigeria",
+        "occasion": "New Year's Day",
+        "source": "https://radionigeria.frcn.gov.ng/news/fg-announces-public-holidays-for-christmas-new-year-celebrations"
+      }
+    ],
+    "weekday": "Friday"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "nearbyBusinessDates": [
+      {
+        "date": "2027-01-25",
+        "daysUntil": 7
+      }
+    ],
+    "contentUnit": 1,
+    "date": "2027-01-18",
+    "quarter": 1,
+    "weekday": "Monday"
+  }
+]

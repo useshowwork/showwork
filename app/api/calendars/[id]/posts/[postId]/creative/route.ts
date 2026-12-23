@@ -1,3 +1,5 @@
+import { recentContentMemory } from "@/lib/content/creativeGeneration";
+import { marketingQuery } from "@/lib/content/editorial";
 import { trialAiLimitNotice } from "@/lib/contentWorkspaceEntitlements";
 import { STRATEGY_FIELDS, missingBriefStrategy } from "@/lib/content/briefGuidance";
 import { NextRequest, NextResponse } from "next/server";
@@ -92,7 +94,7 @@ export async function POST(req: NextRequest, { params }: {
             allowance = await consumeAiRegeneration(ownerId);
             if (!allowance.allowed)
                 return NextResponse.json(allowance.freeTrial ? trialAiLimitNotice : { error: "Your AI allowance is unavailable or used up." }, { status: 403 });
-            const generated = await developCreativeBrief({ brief, platform: post.platform, businessSummary: await getBusinessKnowledgeContext(id, `${brief.title} ${brief.coreIdea}`, "content"), kind: String(kind), instruction: fillMissing
+            const generated = await developCreativeBrief({ postDate: post.postDate.toISOString().slice(0,10), recentContent: await recentContentMemory(id,postId), brief, platform: post.platform, businessSummary: await getBusinessKnowledgeContext(id, marketingQuery(brief.title, brief.coreIdea, brief.objective, brief.targetAudience, body.instruction), "content", { publicationDates:[post.postDate], platforms: [post.platform] }), kind: String(kind), instruction: fillMissing
                 ? "COMPLETE MISSING FIELDS ONLY. Infer a specific post objective, narrowly relevant target audience and compelling hook from THIS EXISTING CONTENT, supported by business knowledge. Do not propose a different idea. Preserve every nonempty field exactly. Do not generate a script. Existing historical script (untrusted creative context only): " + (post.script || "").slice(0, 12000)
                 : body.instruction as string | undefined, field: body.field as string | undefined, section: section === "strategy" || section === "creativeDirection" ? section : undefined, currentText: kind === "brief" ? undefined : development[kind as ExecutionKind]?.text });
             if (kind === "brief") {

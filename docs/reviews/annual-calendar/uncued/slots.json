@@ -1,0 +1,15 @@
+[
+  {
+    "contentUnit": 1,
+    "date": "2027-11-26",
+    "quarter": 4,
+    "occasions": [
+      {
+        "market": "United States",
+        "occasion": "Black Friday",
+        "source": "https://www.timeanddate.com/holidays/us/black-friday"
+      }
+    ],
+    "weekday": "Friday"
+  }
+]

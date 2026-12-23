@@ -1,0 +1,80 @@
+[
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_campaign_brief",
+    "status": 200,
+    "requestId": "req_28552fe697a240c9aeabaf69ec7ef052"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_calendar_originality",
+    "status": 200,
+    "requestId": "req_3e282beb902c4d728a0613825c3be05a"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_brief_calendar",
+    "status": 200,
+    "requestId": "req_9e8c8a3a89a34e82b691687b4dae2311"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_brief_calendar",
+    "status": 200,
+    "requestId": "req_2294d619c79f4378b732bfae656eadaa"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_brief_calendar",
+    "status": 200,
+    "requestId": "req_d32c7d0ff34342db9e4adc4b6729e516"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_brief_quality",
+    "status": 200,
+    "requestId": "req_cc71c24ddff444a1874e91a89157f08e"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_e44d4efae3614862bbc3ce3fa522d00e"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_ba28a23ca29643048a692d0909672e3c"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_88869cd96155442bb055ad907b03ef59"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_ba5dc364a6084280a999e6465137967d"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_c68318580c294457a460ced39abef47f"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_528759f3a3af48a5bbe0537a933ef092"
+  },
+  {
+    "model": "gpt-6.1-sol",
+    "stage": "creative_execution",
+    "status": 200,
+    "requestId": "req_1c0cc21e223946488527c8719fa811c0"
+  }
+]

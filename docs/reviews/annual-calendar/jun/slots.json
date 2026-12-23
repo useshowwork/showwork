@@ -1,0 +1,15 @@
+[
+  {
+    "contentUnit": 1,
+    "date": "2027-06-05",
+    "quarter": 2,
+    "occasions": [
+      {
+        "market": "International observance",
+        "occasion": "World Environment Day",
+        "source": "https://www.un.org/en/observances/world-environment-day"
+      }
+    ],
+    "weekday": "Saturday"
+  }
+]

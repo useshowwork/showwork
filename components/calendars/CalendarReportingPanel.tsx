@@ -8,7 +8,8 @@ import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
 import WorkspaceFeatureNotice from "@/components/calendars/WorkspaceFeatureNotice";
 import PlatformBrandIcon from "./PlatformBrandIcon";
 import ReportingLeadMetrics from "./ReportingLeadMetrics";
-import ReportingVisuals from "./ReportingVisuals";
+import {ChannelList,PerformanceChart,Winners,ExportButton} from "./ReportingOverview";
+import ui from "./ReportingOverview.module.css";
 import ReportingChannels from "./ReportingChannels";
 
 import PublishingPerformance from "./PublishingPerformance";
@@ -51,6 +52,7 @@ export type Report = {
   connections: Array<{
     id: string; platform: string; platformAccountId: string; accountName: string | null; username: string | null;
     status: string; lastSyncAt: string | null; lastSyncAttemptAt: string | null; lastSyncError?: string | null;
+    previousObservations?: Array<{snapshotDate:string;reach:number|null;followers:number|null}>;
     accountMetricSnapshots: Array<{ snapshotDate: string; followers: number | null; followerGrowth: number | null; reach: number | null; views: number | null; engagement: number | null; additionalMetrics?: Record<string, unknown> | null }>;
   }>;
   accountPosts: Array<{
@@ -62,9 +64,9 @@ export type Report = {
     accountName: string | null; username: string | null; source: "PLATFORM";
   }>;
   posts: Array<{
-    id: string; platform: string; permalink: string | null; status: string; publishedAt: string | null;
+    id: string; platformPostId?:string; platform: string; permalink: string | null; status: string; publishedAt: string | null;
     metricSnapshots: Array<Metrics & { snapshotDate: string }>;
-    connection: { accountName: string | null; username: string | null } | null;
+    connection: { id?:string; accountName: string | null; username: string | null } | null;
     calendarPost: { caption: string | null; postType: string; assets: Array<{ mediaType: string; previewUrl: string | null }> };
   }>;
   insights: Array<{ id: string; platform: string | null; type: string; title: string; description: string; recommendation: string | null; generatedAt: string; strategy?: MonthlyStrategy | null; evidence?: string | null; researchSources?: Array<{ url: string; title: string }>; targetMonth?: { startDate: string; endDate: string } | null }>;
@@ -84,7 +86,7 @@ function Trend({ metric, followers = false }: { metric: Change; followers?: bool
   return <div><span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${metric.delta === 0 ? "bg-slate-100 text-slate-600" : metric.delta > 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}><Icon aria-hidden="true" className="h-3.5 w-3.5" />{metric.delta > 0 ? "+" : metric.delta < 0 ? "−" : ""}{followers && metric.delta === 0 ? "No net follower change recorded" : `${metric.delta === 0 ? "0" : number(Math.abs(metric.delta))}${followers ? " followers" : ""}`}{metric.percent != null && !(followers && metric.delta === 0) && <span className="font-normal">({Math.abs(metric.percent).toFixed(1)}%)</span>}<span className="sr-only">{metric.delta > 0 ? "increase" : metric.delta < 0 ? "decrease" : "no change"}</span></span>{metric.note && <p className="mt-2 text-[10px] leading-4 text-slate-500">{renderMetricNote(metric.note)}</p>}</div>;
 }
 
-export default function CalendarReportingPanel({ calendarId, isManager, canAnalyze, canApplyRecommendations, canViewLeads = true, clientSlug, onOpenLeads, advancedAccess = true, recommendationsAccess = true }: { calendarId: string; isManager: boolean; canAnalyze: boolean; canApplyRecommendations: boolean; canViewLeads?: boolean; clientSlug?: string; onOpenLeads?:()=>void; advancedAccess?: boolean; recommendationsAccess?: boolean; commentsAccess?: boolean }) {
+export default function CalendarReportingPanel({ workflow, calendarId, isManager, canAnalyze, canApplyRecommendations, canViewLeads = true, clientSlug, onOpenLeads, advancedAccess = true, recommendationsAccess = true }: { workflow?: React.ReactNode; calendarId: string; isManager: boolean; canAnalyze: boolean; canApplyRecommendations: boolean; canViewLeads?: boolean; clientSlug?: string; onOpenLeads?:()=>void; advancedAccess?: boolean; recommendationsAccess?: boolean; commentsAccess?: boolean }) {
   const [from, setFrom] = useState(() => dateInput(new Date(Date.now() - 29 * 86400000)));
   const [to, setTo] = useState(() => dateInput(new Date()));
   const [platform, setPlatform] = useState("");
@@ -114,7 +116,7 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
     if (!panel) return;
     pendingSection.current = null;
     // Run after the destination is visible; hidden panels otherwise preserve the old bottom position.
-    panel.scrollIntoView({ block: "start", behavior: "instant" });
+    if(pending.focus) panel.scrollIntoView({ block: "nearest", behavior: "instant" });
     if (pending.focus) panel.focus({ preventScroll: true });
   }, [reportSection, report, sectionRequest]);
   const channelDropdown = useRef<HTMLDetailsElement>(null);
@@ -239,7 +241,7 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
   }
 
   function applyRecommendation(title: string, description: string, recommendation: string | null) {
-    if (!canApply) return;
+    if (!canApply || !window.confirm("Use this recommendation in your next calendar brief? You can review it before generating any posts.")) return;
     const insight = shownInsights.find(item => item.strategy && item.title === title);
     if (insight?.strategy) {
       openContentGenerator(strategyBrief(insight.strategy));
@@ -270,32 +272,15 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
   const updatedAt = activeConnections.length && activeConnections.every(connection => connection.lastSyncAt)
     ? activeConnections.map(connection => connection.lastSyncAt!).sort()[0] : null;
   const hasObservations = activeConnections.some(connection => connection.lastSyncAt);
-  const primaryCards = [cards[0], cards[1], cards[3], cards[2]];
+  const primaryCards = [cards[1], cards[3], cards[2], cards[0]];
   const topPosts = [...(report?.accountPosts ?? [])].filter(post => post.engagement != null).sort((a, b) => (b.engagement ?? 0) - (a.engagement ?? 0)).slice(0, 3);
   const nextRecommendation = report?.insights.find(insight => insight.strategy || insight.recommendation?.trim());
   const openChannels = () => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "channels" } }));
-  const reachDays = new Map<string, number>();
-  for (const connection of report?.connections ?? []) {
-    if (connection.status !== "CONNECTED") continue;
-    for (const snapshot of connection.accountMetricSnapshots) {
-      if (snapshot.reach != null) {
-        const day = snapshot.snapshotDate.slice(0, 10);
-        reachDays.set(day, (reachDays.get(day) ?? 0) + snapshot.reach);
-      }
-    }
-  }
-  const timeline: Array<[string, number | null]> = [];
-  if (report && reachDays.size) {
-    for (let timestamp = +new Date(report.period.start); timestamp <= +new Date(report.period.end); timestamp += 86400000) {
-      const day = dateInput(new Date(timestamp));
-      timeline.push([day, reachDays.get(day) ?? null]);
-    }
-  }
   const navigateToLeads = () => window.dispatchEvent(new CustomEvent("showwork-workspace-navigate", { detail: { id: "leads" } }));
 
   return <section aria-busy={loading && !report} className={dashboardStyles.dashboard} aria-label="Social reporting">
-    <header className={dashboardStyles.simpleHeader}>
-      <div><p className={dashboardStyles.reportEyebrow}><ChartNoAxesCombined size={15} aria-hidden="true"/> Analytics & reporting</p><h1>See what’s working.</h1>
+<header className={dashboardStyles.simpleHeader}>
+<div><h1>Analytics &amp; Reporting</h1>
         <div className={dashboardStyles.statusLine}><div className={dashboardStyles.freshness} role="status" aria-live="polite"><RefreshCw size={13} className={report?.updating || syncing || loading ? "animate-spin" : ""} aria-hidden="true"/>
           {report?.updating || syncing || (loading && report) ? "Updating your results…" : updatedAt ? `Results last updated ${new Date(updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : connected ? "Collecting your first results" : report ? "Connect a channel to get started" : "Loading your results…"}
         </div>
@@ -319,44 +304,42 @@ export default function CalendarReportingPanel({ calendarId, isManager, canAnaly
           </details>
         </div>
         {isManager && !clientSlug && <button type="button" className={dashboardStyles.updateButton} onClick={() => void syncReportingNow()} disabled={syncing || report?.updating || !activeConnections.length}><RefreshCw size={14} aria-hidden="true"/>{syncing || report?.updating ? "Updating" : "Update now"}</button>}
-      </div>
+{report && <ExportButton report={report} scope={platform}/> }      </div>
       {datePreset === "custom" && <div className={dashboardStyles.customDates}><label>From<input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)}/></label><label>To<input type="date" value={to} min={from} max={dateInput(new Date())} onChange={event => setTo(event.target.value)}/></label></div>}
     </header>
     {error && <div role="alert" className={dashboardStyles.attention}>{error}<button type="button" onClick={() => void load()}>Try again</button></div>}
     {syncNotice && <p role="status" className={dashboardStyles.infoNotice}>{syncNotice}</p>}
 
     {(!advancedAccess || report?.advancedAccess === false) && <WorkspaceFeatureNotice compact feature="advancedAnalytics" />}
-    <nav className={dashboardStyles.simpleTabs} aria-label="Analytics sections" role="tablist">{[["performance", "Overview"], ["channel-detail", "Posts"],  ["ai-insights", "Recommendations"]].map(([id, title], index, tabs) => <button type="button" key={id} id={`analytics-tab-${id}`} role="tab" aria-selected={reportSection === id} aria-controls={`analytics-panel-${id}`} tabIndex={reportSection === id ? 0 : -1} onClick={() => showSection(id)} onKeyDown={event => {
+    <nav className={dashboardStyles.simpleTabs} aria-label="Analytics sections" role="tablist">{[["performance", "Overview"], ["channel-detail", "Content"],["audience","Audience"],["conversions","Conversions"],["workflow","Workflow"],["ai-insights","AI Insights"]].map(([id, title], index, tabs) => <button type="button" key={id} id={`analytics-tab-${id}`} role="tab" aria-selected={reportSection === id} aria-controls={`analytics-panel-${id}`} tabIndex={reportSection === id ? 0 : -1} onClick={() => showSection(id)} onKeyDown={event => {
       const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
       if (next != null) { event.preventDefault(); showSection(tabs[next][0]); document.getElementById(`analytics-tab-${tabs[next][0]}`)?.focus(); }
     }}>{title}</button>)}</nav>
     <div>
-    {loading && !report ? <div className={dashboardStyles.empty}>Loading your results…</div> : report && <>
-      {!connected && !hasObservations && <div className={dashboardStyles.firstResults}><BarChart3 size={26} aria-hidden="true"/><h2>Your results start here</h2><p>Connect your social channels. We’ll collect the available metrics automatically.</p>{!clientSlug && <button type="button" onClick={openChannels}>Connect channels <ArrowUpRight size={15}/></button>}</div>}
+    {loading && !report ? <div role="status" className={ui.skeleton}>Loading your results…</div> : report && <>
+{reportSection==="performance"&&<>      {!connected && !hasObservations && <div className={dashboardStyles.firstResults}><BarChart3 size={26} aria-hidden="true"/><h2>Your results start here</h2><p>Connect your social channels. We’ll collect the available metrics automatically.</p>{!clientSlug && <button type="button" onClick={openChannels}>Connect channels <ArrowUpRight size={15}/></button>}</div>}
       {connected > 0 && !hasObservations && <div className={dashboardStyles.firstResults} role="status"><RefreshCw size={24} aria-hidden="true"/><h2>{report.updating ? "Preparing your analytics" : "Your first results are on their way"}</h2><p>Available results will appear automatically. Some metrics need additional channel permissions.</p></div>}
-      <div id="analytics-panel-performance" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-performance" hidden={reportSection !== "performance"} className={dashboardStyles.tabPanel}>
-        <div className={dashboardStyles.metricGrid}>{primaryCards.map(({ title, metric, icon: Icon, tint }) => <article key={title} className={dashboardStyles.metricCard} data-unavailable={metric.value == null}><div className="flex items-start justify-between gap-2"><p className="text-xs font-semibold text-slate-600">{title}</p><span className={`flex h-8 w-8 items-center justify-center rounded-lg ${tint}`}><Icon className="h-4 w-4" aria-hidden="true"/></span></div><p className="mt-3 text-3xl font-semibold tracking-tight">{number(metric.value)}</p><p className="mt-1 text-xs leading-5 text-slate-500">{metric.basis}</p><div className="mt-3"><Trend metric={metric} followers={title.includes("followers") || title === "Followers"}/></div></article>)}</div>
-        {canViewLeads && report.leads && <ReportingLeadMetrics leads={report.leads} onOpen={onOpenLeads || (!clientSlug ? navigateToLeads : undefined)} />}
-        <ReportingVisuals timeline={timeline} posts={report.accountPosts} compact />
-        {isManager && !clientSlug && advancedAccess && report.advancedAccess && <PublishingPerformance key={calendarId} report={report}/>}
-        <div className={dashboardStyles.overviewBottom}>
-          <section className={dashboardStyles.topPosts}><div><h2>Top posts</h2><button type="button" onClick={() => showSection("channel-detail", true)}>View all <ArrowUpRight size={14}/></button></div><p>Ranked by available lifetime engagements.</p>{topPosts.length ? topPosts.map(post => <article key={post.id}><PlatformBrandIcon platform={post.platform} size={21}/><div><p>{post.caption || post.postType || "Published post"}</p><span>{new Date(post.publishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · {number(post.engagement)} engagements</span></div>{post.permalink && <a href={post.permalink} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label[post.platform] || post.platform} post`}><ArrowUpRight size={17}/></a>}</article>) : <p className={dashboardStyles.empty}>No post metrics for this period yet.</p>}</section>
-          <section className={dashboardStyles.recommendedAction} aria-labelledby="next-move-title">
-            <div className={dashboardStyles.nextMoveTop}><span><Sparkles size={13} aria-hidden="true"/>{nextRecommendation && recommendationsAccess ? "Your strategy is ready" : "Your next move"}</span><ArrowUpRight size={36} aria-hidden="true"/></div>
-            <h2 id="next-move-title">Before your next post,<br/>read this.</h2>
-            <p>{nextRecommendation && recommendationsAccess ? nextRecommendation.title : "Turn your results into one clear direction for your next calendar."}</p>
-            <button type="button" onClick={() => showSection("ai-insights", true)}>{nextRecommendation && recommendationsAccess ? "See my recommendation" : "Explore my next move"}<ArrowUpRight size={17} aria-hidden="true"/></button>
-            <span className={dashboardStyles.nextMoveNote}>The insight. The reason. Your next direction.</span>
-          </section>
-        </div>
-        <details className={dashboardStyles.supportingDetail}><summary>Channel status & data availability</summary><div className={dashboardStyles.statusList}>{report.connections.map(connection => <div key={connection.id}><PlatformBrandIcon platform={connection.platform} size={18}/><strong>{label[connection.platform] || connection.platform}</strong><span>{connection.status === "NEEDS_REAUTH" ? "Reconnect required" : connection.status !== "CONNECTED" ? "Disconnected" : connection.platform === "YOUTUBE" ? "Reporting not available yet" : connection.lastSyncAt ? new Date(connection.lastSyncAt).toLocaleString() : "Waiting for first update"}</span>{!clientSlug && (connection.status === "NEEDS_REAUTH" || connection.lastSyncError) && <button type="button" onClick={openChannels}>Check access</button>}</div>)}</div></details>
-        {!clientSlug && canViewLeads && report.leads && report.leads.milestoneCountsAvailable !== false && <details className={dashboardStyles.supportingDetail}><summary>Lead opportunities · {number(report.leads.acquired.value)} new this period</summary>
+</>}      <div id="analytics-panel-performance" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-performance" hidden={reportSection !== "performance"} className={dashboardStyles.tabPanel}>
+{primaryCards.some(c=>c.metric.value!=null)&&<div className={ui.metrics}>{primaryCards.filter(c=>c.metric.value!=null).map(({title,metric,icon:Icon})=><details key={title}>
+<summary title={metric.basis}><span><Icon size={15}/>{title}<ChevronDown size={14}/></span><strong>{number(metric.value)}</strong>
+{metric.delta!=null&&<em data-up={metric.delta>0} data-down={metric.delta<0}>{metric.delta>0?"+":""}{metric.percent!=null?number(metric.percent)+"%":number(metric.delta)}</em>}
+<small>{/lifetime/i.test(metric.basis)?"Lifetime · selected posts":/rolling/i.test(metric.basis)?"Rolling total":/account & post/.test(metric.basis)?"Account + lifetime posts":title.toLowerCase().includes("followers")?"Latest count":/Latest available/.test(metric.basis)?"Latest observation":"Selected period"}</small></summary>
+<p>{metric.basis}</p><Trend metric={metric} followers={title.toLowerCase().includes("followers")}/></details>)}</div>}
+<div className={ui.split}><PerformanceChart report={report}/><ChannelList report={report}/></div>
+<div className={ui.split}><Winners posts={topPosts} report={report} open={()=>showSection("channel-detail",true)}/>
+<section className={ui.box}><div className={ui.heading}><h3><Sparkles size={16}/>AI insight</h3></div>
+<h4>{recommendationsAccess&&nextRecommendation?nextRecommendation.title:"Explore your results"}</h4>
+<p className={ui.copy}>{recommendationsAccess&&nextRecommendation?(nextRecommendation.strategy?.direction||nextRecommendation.recommendation):"Review your performance to find a direction for the next calendar."}</p>
+<button type="button" onClick={()=>showSection("ai-insights",true)}>View AI insights <ArrowUpRight size={15}/></button></section></div>
+</div>
+<div id="analytics-panel-audience" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-audience" hidden={reportSection !== "audience"} className={dashboardStyles.tabPanel}><div className={ui.split}><PerformanceChart report={report} field="followers"/><ChannelList report={report} field="followers"/></div></div><div id="analytics-panel-conversions" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-conversions" hidden={reportSection !== "conversions"} className={dashboardStyles.tabPanel}>        {canViewLeads && report.leads && <ReportingLeadMetrics leads={report.leads} onOpen={onOpenLeads || (!clientSlug ? navigateToLeads : undefined)} />}
+{(!canViewLeads||!report.leads)&&<p className={dashboardStyles.empty}>Lead reporting is unavailable for this view.</p>}        {!clientSlug && canViewLeads && report.leads && report.leads.milestoneCountsAvailable !== false && <details className={dashboardStyles.supportingDetail}><summary>Lead opportunities · {number(report.leads.acquired.value)} new this period</summary>
         {!clientSlug && canViewLeads && report.leads && <section id="lead-opportunities" className="scroll-mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Top five hottest leads"><div className="flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6"><div><p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-orange-600"><Flame className="h-3.5 w-3.5" /> Opportunity radar</p><h4 className="mt-2 text-lg font-semibold tracking-tight text-slate-900">Your 5 hottest leads</h4><p className="mt-1 text-xs text-slate-500">Leads marked hot in this period that are still open, most recently updated first.</p></div><button type="button" onClick={navigateToLeads} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800">Open leads <ArrowUpRight className="h-3.5 w-3.5" /></button></div><div className="mx-5 mb-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center"><div><p className="text-lg font-semibold text-slate-900">{number(report.leads?.acquired.value)}</p><p className="text-[10px] text-slate-500">New this period</p></div><div><p className="text-lg font-semibold text-orange-600">{number(report.leads?.hotCount)}</p><p className="text-[10px] text-slate-500">Marked hot this period</p></div><div><p className="text-lg font-semibold text-emerald-700">{number(report.leads?.customers)}</p><p className="text-[10px] text-slate-500">Converted this period</p></div></div>{report.leads?.hottest.length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs"><caption className="sr-only">Top five currently hot open leads qualified in the selected period, ordered by most recent update</caption><thead className="border-y border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th scope="col" className="px-5 py-3">Lead</th><th scope="col" className="px-3 py-3">Source</th><th scope="col" className="px-3 py-3">Stage</th><th scope="col" className="px-5 py-3">Activity</th></tr></thead><tbody className="divide-y divide-slate-100">{report.leads.hottest.map((lead, index) => <tr key={lead.id} className="transition hover:bg-orange-50/40"><td className="px-5 py-3"><div className="flex items-center gap-2.5"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-50 font-bold text-orange-600">{index + 1}</span><div><p className="font-semibold text-slate-900">{lead.socialConversation?.participantName || lead.name}</p><p className="mt-0.5 text-[10px] text-slate-500">{lead.company || lead.username || lead.socialConversation?.participantUsername || "Hot lead"}</p></div></div></td><td className="px-3 py-3 text-slate-500">{lead.socialConversation ? label[lead.socialConversation.platform] || lead.socialConversation.platform : lead.source === "IMPORT" ? "Import" : "Manual"}</td><td className="px-3 py-3"><span className="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold capitalize text-indigo-700">{lead.status.toLowerCase()}</span></td><td className="whitespace-nowrap px-5 py-3 text-slate-500">{new Date(lead.updatedAt).toLocaleDateString()}</td></tr>)}</tbody></table></div> : <div className="mx-5 mb-5 rounded-xl border border-dashed border-orange-200 bg-orange-50/40 p-5 text-center"><Flame className="mx-auto h-6 w-6 text-orange-400" /><p className="mt-2 text-sm font-semibold text-slate-700">No hot open leads in this period</p><p className="mt-1 text-xs leading-5 text-slate-500">Qualify leads as Hot in your lead pipeline to surface your next opportunities here.</p></div>}<p className="px-5 pb-5 pt-3 text-[10px] leading-4 text-slate-400">Stages reflect current qualification. Customers and lost leads are excluded from the shortlist.{platform && " Platform filtering includes leads linked to the selected social channels."}</p></section>}
         </details>}
+</div><div id="analytics-panel-workflow" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-workflow" hidden={reportSection !== "workflow"} className={dashboardStyles.tabPanel}>{workflow??<p className={dashboardStyles.empty}>Production details are available in the internal workspace.</p>}</div><div id="analytics-panel-channel-detail" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-channel-detail" hidden={reportSection !== "channel-detail"} className={dashboardStyles.tabPanel}><ReportingChannels report={report} expanded={postsExpanded} onToggle={() => setPostsExpanded(value => !value)} />        {isManager && !clientSlug && advancedAccess && report.advancedAccess && <PublishingPerformance key={calendarId} report={report}/>}
+        <details className={dashboardStyles.supportingDetail}><summary>Channel status & data availability</summary><div className={dashboardStyles.statusList}>{report.connections.map(connection => <div key={connection.id}><PlatformBrandIcon platform={connection.platform} size={18}/><strong>{label[connection.platform] || connection.platform}</strong><span>{connection.status === "NEEDS_REAUTH" ? "Reconnect required" : connection.status !== "CONNECTED" ? "Disconnected" : connection.platform === "YOUTUBE" ? "Reporting not available yet" : connection.lastSyncAt ? new Date(connection.lastSyncAt).toLocaleString() : "Waiting for first update"}</span>{!clientSlug && (connection.status === "NEEDS_REAUTH" || connection.lastSyncError) && <button type="button" onClick={openChannels}>Check access</button>}</div>)}</div></details>
         <details className={dashboardStyles.supportingDetail}><summary>How these numbers are calculated</summary><p>Comparisons use {report.comparisonPeriod.start.slice(0, 10)}–{report.comparisonPeriod.end.slice(0, 10)}. Missing observations remain gaps, never zeroes. Post counters are current lifetime totals for posts published in this period. Daily reach may count the same person on different days. Metrics depend on channel access and availability.</p></details>
-      </div>
-      <div id="analytics-panel-channel-detail" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-channel-detail" hidden={reportSection !== "channel-detail"}><ReportingChannels report={report} expanded={postsExpanded} onToggle={() => setPostsExpanded(value => !value)} /></div>
-      <div id="analytics-panel-ai-insights" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-ai-insights" hidden={reportSection !== "ai-insights"}><ReportingInsights insights={shownInsights} total={report.insights.length} analyzing={analyzing} loading={loading && !report} canAnalyze={canAnalyze} canApply={canApply} access={recommendationsAccess} client={Boolean(clientSlug)} onAnalyze={() => void analyzePerformance()} onApply={applyRecommendation} objective={strategyObjective} onObjective={value => { setStrategyObjective(value); setStrategyDirty(true); }} goalChanged={strategyDirty}/></div>
+</div>      <div id="analytics-panel-ai-insights" tabIndex={-1} role="tabpanel" aria-labelledby="analytics-tab-ai-insights" hidden={reportSection !== "ai-insights"}><ReportingInsights insights={shownInsights} total={report.insights.length} analyzing={analyzing} loading={loading && !report} canAnalyze={canAnalyze} canApply={canApply} access={recommendationsAccess} client={Boolean(clientSlug)} onAnalyze={() => void analyzePerformance()} onApply={applyRecommendation} objective={strategyObjective} onObjective={value => { setStrategyObjective(value); setStrategyDirty(true); }} goalChanged={strategyDirty}/></div>
     </>}
     </div>
   </section>;

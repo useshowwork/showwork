@@ -1,0 +1,32 @@
+[
+  {
+    "postDate": "2027-06-05",
+    "platform": "INSTAGRAM",
+    "postType": "Static graphic",
+    "category": "Practical citation-to-bibliography checks",
+    "contentIdea": "Find the surname, then check the year\n\nUse the author surname and year as matching clues rather than searching for the citation’s exact punctuation.\n\nCreate a static graphic centred on an illustrative citation such as “(Byrne, 2023)”, connecting its surname and year to the corresponding details in a clearly labelled sample bibliography entry.\n\nMake the two matching details the focal point, with a brief unmatched-case reminder to flag the citation for follow-up rather than declare the reference missing; the reader should feel able to try this immediately.\n\nUse restrained emphasis and generous space to reflect Proof Desk’s professional, supportive voice, and check that the example and takeaway remain legible at phone size.",
+    "hook": "That citation in your text needs a match in your bibliography.",
+    "caption": "A bibliography search can miss a match if you paste in the citation exactly as it appears in your text.\n\nSearch for the author’s surname first, then check the year against the in-text citation. Punctuation can differ between the two.\n\nIf you still cannot find a match, flag the citation for follow-up—it may need a bibliography entry, but an unsuccessful search alone doesn’t confirm that.\n\nTry this with one citation you’re unsure about.",
+    "cta": "Try this with one citation you’re unsure about.",
+    "hashtags": "#AcademicProofreading #CitationCheck #AcademicWriting",
+    "creativeBrief": {
+      "version": 2,
+      "format": "Static graphic",
+      "title": "Find the surname, then check the year",
+      "objective": "Teach authors to spot a potentially missing bibliography entry by searching for an in-text citation’s surname and checking its year.",
+      "targetAudience": "Academic authors in Dublin checking a manuscript before submission who are unsure whether every in-text citation has a bibliography entry.",
+      "coreIdea": "Use the author surname and year as matching clues rather than searching for the citation’s exact punctuation.",
+      "keyMessage": "Find the surname in your bibliography, check the year, and flag anything you cannot match.",
+      "creativeDirection": "Create a static graphic centred on an illustrative citation such as “(Byrne, 2023)”, connecting its surname and year to the corresponding details in a clearly labelled sample bibliography entry.\n\nMake the two matching details the focal point, with a brief unmatched-case reminder to flag the citation for follow-up rather than declare the reference missing; the reader should feel able to try this immediately.\n\nUse restrained emphasis and generous space to reflect Proof Desk’s professional, supportive voice, and check that the example and takeaway remain legible at phone size.",
+      "desiredResponse": "Try the surname-and-year check on one uncertain citation in the manuscript.",
+      "brandConnection": "Proof Desk checks bibliography entries against in-text citations, making this focused matching exercise directly relevant to its proofreading work for academic authors.",
+      "suggestedCta": "Try this with one citation you’re unsure about.",
+      "pillar": "Practical citation-to-bibliography checks",
+      "hook": "That citation in your text needs a match in your bibliography.",
+      "caption": "A bibliography search can miss a match if you paste in the citation exactly as it appears in your text.\n\nSearch for the author’s surname first, then check the year against the in-text citation. Punctuation can differ between the two.\n\nIf you still cannot find a match, flag the citation for follow-up—it may need a bibliography entry, but an unsuccessful search alone doesn’t confirm that.\n\nTry this with one citation you’re unsure about.",
+      "hashtags": "#AcademicProofreading #CitationCheck #AcademicWriting",
+      "sourceAnchor": "We check bibliography entries against in-text citations."
+    },
+    "script": ""
+  }
+]

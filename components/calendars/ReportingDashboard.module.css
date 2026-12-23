@@ -471,3 +471,26 @@
 .nextMoveNote { margin-top: 14px; color: #b7d0f5; font-size: 10px; line-height: 1.6; }
 .dashboard [role=tabpanel] { scroll-margin-top: 128px; }
 @media(max-width:600px) { .recommendedAction { padding: 24px; }.nextMoveTop { margin-bottom: 22px; }.recommendedAction button { width: 100%; } }
+
+.dashboard{container:analytics / inline-size;--brand:#2262dc;--ink:#16233c;gap:18px;min-width:0;background:#f8f9fb;border-radius:14px;padding:clamp(12px,1.4vw,24px)}
+.dashboard .simpleHeader{background:none;border:0;padding:0;gap:14px}
+.dashboard .simpleHeader h1{font-size:24px;color:var(--ink);margin:0 0 6px;letter-spacing:-.045em}
+.dashboard .freshness{color:#66748b;font-size:11px}
+.dashboard .simpleFilters select,.dashboard .channelDropdown summary,.dashboard .updateButton{min-height:38px;height:38px;border-radius:9px;font-size:12px;border-color:#dfe5ed;background-color:white;color:#34435a}
+.dashboard .simpleTabs{width:100%;display:flex;gap:22px;flex-wrap:nowrap;overflow-x:auto;border:0;border-bottom:1px solid #dfe5ed;border-radius:0;background:transparent;padding:0}
+.dashboard .simpleTabs button{color:#596981;background:transparent;border:0;border-bottom:2px solid transparent;box-shadow:none;border-radius:0;padding:10px 2px 12px;flex:none;white-space:nowrap;min-height:40px;font-size:13px;transition:color .18s,border-color .18s}
+.dashboard .simpleTabs button:hover,.dashboard .simpleTabs button[aria-selected=true]{color:var(--brand);border-color:var(--brand);background:transparent;box-shadow:none}
+.dashboard .tabPanel{gap:14px;min-width:0}
+.dashboard .channelSection,.dashboard .strategySection,.dashboard .strategyDirection,.dashboard .strategySignal,.dashboard .strategyGoal,.dashboard .strategyEvidence{background:#fff;border:1px solid #e2e7ef;box-shadow:none;border-radius:14px;padding:18px}
+.dashboard .strategySection{background:none;padding:0;border:0}
+.dashboard .strategyDirection :is(h5,p,strong,span),.dashboard .strategyDirection .strategyRecommendation{color:var(--ink)}
+.dashboard .strategyDirection h5{font-size:21px;max-width:none}
+.dashboard .strategyDirection .strategyRecommendation{font-size:14px}
+.dashboard .strategyReason{background:#f6f8fc;border:0}
+.dashboard .strategyFooter{border-color:#e2e7ef}
+.dashboard .strategyApply,.dashboard .primaryButton{background:#2262dc;color:white;box-shadow:none}
+.dashboard .postTable th button{cursor:pointer;font:inherit}
+.dashboard .postTable th button:hover{color:var(--brand)}
+.dashboard :focus-visible{outline:2px solid #2262dc;outline-offset:2px}
+.dashboard .simpleTabs button:focus-visible{outline-offset:-3px}
+@container analytics (max-width:680px){.dashboard .simpleFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.dashboard .updateButton{grid-column:auto}.dashboard .channelDropdown,.dashboard .channelDropdown summary{min-width:0;width:100%}.dashboard .simpleTabs{gap:16px}.dashboard .simpleHeader h1{font-size:21px}}

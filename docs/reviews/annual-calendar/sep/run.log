@@ -1,0 +1,48 @@
+gpt-6.1-sol 1478 1
+{ model: 'gpt-6.1-sol', stage: 'creative_campaign_brief' }
+CONTENT_AI_STAGE {
+  stage: 'planning',
+  model: 'gpt-6.1-sol',
+  reasoningEffort: 'medium',
+  elapsedMs: 30480,
+  status: 'completed'
+}
+{ model: 'gpt-6.1-sol', stage: 'creative_calendar_originality' }
+CONTENT_AI_STAGE {
+  stage: 'review',
+  model: 'gpt-6.1-sol',
+  reasoningEffort: 'low',
+  elapsedMs: 14047,
+  status: 'completed'
+}
+{ model: 'gpt-6.1-sol', stage: 'creative_calendar_originality' }
+CONTENT_AI_STAGE {
+  stage: 'review',
+  model: 'gpt-6.1-sol',
+  reasoningEffort: 'low',
+  elapsedMs: 2953,
+  status: 'completed'
+}
+{ model: 'gpt-6.1-sol', stage: 'creative_brief_calendar' }
+CONTENT_AI_STAGE {
+  stage: 'writing',
+  model: 'gpt-6.1-sol',
+  reasoningEffort: 'low',
+  elapsedMs: 26490,
+  status: 'completed'
+}
+{ model: 'gpt-6.1-sol', stage: 'creative_brief_quality' }
+CONTENT_AI_STAGE {
+  stage: 'review',
+  model: 'gpt-6.1-sol',
+  reasoningEffort: 'low',
+  elapsedMs: 13076,
+  status: 'completed'
+}
+CONTENT_AI_REVIEW { status: 'completed', retainedDrafts: 2 }
+CONTENT_AI_TIMING {
+  elapsedMs: 87138,
+  ideas: 2,
+  writingConcurrency: 3,
+  writingBatches: 1
+}

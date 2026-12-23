@@ -114,7 +114,7 @@ test('paused inbox presents the reason, attention queue and explicit takeover/re
   const thread={id:'thread',platform:'INSTAGRAM',participantPlatformId:'person',participantName:'Ada',participantUsername:null,leadStatus:'NEW',unreadCount:1,lastMessageAt:new Date().toISOString(),lastMessagePreview:'Ready to buy',connection:{id:'channel',status:'CONNECTED'},aiPausedAt:new Date().toISOString(),aiHandoffReason:'Buying or payment request: the team needs to guide the next step.',aiHandoffAcknowledgedAt:null,messages:[]};
   const inbox={summary:{newMessages:1,leads:1,needsAttention:1,messagesThisMonth:1,allMessages:1},accounts:[{id:'channel',platform:'INSTAGRAM',status:'CONNECTED',messagingAvailable:true},{id:'x-channel',platform:'X',status:'CONNECTED',messagingAvailable:true}],settings:{aiAutoReplyEnabled:true,clientAccessEnabled:true,setupCompletedAt:new Date().toISOString()},conversations:[thread]};
   const stub={__esModule:true,default:()=>null};
-  const Component=load('components/calendars/SocialLeadInbox.tsx',{'react':{...React,useState:initial=>{const position=index++;return [position===3?inbox:position===5?'thread':typeof initial==='function'?initial():initial,()=>{}]}},'next/image':{__esModule:true,default:props=>React.createElement('img',props)},'@/lib/publishing/clientRequests':{},'@/components/calendars/WorkspaceFeatureNotice':stub,'./InboxSetupPanel':stub,'./ReplyDraftAssistant':stub,'./XChatInbox':{__esModule:true,default:()=>React.createElement('div',null,'X unlock controls')}}).default;
+  const Component=load('components/calendars/SocialLeadInbox.tsx',{'react':{...React,useState:initial=>{const position=index++;return [position===3?inbox:position===6?'thread':typeof initial==='function'?initial():initial,()=>{}]}},'next/image':{__esModule:true,default:props=>React.createElement('img',props)},'@/lib/publishing/clientRequests':{},'@/components/calendars/WorkspaceFeatureNotice':stub,'./InboxSetupPanel':stub,'./ReplyDraftAssistant':stub,'./XChatInbox':{__esModule:true,default:()=>React.createElement('div',null,'X unlock controls')}}).default;
   const html=renderToStaticMarkup(React.createElement(Component,{calendarId:'workspace',canReplyFromWorkspace:true,isOwner:true}));
   for(const text of ['Needs attention','Human handoff','AI paused','Buying or payment request','Take over','Resume AI'])assert.ok(html.includes(text),text);
   assert.ok(html.includes('Encrypted X messages'));
@@ -125,8 +125,8 @@ test('sensitive vocabulary does not force a handoff',async()=>{
  const f=fixture({text:'How do I reset my password?'});await f.api.processSocialInboxAutoReplies();assert.equal(f.state.aiPausedAt,null);assert.equal(f.notifications.length,0);assert.deepEqual(f.counts(),{generated:1,sent:1,quota:1});
 });
 
-test('a longer conversation receives a tracked team offer rather than an automatic transfer',async()=>{
- const f=fixture({aiReplyCount:2});await f.api.processSocialInboxAutoReplies();assert.equal(f.state.aiPausedAt,null);assert.equal(f.notifications.length,0);assert.equal(f.sendInputs[0].offerHandoff,true);assert.match(f.sendInputs[0].text,/Would you like a member of our team/);
+test('a longer productive conversation continues without a team offer',async()=>{
+ const f=fixture({aiReplyCount:2});await f.api.processSocialInboxAutoReplies();assert.equal(f.state.aiPausedAt,null);assert.equal(f.notifications.length,0);assert.equal(f.sendInputs[0].offerHandoff,false);assert.doesNotMatch(f.sendInputs[0].text,/Would you like a member of our team/);
 });
 test('a recently declined offer is not repeated when AI still has a useful answer',async()=>{
  const f=fixture({declined:true,aiReplyCount:10,result:{shouldReply:true,replyText:'Here is what I can confirm.',handoffNeeded:true,handoffReason:'Needs verification'}});await f.api.processSocialInboxAutoReplies();assert.equal(f.state.aiPausedAt,null);assert.equal(f.notifications.length,0);assert.equal(f.sendInputs[0].offerHandoff,false);assert.doesNotMatch(f.sendInputs[0].text,/Yes, connect me/);
@@ -180,4 +180,13 @@ test('resolving with an unanswered message requires confirmation and clears the 
   assert.equal(writes[0].waitingSince, null);
   assert.equal(writes[0].responseStage, -1);
   assert.equal(writes[0].reopenWithTeam, true);
+});
+
+test('staff-only actions pause automation and notify people before acknowledging the transfer',async()=>{
+ const f=fixture({text:'Can you do 20k?',result:{requiresStaff:true,shouldReply:true,replyText:'Staff approval required.',handoffNeeded:true,handoffReason:'Negotiation'}});
+ await f.api.processSocialInboxAutoReplies();
+ assert.ok(f.state.aiPausedAt);
+ assert.equal(f.notifications.length,2);
+ assert.equal(f.sendInputs.length,1);
+ assert.match(f.sendInputs[0].text,/notified/);
 });

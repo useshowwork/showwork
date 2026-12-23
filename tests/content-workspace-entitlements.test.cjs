@@ -103,12 +103,12 @@ test('excess trial workspaces remain readable but cannot mutate until upgraded',
   owner = account('UNLIMITED'); assert.equal(await api.hasCalendarPermission('owner', 'excess', 'EDIT_CALENDAR'), true);
 });
 test('automatic reply worker leaves queued messages untouched when Agency is unavailable', async () => {
-  const api = load('lib/socialMessaging/autoReply.ts', { '@/lib/contentWorkspaceUsage': { consumeCalendarAiGeneration: async () => { throw new Error('Locked worker must not consume AI'); } },
+  const api = load('lib/socialMessaging/autoReply.ts', { '@/lib/socialComments/worker': { processCommentAutomation: async () => ({ checked: 0, failed: 0 }) }, '@/lib/contentWorkspaceUsage': { consumeCalendarAiGeneration: async () => { throw new Error('Locked worker must not consume AI'); } },
     '@/lib/calendarPermissions': { canUseCalendarFeature: async () => false },
     '@/lib/db': { db: { socialInboxSettings: { findMany: async () => [{ calendarId: 'workspace' }] } } },
     '@/lib/openai': {}, '@/lib/socialMessaging/registry': {}, '@/lib/socialMessaging/whatsapp': {}, '@/lib/socialMessaging/replyProfile': {},
   });
-  assert.deepEqual(await api.processSocialInboxAutoReplies(), { workspaces: 1, analyzed: 0, sent: 0, handedOff: 0, failed: 0 });
+  assert.deepEqual(await api.processSocialInboxAutoReplies(), { workspaces: 1, analyzed: 0, sent: 0, handedOff: 0, failed: 0, comments: { checked: 0, failed: 0 } });
 });
 test('automatic reply settings reject Studio requests without persisting any settings', async () => {
   const api = load('app/api/calendars/[id]/inbox/settings/route.ts', {

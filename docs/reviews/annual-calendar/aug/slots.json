@@ -1,0 +1,15 @@
+[
+  {
+    "contentUnit": 1,
+    "date": "2026-08-03",
+    "quarter": 3,
+    "occasions": [
+      {
+        "market": "Scotland",
+        "occasion": "Summer bank holiday",
+        "source": "https://www.gov.uk/bank-holidays.json"
+      }
+    ],
+    "weekday": "Monday"
+  }
+]

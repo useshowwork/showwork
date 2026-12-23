@@ -1,6 +1,6 @@
 import { trialAiLimitNotice } from "@/lib/contentWorkspaceEntitlements";
 import { visibleInboxConnection } from "@/lib/socialMessaging/visibility";
-import { maskSensitiveText } from "@/lib/socialMessaging/safety";
+import { replyKnowledgeQuery } from "@/lib/socialMessaging/conversationCare";
 import { getBusinessKnowledgeContext } from "@/lib/knowledge/context";
 import { consumeCalendarAiGeneration } from "@/lib/contentWorkspaceUsage";
 import { calendarFeatureGate } from "@/lib/calendarPermissions";
@@ -94,8 +94,9 @@ export async function POST(
   }
   try {
     const draft = await generateSocialInboxAutoReply({
+      calendarId,
       clientName: conversation.calendar.clientName,
-      businessSummary: await getBusinessKnowledgeContext(calendarId, maskSensitiveText(conversation.messages.map(m => m.text).join("\n") + "\n" + inbound.text + "\n" + body.context), "reply"),
+      businessSummary: await getBusinessKnowledgeContext(calendarId, replyKnowledgeQuery(inbound.text, [...conversation.messages].reverse(), body.context), "reply"),
       instructions: settings?.aiAutoReplyInstructions ?? null,
       profile,
       mode: "draft",

@@ -1,0 +1,62 @@
+[
+  {
+    "postDate": "2027-01-31",
+    "platform": "INSTAGRAM",
+    "postType": "Static graphic",
+    "category": "Month-end record matching",
+    "contentIdea": "Close January without forcing a match\n\nA receipt and a bank deposit belong together only when the records support the match.\n\nCreate a static graphic pairing a clearly labelled illustrative sales receipt with a bank deposit, making an unexplained amount difference the focal detail rather than hiding it in a tidy total.\n\nShow that an unresolved item can remain visible at month-end, creating calm rather than pressure to force a match; connect this to Ledger Grove’s documented receipt-to-deposit work and check that both amounts and the flagged difference remain legible on a phone.",
+    "hook": "That receipt and bank deposit do not quite match.",
+    "caption": "Closing January’s sales records? A similar amount alone is not enough to match a receipt to a bank deposit.\n\nCheck the date, amount and any available payment reference together. If something still does not line up, leave it marked for checking rather than changing a figure to make the records agree.\n\nFlag any unexplained difference for checking before you finish January’s records.",
+    "cta": "Flag any unexplained difference for checking before you finish January’s records.",
+    "hashtags": "#MakerBookkeeping #MonthEndClose #AccraMakers",
+    "creativeBrief": {
+      "version": 2,
+      "format": "Static graphic",
+      "title": "Close January without forcing a match",
+      "objective": "Teach makers to close January by matching receipts to bank deposits and flagging unexplained differences.",
+      "targetAudience": "Independent makers in Accra checking January’s sales records who need to resolve receipts that do not clearly match money received.",
+      "coreIdea": "A receipt and a bank deposit belong together only when the records support the match.",
+      "keyMessage": "Leave an unexplained difference flagged rather than changing figures to make them fit.",
+      "creativeDirection": "Create a static graphic pairing a clearly labelled illustrative sales receipt with a bank deposit, making an unexplained amount difference the focal detail rather than hiding it in a tidy total.\n\nShow that an unresolved item can remain visible at month-end, creating calm rather than pressure to force a match; connect this to Ledger Grove’s documented receipt-to-deposit work and check that both amounts and the flagged difference remain legible on a phone.",
+      "desiredResponse": "Flag one receipt-to-deposit difference that needs checking before completing the month’s records.",
+      "brandConnection": "Ledger Grove’s monthly close service matches sales receipts to bank deposits, making careful matching a relevant teaching focus.",
+      "suggestedCta": "Flag any unexplained difference for checking before you finish January’s records.",
+      "pillar": "Month-end record matching",
+      "hook": "That receipt and bank deposit do not quite match.",
+      "caption": "Closing January’s sales records? A similar amount alone is not enough to match a receipt to a bank deposit.\n\nCheck the date, amount and any available payment reference together. If something still does not line up, leave it marked for checking rather than changing a figure to make the records agree.\n\nFlag any unexplained difference for checking before you finish January’s records.",
+      "hashtags": "#MakerBookkeeping #MonthEndClose #AccraMakers",
+      "sourceAnchor": "Our monthly close service matches sales receipts to bank deposits and lists unpaid invoices."
+    },
+    "script": ""
+  },
+  {
+    "postDate": "2027-02-01",
+    "platform": "INSTAGRAM",
+    "postType": "Static graphic",
+    "category": "Next-month invoice organisation",
+    "contentIdea": "Unpaid or overdue? Start February with the due date\n\nTwo invoices can both be unpaid while only one is past its agreed due date.\n\nCompare two clearly labelled illustrative unpaid invoices as of 1 February, one due 29 January and the other due 5 February, with the due date as the focal distinction.\n\nMake the difference between overdue and not yet due clear through words, not colour alone, so the audience feels confident choosing what to follow up first; carry through Ledger Grove’s focus on listing unpaid invoices and check date-label legibility at phone size.",
+    "hook": "An unpaid invoice is not always a late payment.",
+    "caption": "Before sending February’s payment reminders, check the agreed due dates on your unpaid invoices.\n\nOn 1 February, an invoice due on 29 January is overdue; one due on 5 February is not yet due. Both belong on your unpaid list, but they do not need the same follow-up today.\n\nPut your unpaid invoices in agreed due-date order before sending reminders.",
+    "cta": "Put your unpaid invoices in agreed due-date order before sending reminders.",
+    "hashtags": "#InvoiceManagement #MakerBusiness #AccraMakers",
+    "creativeBrief": {
+      "version": 2,
+      "format": "Static graphic",
+      "title": "Unpaid or overdue? Start February with the due date",
+      "objective": "Help makers organise February’s unpaid invoices by agreed due date so they prioritise follow-up without chasing early.",
+      "targetAudience": "Independent makers in Accra reviewing unpaid customer invoices at February’s start who want to know which payments need attention first.",
+      "coreIdea": "Two invoices can both be unpaid while only one is past its agreed due date.",
+      "keyMessage": "Check the agreed due date before treating an unpaid invoice as late.",
+      "creativeDirection": "Compare two clearly labelled illustrative unpaid invoices as of 1 February, one due 29 January and the other due 5 February, with the due date as the focal distinction.\n\nMake the difference between overdue and not yet due clear through words, not colour alone, so the audience feels confident choosing what to follow up first; carry through Ledger Grove’s focus on listing unpaid invoices and check date-label legibility at phone size.",
+      "desiredResponse": "Sort unpaid invoices by agreed due date before choosing the first payment follow-up.",
+      "brandConnection": "Ledger Grove’s monthly close service lists unpaid invoices, while due-date sorting is presented as a practical reader task rather than a claimed service feature.",
+      "suggestedCta": "Put your unpaid invoices in agreed due-date order before sending reminders.",
+      "pillar": "Next-month invoice organisation",
+      "hook": "An unpaid invoice is not always a late payment.",
+      "caption": "Before sending February’s payment reminders, check the agreed due dates on your unpaid invoices.\n\nOn 1 February, an invoice due on 29 January is overdue; one due on 5 February is not yet due. Both belong on your unpaid list, but they do not need the same follow-up today.\n\nPut your unpaid invoices in agreed due-date order before sending reminders.",
+      "hashtags": "#InvoiceManagement #MakerBusiness #AccraMakers",
+      "sourceAnchor": "matches sales receipts to bank deposits and lists unpaid invoices."
+    },
+    "script": ""
+  }
+]

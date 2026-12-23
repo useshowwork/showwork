@@ -7,9 +7,9 @@ test('yes/no is only consent when it answers a current tracked offer',()=>{
  assert.equal(handoffChoice('Yes',{...current,offeredAt:new Date(Date.now()-25*3600000)}),null);
  assert.equal(handoffChoice('Yes, the package is fine',current),null);
 });
-test('offer after several replies or uncertainty, without nagging after a refusal or pending offer',()=>{
+test('offer only for unresolved needs, without nagging after a refusal or pending offer',()=>{
  assert.equal(shouldOfferTeam({aiReplyCount:1,needsHelp:false}),false);
- assert.equal(shouldOfferTeam({aiReplyCount:3,needsHelp:false}),true);
+ assert.equal(shouldOfferTeam({aiReplyCount:3,needsHelp:false}),false);
  assert.equal(shouldOfferTeam({aiReplyCount:1,needsHelp:true}),true);
  assert.equal(shouldOfferTeam({aiReplyCount:10,needsHelp:true,declinedAt:new Date()}),false);
  assert.equal(shouldOfferTeam({aiReplyCount:10,needsHelp:true,offeredAt:new Date()}),false);

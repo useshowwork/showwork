@@ -1,3 +1,5 @@
+import { recentContentMemory } from "@/lib/content/creativeGeneration";
+import { postMarketingQuery } from "@/lib/content/editorial";
 import { trialAiLimitNotice } from "@/lib/contentWorkspaceEntitlements";
 import { getBusinessKnowledgeContext } from "@/lib/knowledge/context";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed } from "@/lib/publishing/applicationBoundary";
@@ -366,8 +368,9 @@ import { requirePostPlatform } from "@/lib/calendarPosts";
 
     try {
       generated = await regeneratePost({
+    recentContent: await recentContentMemory(id,postId),
     clientName: calendar.clientName,
-    businessSummary: await getBusinessKnowledgeContext(id, String(body.instruction ?? "Products services brand voice content strategy"), "content"),
+    businessSummary: await getBusinessKnowledgeContext(id, postMarketingQuery(current, body.instruction), "content", { publicationDates:[current.postDate], platforms: [current.platform] }),
     currentPost: current,
     instruction:
       typeof body.instruction === "string" &&

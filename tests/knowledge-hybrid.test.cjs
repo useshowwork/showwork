@@ -85,13 +85,15 @@ test('content uses full sources despite hybrid flags and keeps external research
     socialCalendar:{findUnique:async()=>({aiBusinessSummary:'Source-derived summary',aiBusinessSummarySourceHash:sourceFingerprint([doc])})},
     businessResearchRun:{findFirst:async({where})=>{
       assert.equal(where.calendarId,'a');assert.equal(where.sourceHash,sourceFingerprint([doc]));
-      return {excludedFindingIds:[],result:{findings:[{id:'r',learning:'External experiment',sourceUrls:['https://example.com/experiment']}]}};
+      return {excludedFindingIds:[],result:{sources:[{url:'https://example.com/experiment'}],findings:[
+        {id:'missing',learning:'Unverified experiment',sourceUrls:['https://example.com/experiment']},
+        {id:'r',evidenceDate:'2025-01-01',learning:'External experiment',sourceUrls:['https://example.com/experiment']}]}};
     }},
   } },
   '@/lib/openai':{},'./hybrid/engine':{contextBudget:()=>1800,retrieveHybrid:async()=>({evidence:'Verified prices',report:{mode:'lexical',readiness:'partial',reranking:'disabled'}})}
  });
  const oldLog=console.info;console.info=()=>{};
- try{const context=await getBusinessKnowledgeContext('a','price','content');assert.ok(context.includes(doc.extractedText));assert.doesNotMatch(context,/SOURCE-DERIVED OVERVIEW/);assert.match(context,/EXTERNAL RESEARCH/);
+ try{const context=await getBusinessKnowledgeContext('a','price','content');assert.ok(context.includes(doc.extractedText));assert.doesNotMatch(context,/SOURCE-DERIVED OVERVIEW/);assert.match(context,/EXTERNAL RESEARCH/);assert.match(context,/External experiment/);assert.doesNotMatch(context,/Unverified experiment/);
  changed=true;await assert.rejects(getBusinessKnowledgeContext('a','price','content'),/sources changed/);
  }finally{console.info=oldLog;}
 });

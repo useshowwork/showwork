@@ -13,6 +13,7 @@ import KnowledgeSetupPanel from "@/components/calendars/KnowledgeSetupPanel";
 import WorkspaceOverview from "@/components/calendars/WorkspaceOverview";
 import { brandPersonalityDocumentId } from "@/lib/knowledge/brandPersonality";
 import BrandPersonalityCard from "@/components/calendars/BrandPersonalityCard";
+import OccasionSettings from "@/components/calendars/OccasionSettings";
 import BusinessResearchPanel from "@/components/calendars/BusinessResearchPanel";
 import type { TeamPermission } from "@/lib/calendarTeamPolicy";
 import { complimentaryAccessSelect } from "@/lib/complimentaryAccess";
@@ -379,14 +380,14 @@ contentIdea: p.contentIdea,
             advancedAccess={featureAccess("advancedAnalytics")}
             recommendationsAccess={featureAccess("performanceRecommendations")}
             canApplyRecommendations={can("analytics.manage") && canEditWorkspace && aiActive && featureAccess("performanceRecommendations")}
-          />
-          <ReportingProductionSummary posts={calendar.posts.map(post => ({
+            workflow={<ReportingProductionSummary posts={calendar.posts.map(post => ({
             id: post.id, postDate: post.postDate.toISOString(), platform: requirePostPlatform(post.platform),
             internalReviewStatus: post.internalReviewStatus, approvalStatus: post.approvalStatus,
             isAiDraft: post.isAiDraft, publishStatus: post.publishStatus,
             instagramPublishStatus: post.instagramPublishStatus, tikTokPublishStatus: post.tikTokPublishStatus,
             hasContent: post.assets.length > 0,
-          }))} />
+          }))} />}
+          />
         </div>
       ),
     },
@@ -557,7 +558,7 @@ contentIdea: p.contentIdea,
                   websiteUrl: doc.websiteUrl,
                   websiteRefreshedAt: doc.websiteRefreshedAt?.toISOString() ?? null,
                 }))}
-              />} voice={<BrandPersonalityCard reviewOnSave key={calendar.id} calendarId={calendar.id} canEdit={can("knowledge.manage")} hasKnowledge={setup?.hasKnowledge ?? false} />} />
+              />} voice={<><BrandPersonalityCard reviewOnSave key={calendar.id} calendarId={calendar.id} canEdit={can("knowledge.manage")} hasKnowledge={setup?.hasKnowledge ?? false} />{process.env.SHOWWORK_OCCASIONS_ENABLED==="true" && <OccasionSettings key={calendar.id+"-occasions"} calendarId={calendar.id} canEdit={can("knowledge.manage")}/>}</>} />
             ),
           },
           {

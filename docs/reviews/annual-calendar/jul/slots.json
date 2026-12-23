@@ -1,0 +1,20 @@
+[
+  {
+    "contentUnit": 1,
+    "date": "2027-07-31",
+    "quarter": 3,
+    "boundaries": [
+      "month end"
+    ],
+    "weekday": "Saturday"
+  },
+  {
+    "contentUnit": 2,
+    "date": "2027-08-01",
+    "quarter": 3,
+    "boundaries": [
+      "month start"
+    ],
+    "weekday": "Sunday"
+  }
+]

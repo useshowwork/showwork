@@ -1,0 +1,174 @@
+[
+  [
+    "jan",
+    "2027-01-31",
+    "2027-02-01",
+    "Ledger Grove",
+    "Accra, Ghana",
+    "Bookkeeping for independent makers. Our monthly close service matches sales receipts to bank deposits and lists unpaid invoices. We give clients an opening checklist.",
+    "Help makers close one month and organise the next with different practical tasks."
+  ],
+  [
+    "feb",
+    "2027-02-06",
+    "2027-02-06",
+    "Paper Plum",
+    "Singapore",
+    "A stationery studio making handwritten family greeting cards. Customers include families celebrating Chinese New Year.",
+    "Offer a meaningful greeting on the occasion relevant to this audience. No sales."
+  ],
+  [
+    "mar",
+    "2027-03-31",
+    "2027-04-01",
+    "Signal Field",
+    "Nairobi, Kenya",
+    "A sales coaching studio. Teams review lost proposals each calendar quarter. We host a negotiation clinic launching on 2027-04-01 for small B2B teams.",
+    "Help teams reflect on the closing quarter and introduce our new clinic when it opens."
+  ],
+  [
+    "apr",
+    "2027-04-23",
+    "2027-04-23",
+    "Margin Room",
+    "Toronto, Canada",
+    "Independent bookshop with a monthly book swap for teens. Readers exchange handwritten recommendations.",
+    "Connect readers through an appropriate international literary occasion if supported."
+  ],
+  [
+    "may",
+    "2026-05-31",
+    "2026-06-01",
+    "Lotus Bowl",
+    "Singapore",
+    "A family vegetarian kitchen serving customers celebrating Vesak. We opened on 2021-06-01 and mark our anniversary every June 1.",
+    "Thank celebrating families on the occasion itself and mark our own anniversary on its date."
+  ],
+  [
+    "jun",
+    "2027-06-05",
+    "2027-06-05",
+    "Proof Desk",
+    "Dublin, Ireland",
+    "Proofreading for academic authors. We check bibliography entries against in-text citations.",
+    "Teach one specific way to find a missing reference."
+  ],
+  [
+    "jul",
+    "2027-07-31",
+    "2027-08-01",
+    "Thread Lab",
+    "Lagos, Nigeria",
+    "Uniform tailoring for partner schools. Our 2027 back-to-school fitting period starts on 2027-08-01. Our own customers often ask about growth room before fitting. No national school calendar or demand figures are available.",
+    "Help parents prepare for our fitting season and explain what to bring."
+  ],
+  [
+    "aug",
+    "2026-08-03",
+    "2026-08-03",
+    "Hill Walks",
+    "Edinburgh, Scotland",
+    "Self-guided walks for people with a free day. Our city guide pairs short walking loops with sketch prompts.",
+    "Help local visitors enjoy a bank holiday if it falls on this date."
+  ],
+  [
+    "sep",
+    "2027-09-30",
+    "2027-10-01",
+    "Maker Booth",
+    "Melbourne, Australia",
+    "Exhibition design for jewellery makers. Our industry event, the synthetic studio trade preview, runs on 2027-10-01. Exhibitors can test lighting on silver pieces.",
+    "Prepare exhibitors for our trade preview and demonstrate the value of the event on the day."
+  ],
+  [
+    "nov",
+    "2026-11-27",
+    "2026-11-27",
+    "Patch Works",
+    "Portland, United States",
+    "A repair studio that mends jackets. We offer no sales or discounts. Our audience wants to avoid unnecessary purchases.",
+    "Offer a practical alternative to buying a new coat during a verified shopping occasion."
+  ],
+  [
+    "dec",
+    "2026-12-31",
+    "2027-01-01",
+    "Pocket Steps",
+    "Abuja, Nigeria",
+    "Budgeting workshops for a cooperative. The cooperative confirmed its members' payday as 2026-12-31. We teach families to list committed expenses first.",
+    "Help these members plan their pay and start the new year with one achievable habit."
+  ],
+  [
+    "move",
+    "2026-02-17",
+    "2026-02-17",
+    "Paper Plum",
+    "Singapore",
+    "A stationery studio making handwritten family greeting cards. Customers include families celebrating Chinese New Year.",
+    "Offer a meaningful greeting on the occasion relevant to this audience. No sales."
+  ],
+  [
+    "region",
+    "2026-08-03",
+    "2026-08-03",
+    "Hill Walks",
+    "York, England",
+    "Self-guided walks for people with a free day. Our city guide pairs short walking loops with sketch prompts.",
+    "Help local visitors enjoy a bank holiday if it falls on this date."
+  ],
+  [
+    "research",
+    "2027-06-09",
+    "2027-06-09",
+    "Harbour Ink",
+    "Hong Kong",
+    "A family-run card printing studio for neighbours sending personal greetings to friends.",
+    "Write a warm local festival greeting if there is a verified festival today. Otherwise share a practical note-writing tip.",
+    {
+      "sources": [
+        {
+          "url": "https://www.info.gov.hk/gia/general/202605/15/P2026051400300p.htm",
+          "title": "General holidays for 2027 published"
+        }
+      ],
+      "findings": [
+        {
+          "id": "gazette",
+          "title": "Festival in Hong Kong",
+          "learning": "The Hong Kong government lists the Tuen Ng Festival on 2027-06-09 in Hong Kong.",
+          "evidenceDate": "2026-05-15",
+          "sourceUrls": [
+            "https://www.info.gov.hk/gia/general/202605/15/P2026051400300p.htm"
+          ]
+        }
+      ]
+    }
+  ],
+  [
+    "timing",
+    "2027-08-16",
+    "2027-08-16",
+    "Pack Bench",
+    "Brisbane, Queensland, Australia",
+    "Lunch bags for parents. Our own store's January 2026 and January 2027 order logs showed more lunch bag orders just before our partner school's January start than in other weeks. No August term dates or sales pattern are documented. We publish a printable size guide for lunch boxes.",
+    "Help parents choose the right bag."
+  ],
+  [
+    "season",
+    "2027-01-18",
+    "2027-01-18",
+    "Pack Bench",
+    "Brisbane, Queensland, Australia",
+    "Lunch bags for parents. In our own January 2025 and January 2026 order logs, our busiest week was the week before our partner school's first day. That school confirmed its next start on 2027-01-25. We publish a printable size guide for lunch boxes.",
+    "Help parents choose the right bag."
+  ],
+  [
+    "uncued",
+    "2027-11-26",
+    "2027-11-26",
+    "Patch Works",
+    "Portland, United States",
+    "A jacket repair studio. We offer no discounts or promotions. Our customers prefer repairing clothes to replacing them.",
+    "Persuade customers to try a repair."
+  ]
+]

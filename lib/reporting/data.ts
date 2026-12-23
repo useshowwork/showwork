@@ -292,6 +292,9 @@ export async function getCalendarReportingData(
       lastSyncAttemptAt: connection.lastSyncAttemptAt,
       lastSyncAt: connection.lastSyncAt,
       ...(includeSyncErrors ? { lastSyncError: "lastSyncError" in connection ? connection.lastSyncError : null } : {}),
+      ...(advancedAccess ? { previousObservations: connection.accountMetricSnapshots
+        .filter(snapshot => snapshot.snapshotDate >= previousStart && snapshot.snapshotDate <= previousEnd)
+        .map(({ snapshotDate, reach, followers }) => ({ snapshotDate, reach, followers })) } : {}),
       accountMetricSnapshots: connection.accountMetricSnapshots.filter(snapshot => snapshot.snapshotDate >= start).slice(0, advancedAccess ? undefined : 1),
     })),
     posts: posts.filter(post => post.connection && currentIds.has(post.connection.id)).map((post) => ({
