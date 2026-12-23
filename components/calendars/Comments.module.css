@@ -1319,3 +1319,1518 @@
     padding: 14px;
   }
 }
+
+/* SHOWWORK PREMIUM COMMENTS */
+
+.root {
+  --border: #e4e9f1;
+  --muted: #68778d;
+  --blue: #2262dc;
+}
+
+.root button {
+  transition: background .18s ease,
+    color .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    transform .18s ease;
+}
+
+.root .summary {
+  gap: 14px;
+  margin: 20px 0 24px;
+}
+
+.root .summary button {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 20px 16px;
+  gap: 13px;
+  box-shadow: 0 3px 6px #142b4905,
+              0 10px 24px #142b4905;
+}
+
+.root .summary button + button {
+  border-left: 1px solid var(--border);
+}
+
+.root .summary button > svg {
+  box-sizing: content-box;
+  padding: 10px;
+  background: #edf3ff;
+  border-radius: 11px;
+}
+
+.root .summary strong {
+  font-size: 25px;
+  font-weight: 750;
+  margin-top: 3px;
+  letter-spacing: -.05em;
+}
+
+.root .summary button:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: #b8cef5;
+  background: #fff;
+  box-shadow: 0 12px 26px #163a7310;
+}
+
+.root .layout,
+.root .layout[data-collapse="true"] {
+  grid-template-columns:
+    minmax(240px, var(--left))
+    minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 8px 32px #142b4908;
+  height: clamp(520px, calc(100dvh - 300px), 1100px);
+}
+
+.root .layout .posts {
+  background: #fafbfd;
+  border-right: 1px solid var(--border);
+}
+
+.root .posts .bar {
+  padding: 18px 16px;
+  background: #fafbfd;
+  gap: 12px;
+}
+
+.root .posts .bar strong {
+  font-size: 13px;
+}
+
+.root .posts .search {
+  background: #fff;
+  border-radius: 9px;
+  padding: 9px 10px;
+}
+
+.root .postRow {
+  margin: 6px 9px;
+  border-radius: 11px;
+}
+
+.root .posts .post {
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding: 15px 26px 15px 12px;
+  min-height: 88px;
+  background: transparent;
+  gap: 12px;
+}
+
+.root .posts .post:hover {
+  background: #f0f4fa;
+  border-color: #e2e9f4;
+}
+
+.root .posts .post[aria-current="true"] {
+  background: #eaf1ff;
+  border-color: #cdddfb;
+  box-shadow: inset 3px 0 var(--blue);
+}
+
+.root .post .photo {
+  width: 52px;
+  height: 58px;
+  border-radius: 8px;
+}
+
+.postCaptionLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.postCaptionLine > svg {
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+.root .postCaptionLine strong {
+  margin: 2px 0 5px;
+  line-height: 1.55;
+}
+
+.root .post small {
+  font-size: 10.5px;
+}
+
+.root .feed {
+  background: #fff;
+}
+
+.root .feed .bar {
+  padding: 0 22px;
+  height: 54px;
+  background: #fff;
+}
+
+.postContextHeader {
+  margin: 18px 22px 8px;
+  border: 1px solid #e2e9f3;
+  border-radius: 13px;
+  background: #f8faff;
+  box-shadow: 0 3px 12px #18345c05;
+}
+
+.compactPost {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px;
+}
+
+.compactPost .photo {
+  width: 56px;
+  height: 62px;
+  border-radius: 9px;
+}
+
+.compactPostCopy {
+  flex: 1;
+  min-width: 0;
+}
+
+.postIdentity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.postIdentity strong {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.postIdentity small {
+  font-size: 10px;
+}
+
+.root .compactPostCopy p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+  font-size: 13px;
+  margin: 5px 0;
+}
+
+.root .contextTrigger {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: #fff;
+  border-radius: 9px;
+}
+
+.contextDetails {
+  border-top: 1px solid var(--border);
+  background: #fff;
+  border-radius: 0 0 13px 13px;
+  animation: enter .18s ease-out;
+}
+
+.contextDetails section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 18px;
+}
+
+.contextDetails section > .photo {
+  width: 100%;
+  height: 180px;
+}
+
+.contextDetails section > .photo img {
+  object-fit: contain;
+}
+
+.contextDetails section > a {
+  align-self: flex-start;
+}
+
+.contextDetails .fold:last-child > summary {
+  border-bottom: 0;
+}
+
+.root .layout .thread {
+  margin: 0 18px;
+  padding: 24px 12px;
+  border-bottom: 1px solid #edf0f5;
+  scroll-margin-top: 65px;
+}
+
+.root .thread .avatar {
+  width: 38px;
+  height: 38px;
+  background: #eaf0fa;
+}
+
+.root .thread .bubble {
+  background: #f1f4f8;
+  border-radius: 4px 15px 15px;
+  padding: 12px 16px;
+  margin-left: 46px;
+  max-width: calc(100% - 46px);
+  line-height: 1.7;
+}
+
+.root .thread .bubble + .line {
+  margin-left: 46px;
+}
+
+.root .thread .reply {
+  margin-left: clamp(20px, 8%, 70px);
+  background: #edf3ff;
+  border-radius: 12px;
+  padding: 13px 16px;
+}
+
+.root .compose {
+  border-radius: 13px;
+  padding: 13px;
+  margin-top: 18px;
+  box-shadow: 0 3px 14px #142b4906;
+}
+
+.root .compose:focus-within {
+  border-color: #82a8ef;
+  box-shadow: 0 0 0 3px #2262dc0d;
+}
+
+.root .compose .primary {
+  padding: 10px 16px;
+  border-radius: 9px;
+  background: var(--blue);
+  color: white;
+}
+
+.root .compose .primary:hover:not(:disabled) {
+  background: #174fbf;
+  color: white;
+  box-shadow: 0 4px 12px #2262dc30;
+}
+
+.root .layout[data-all="true"] .thread {
+  min-height: 0;
+}
+
+@media (min-width: 1101px) {
+  .root .layout[data-hidden="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .root .layout,
+  .root .layout[data-collapse="true"] {
+    grid-template-columns: minmax(210px, 34%) minmax(0, 1fr);
+  }
+
+  .root .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .postContextHeader {
+    margin: 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  .root .layout,
+  .root .layout[data-collapse="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    height: 70dvh;
+  }
+
+  .root .summary {
+    gap: 9px;
+  }
+
+  .root .summary button {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .root .summary strong {
+    font-size: 21px;
+  }
+
+  .root .summary button > svg {
+    padding: 6px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .root .layout .thread {
+    margin: 0 8px;
+    padding: 18px 8px;
+  }
+
+  .compactPost .photo {
+    width: 44px;
+    height: 48px;
+  }
+
+  .compactPost {
+    gap: 9px;
+    padding: 10px;
+  }
+
+  .root .posts .bar {
+    flex-wrap: wrap;
+  }
+
+  .root .posts .bar strong {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root .summary button:hover {
+    transform: none;
+  }
+}
+
+
+/* SHOWWORK AUTOMATION CONTROL CENTRE */
+
+/* Centre platform icons beside post captions. */
+.root .postCaptionLine {
+  align-items: center;
+  gap: 8px;
+}
+
+.root .postCaptionLine > svg {
+  flex: 0 0 auto;
+  margin-top: 0;
+  align-self: center;
+}
+
+.root .postCaptionLine strong {
+  margin: 0;
+}
+
+/* Automation page */
+.root .automation {
+  max-width: none;
+  width: 100%;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.root .automation > section {
+  padding: clamp(18px, 2.2vw, 28px);
+  border-radius: 16px;
+  gap: 16px;
+  box-shadow: 0 3px 14px #152b4904;
+}
+
+.automationHeading {
+  display: grid;
+  gap: 6px;
+}
+
+.root .automationHeading h2 {
+  font-size: clamp(22px, 2vw, 28px);
+  letter-spacing: -.045em;
+}
+
+.root .automation h3 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.root .automation select,
+.root .automation input:not([type="checkbox"]) {
+  min-height: 40px;
+  border-radius: 9px;
+}
+
+.root .automation select:hover,
+.root .automation input:hover {
+  border-color: #b9c9e1;
+}
+
+.modeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.root .modeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 20px;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  min-height: 170px;
+}
+
+.root .modeCard:hover {
+  border-color: #9db9ec;
+  background: #fafcff;
+  box-shadow: 0 5px 18px #2262dc0a;
+}
+
+.root .modeCard[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: #f5f8ff;
+  box-shadow: 0 0 0 1px var(--blue);
+}
+
+.modeCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--blue);
+}
+
+.modeIcon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #edf3ff;
+  color: var(--blue);
+}
+
+.modeCard strong {
+  font-size: 15px;
+  color: #192337;
+}
+
+.modeCard > span:last-child {
+  font-size: 12px;
+  line-height: 1.65;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.automationAccount {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: background .18s, border-color .18s;
+}
+
+.automationAccount:hover {
+  background: #fafbfd;
+  border-color: #c9d7ec;
+}
+
+.accountPlatform {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  background: #f4f6fa;
+  border-radius: 11px;
+}
+
+.accountIdentity {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.accountIdentity strong {
+  font-size: 13px;
+}
+
+.accountIdentity small {
+  text-transform: capitalize;
+  margin-top: 3px;
+}
+
+.accountStatus {
+  color: var(--muted);
+  font-size: 11px;
+  background: #f3f5f8;
+  padding: 6px 10px;
+  border-radius: 7px;
+  text-align: center;
+}
+
+.automationFold {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+}
+
+.automationFold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 14px;
+}
+
+.automationFold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.automationFold > summary:hover {
+  background: #f8faff;
+}
+
+.automationFold > summary strong {
+  font-size: 15px;
+  color: #192337;
+}
+
+.automationFold > summary small {
+  margin-top: 5px;
+  font-weight: 500;
+}
+
+.automationFold > summary > svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform .2s ease;
+}
+
+.automationFold[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.automationFoldBody {
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px;
+  border-top: 1px solid var(--border);
+}
+
+.root .automation .ruleGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+
+.root .automation .ruleGrid label {
+  padding: 10px 12px;
+  background: #fafbfd;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+  gap: 12px;
+}
+
+.root .automation textarea {
+  min-height: 110px;
+  padding: 14px;
+  border-radius: 12px;
+}
+
+.root .automation textarea:focus {
+  border-color: var(--blue);
+}
+
+.root .automation button.primary {
+  min-height: 42px;
+  border-radius: 9px;
+  padding-inline: 20px;
+}
+
+@media (max-width: 1100px) {
+  .root .modeCard {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 850px) {
+  .modeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .root .modeCard {
+    min-height: 0;
+  }
+
+  .root .automation .ruleGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .root .automation {
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .root .automation > section,
+  .automationFold > summary,
+  .automationFoldBody {
+    padding: 16px;
+  }
+
+  .automationAccount {
+    flex-wrap: wrap;
+    padding: 12px;
+  }
+
+  .accountStatus {
+    margin-left: 56px;
+  }
+
+  .root .automation select {
+    max-width: 100%;
+  }
+
+  .root .automation button.primary {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .automationFold > summary > svg,
+  .automationAccount,
+  .root .modeCard {
+    transition: none;
+  }
+}
+
+/* Audience insights redesign */
+.audienceInsights {
+  padding-bottom: 24px;
+}
+
+.audienceInsights .top {
+  margin-bottom: 22px;
+}
+
+.insightSubtitle {
+  color: var(--muted);
+  margin: 6px 0 8px !important;
+  font-size: 13px;
+}
+
+.insightMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.insightMetric {
+  display: grid;
+  gap: 7px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+}
+
+.insightMetric > strong {
+  font-size: 29px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.insightIcon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: #f0f5ff;
+  color: var(--blue);
+  border-radius: 9px;
+  margin-bottom: 5px;
+}
+
+.attentionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 20px;
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fafbfd;
+}
+
+.attentionCard > svg {
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.attentionCard p {
+  margin: 5px 0 !important;
+}
+
+.attentionCard small {
+  margin-top: 6px;
+}
+
+.insightDetails {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  padding: 16px 20px;
+  margin: 14px 0;
+}
+
+.insightDetails > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+
+.insightDetails > summary::-webkit-details-marker {
+  display: none;
+}
+
+.insightDetails[open] > summary {
+  margin-bottom: 18px;
+}
+
+.insightDetails[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.insightSecondaryMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.insightSecondaryMetrics strong {
+  display: block;
+  font-size: 21px;
+  margin-top: 5px;
+}
+
+.insightCharts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.insightCharts > section {
+  padding: 22px;
+  border-radius: 12px;
+}
+
+.insightCharts > section:first-child,
+.insightCharts > section:last-child,
+.insightCharts > .insightDetails {
+  grid-column: 1 / -1;
+}
+
+.insightCharts .plot {
+  height: 190px;
+  gap: 5px;
+}
+
+.insightCharts .rank {
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 1fr) auto;
+}
+
+.insightCharts .insightDetails section {
+  margin-top: 12px;
+}
+
+.insightCharts .bar {
+  height: auto;
+  min-height: 44px;
+  gap: 12px;
+}
+
+@media (max-width: 1000px) {
+  .insightMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .insightCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .insightMetric {
+    padding: 14px;
+  }
+
+  .insightMetric > strong {
+    font-size: 23px;
+  }
+
+  .insightCharts > section,
+  .insightDetails,
+  .attentionCard {
+    padding: 16px;
+  }
+}
+
+
+/* SHOWWORK CONVERSATION EXPERIENCE V3 */
+
+.root .posts .preview {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  margin: 5px 8px;
+  padding: 14px 12px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  transition: background .18s, border-color .18s, box-shadow .18s;
+}
+
+.root .posts .preview:hover {
+  background: #f2f6fc;
+  border-color: #e3eaf5;
+}
+
+.root .posts .preview[aria-current="true"] {
+  background: #edf3ff;
+  border-color: #d8e5fb;
+  box-shadow: inset 3px 0 var(--blue);
+}
+
+.conversationAvatar {
+  display: grid;
+  place-items: center;
+}
+
+.conversationAvatar .avatar {
+  width: 42px;
+  height: 42px;
+}
+
+.root .preview .conversationPreview {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.root .preview .conversationName {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.conversationName > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.root .conversationName strong {
+  color: #192c47;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.root .preview .conversationExcerpt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.root .preview .conversationStatus {
+  align-self: flex-start;
+  color: #63738a;
+  background: #e9edf3;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.root .conversationStatus[data-status="Unanswered"] {
+  background: #e1ebff;
+  color: #2262dc;
+}
+
+.root .conversationStatus[data-status="Replied"],
+.root .conversationStatus[data-status="Resolved"] {
+  background: #eaf4ee;
+  color: #28734e;
+}
+
+.root .preview > small {
+  align-self: start;
+  padding-top: 3px;
+  font-size: 10px;
+}
+
+.root .postCaptionLine,
+.root .postIdentity {
+  display: flex;
+  align-items: center;
+}
+
+.root .postCaptionLine > svg,
+.root .postIdentity > svg {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 0;
+}
+
+.root .layout[data-all="true"] .feed > .bar {
+  min-height: 76px;
+  height: auto;
+  padding: 14px 20px;
+}
+
+.conversationHeader {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 12px;
+}
+
+.conversationHeader > .avatar {
+  width: 42px;
+  height: 42px;
+}
+
+.conversationHeaderIdentity {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+
+.conversationHeaderIdentity strong {
+  font-size: 15px;
+}
+
+.conversationHeaderIdentity > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.headerStatus {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.root .layout[data-all="true"] .thread {
+  margin: 8px 20px 20px;
+  padding: 22px 16px;
+  background: white;
+  border-bottom: 0;
+}
+
+.root .thread .bubble {
+  width: fit-content;
+  max-width: min(85%, 680px);
+  background: #f1f4f8;
+  color: #24354e;
+  border-radius: 4px 15px 15px 15px;
+  padding: 13px 16px;
+}
+
+.root .thread .reply {
+  width: fit-content;
+  max-width: min(85%, 680px);
+  border: 0;
+  border-radius: 4px 15px 15px 15px;
+  background: #f1f4f8;
+  padding: 12px 16px;
+  margin: 14px 0 14px 46px;
+}
+
+.root .thread .reply[data-owner="team"] {
+  margin-left: auto;
+  margin-right: 0;
+  background: #edf3ff;
+  border-radius: 15px 4px 15px 15px;
+}
+
+.root .thread .reply p {
+  margin: 5px 0 0;
+}
+
+.root .thread .compose {
+  margin: 24px 0 0;
+  padding: 16px;
+  border: 1px solid #dce4ef;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 16px #152b4906;
+}
+
+.root .thread .compose:focus-within {
+  border-color: #91b2ef;
+}
+
+.composerHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf0f5;
+  margin-bottom: 10px;
+}
+
+.composerHeading > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.root .thread .compose textarea {
+  min-height: 100px;
+  padding: 8px 4px;
+  line-height: 1.7;
+}
+
+.root .compose .characterCount {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.root .compose .primary {
+  margin-left: 0;
+  min-height: 38px;
+  padding: 8px 16px;
+}
+
+.root .contextDetails {
+  max-height: 45vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 720px) {
+  .root .layout[data-all="true"] .thread {
+    margin: 0 8px 12px;
+    padding: 16px 8px;
+  }
+
+  .root .layout[data-all="true"] .feed > .bar {
+    padding: 10px 12px;
+  }
+
+  .conversationHeader {
+    gap: 8px;
+  }
+
+  .conversationHeader > .avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .headerStatus {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+
+  .root .thread .bubble,
+  .root .thread .reply {
+    max-width: 90%;
+    margin-left: 0;
+  }
+
+  .root .thread .reply[data-owner="team"] {
+    margin-left: auto;
+  }
+
+  .root .thread .compose {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root .posts .preview {
+    transition: none;
+  }
+}
+
+
+/* SHOWWORK COMMENTS FINAL REFINEMENTS */
+
+.playgroundIntro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+
+.playgroundIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 13px;
+  background: #edf3ff;
+  color: var(--blue);
+}
+
+.playgroundIntro p {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.playgroundGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.playgroundInput,
+.playgroundOutput {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+}
+
+.playgroundOutput {
+  background: #f9fbfe;
+}
+
+.root .playgroundField {
+  display: grid;
+  gap: 7px;
+}
+
+.playgroundField select {
+  width: 100%;
+}
+
+.sampleComments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.root .sampleComments button {
+  font-size: 11px;
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #f6f8fc;
+}
+
+.root .sampleComments button:hover:not(:disabled) {
+  border-color: #a8c0ed;
+  background: #edf3ff;
+}
+
+.root .playgroundInput textarea {
+  min-height: 125px;
+  line-height: 1.7;
+}
+
+.playgroundCounter {
+  text-align: right;
+}
+
+.root .playgroundInput .primary {
+  width: 100%;
+  margin: 0;
+}
+
+.playgroundUnavailable {
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: #f5f7fa;
+  border-radius: 9px;
+}
+
+.playgroundAnalysis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.playgroundAnalysis > div {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.playgroundAnalysis strong {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  text-transform: capitalize;
+  overflow-wrap: anywhere;
+}
+
+.playgroundDecision,
+.playgroundResponse {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 11px;
+  padding: 15px;
+}
+
+.playgroundDecision strong {
+  color: var(--blue);
+}
+
+.playgroundResponse p {
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
+
+.playgroundEmpty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  flex: 1;
+  min-height: 220px;
+  gap: 10px;
+  padding: 24px;
+  color: var(--muted);
+}
+
+.playgroundEmpty svg {
+  color: var(--blue);
+}
+
+.playgroundSafety {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #f7f9fc;
+}
+
+/* Consistent surfaces and spacing */
+
+.root .insightMetric,
+.root .automationFold,
+.root .insightCharts > section {
+  border-radius: 14px;
+  box-shadow: 0 3px 14px #152b4905;
+}
+
+.root .insightMetric {
+  transition: border-color .18s, box-shadow .18s;
+}
+
+.root .insightMetric:hover {
+  border-color: #b9cbed;
+  box-shadow: 0 6px 20px #152b4909;
+}
+
+.root .automationFold > summary:focus-visible,
+.root .insightDetails > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.root .postCaptionLine,
+.root .postIdentity,
+.root .conversationName {
+  align-items: center;
+}
+
+.root .conversationName > span {
+  display: inline-flex;
+  flex: none;
+}
+
+.root .conversationName strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.root .conversationHeaderIdentity {
+  min-width: 0;
+}
+
+.root .conversationHeaderIdentity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.root .layout .posts,
+.root .layout .feed {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-padding-bottom: 20px;
+}
+
+.root .layout .bar {
+  isolation: isolate;
+  flex-shrink: 0;
+}
+
+.root .thread .compose textarea {
+  max-width: 100%;
+}
+
+.root .contextDetails {
+  overflow-wrap: anywhere;
+}
+
+.root .contextDetails select {
+  max-width: 100%;
+}
+
+.root .contextDetails .metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Keep content responsive within the actual workspace. */
+
+.root {
+  container-name: commentsWorkspace;
+  container-type: inline-size;
+}
+
+@container commentsWorkspace (max-width: 950px) {
+  .root .insightMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .root .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .modeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .root .modeCard {
+    min-height: 0;
+  }
+
+  .playgroundGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container commentsWorkspace (max-width: 650px) {
+  .root .insightCharts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .root .automation .ruleGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .playgroundInput,
+  .playgroundOutput {
+    padding: 15px;
+  }
+
+  .root .insightMetric {
+    padding: 14px;
+  }
+
+  .root .summary button {
+    padding: 12px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 720px) {
+  .root .layout,
+  .root .layout[data-collapse="true"] {
+    height: clamp(360px, 70dvh, 850px);
+  }
+
+  .root .layout[data-mobile="posts"] .feed,
+  .root .layout[data-mobile="feed"] .posts {
+    display: none;
+  }
+
+  .root .layout[data-all="true"] .feed > .bar {
+    min-height: 68px;
+  }
+
+  .root .thread .compose .primary {
+    min-height: 44px;
+  }
+
+  .root .contextTrigger {
+    width: 40px;
+    height: 40px;
+  }
+
+  .root .thread .bubble + .line {
+    margin-left: 0;
+  }
+
+  .root .headerStatus {
+    max-width: 95px;
+    overflow-wrap: anywhere;
+  }
+
+  .root .automationAccount {
+    align-items: center;
+  }
+}
+
+@media (max-width: 390px) {
+  .playgroundAnalysis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .root .summary button > svg {
+    display: none;
+  }
+
+  .root .insightMetric > strong {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

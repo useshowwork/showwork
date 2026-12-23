@@ -9,15 +9,24 @@ test('long saved recommendations and rationale render completely, with evidence 
  const html=renderToStaticMarkup(React.createElement(Component,props(value)));
  for(const ending of ['THE FULL RECOMMENDATION ENDS HERE.','THE REASON ENDS HERE.','CHALLENGE ENDS HERE.'])assert.ok(html.includes(ending));
  assert.doesNotMatch(html,/…/);assert.match(html,/<details class="strategyEvidence">/);assert.doesNotMatch(html,/<details[^>]*open/);
- assert.equal((html.match(/<input/g)||[]).length,1);assert.equal((html.match(/Generate next calendar/g)||[]).length,1);
+ assert.equal((html.match(/<input/g)||[]).length,1);assert.equal((html.match(/Use in calendar/g)||[]).length,1);
  assert.doesNotMatch(html,/Weekly plan|Channel execution|Campaign context and answers/);
 });
 test('changed goal explains why calendar application is unavailable',()=>{
  const html=renderToStaticMarkup(React.createElement(Component,props(strategy(),{goalChanged:true,canApply:false})));
  assert.match(html,/Your goal changed. Refresh the strategy above before using it./);
- assert.match(html,/<button[^>]*disabled=""[^>]*>Generate next calendar/);
+ assert.match(html,/<button[^>]*disabled=""[^>]*>Use in calendar/);
 });
 test('shared report shows full insight and evidence without generation controls or goal input',()=>{
  const html=renderToStaticMarkup(React.createElement(Component,props(strategy(),{client:true})));
- assert.doesNotMatch(html,/Generate next calendar|<input/);assert.match(html,/The recommended move/);assert.match(html,/See what shaped this strategy/);
+ assert.doesNotMatch(html,/Use in calendar|<input/);assert.match(html,/The recommended move/);assert.match(html,/Explore the supporting evidence/);
+});
+
+
+test('missing analysis timestamps never render Invalid Date',()=>{
+  const html=renderToStaticMarkup(
+    React.createElement(Component,props(strategy()))
+  );
+  assert.doesNotMatch(html,/Invalid Date/);
+  assert.match(html,/Not available/);
 });

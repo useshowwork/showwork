@@ -1,5 +1,10 @@
 "use client";
 import { useState } from "react";
+import PlatformBrandIcon from "./PlatformBrandIcon";
+import {
+  UserRound, Sparkles, Zap, CheckCircle2,
+  ChevronDown
+} from "lucide-react";
 import {
   classify,
   defaults,
@@ -28,6 +33,7 @@ export default function CommentAutomation({
   const [filter, setFilter] = useState("");
   const [testPost, choose] = useState("");
   const [result, show] = useState("");
+  const [resultScope, setResultScope] = useState("");
   const [message, notify] = useState("");
   const [scope, key] = target.startsWith("p/")
     ? ["posts", target.slice(2)]
@@ -84,6 +90,9 @@ export default function CommentAutomation({
     analysis.kind,
     !!sample?.channel.ai && !!sample.channel.available,
   );
+  const playgroundScope = JSON.stringify([
+    target, sample?.id, text, profile, config
+  ]);
   async function save(reset = false) {
     if (
       !window.confirm(
@@ -121,7 +130,10 @@ export default function CommentAutomation({
     <div className={s.automation}>
       <section>
         <div className={s.line}>
-          <h2>Comment automation</h2>
+          <div className={s.automationHeading}>
+            <h2>Comment automation</h2>
+            <p>Choose how Showwork responds to your audience.</p>
+          </div>
           {eligible && (
             <button
               disabled={feed.busy}
@@ -135,7 +147,7 @@ export default function CommentAutomation({
         <span role="status">{message}</span>
         <p>
           {data.readOnly
-            ? "This connection is read-only. Saving requires a writable database with the Comments migrations."
+            ? "You are viewing a read-only preview. Changes cannot be saved here."
             : config.paused
               ? "All automation paused"
               : !data.revision
@@ -162,7 +174,8 @@ export default function CommentAutomation({
         )}
       </section>
       <section>
-        <h3>Automation mode</h3>
+        <h3>How should Showwork respond?</h3>
+        <p>Choose the level of control that works for your team.</p>
         <label>
           Configure
           <select
@@ -200,14 +213,39 @@ export default function CommentAutomation({
             </optgroup>
           </select>
         </label>
-        <div className={s.line}>
-          {["Manual", "Smart", "Full"].map((m) => (
+        <div className={s.modeGrid}>
+          {[
+            {
+              mode: "Manual",
+              title: "Manual",
+              description: "Your team reviews and sends every reply.",
+              Icon: UserRound,
+            },
+            {
+              mode: "Smart",
+              title: "Smart",
+              description: "AI handles verified routine answers. Your team reviews availability and buying enquiries.",
+              Icon: Sparkles,
+            },
+            {
+              mode: "Full",
+              title: "Full automation",
+              description: "AI handles eligible replies. Verification and safety checks still apply.",
+              Icon: Zap,
+            },
+          ].map(({ mode, title, description, Icon }) => (
             <button
-              key={m}
-              aria-pressed={profile.mode === m}
-              onClick={() => patch({ mode: m })}
+              key={mode}
+              className={s.modeCard}
+              aria-pressed={profile.mode === mode}
+              onClick={() => patch({ mode })}
             >
-              {m}
+              <span className={s.modeCardTop}>
+                <span className={s.modeIcon}><Icon size={21} /></span>
+                {profile.mode === mode && <CheckCircle2 size={19} />}
+              </span>
+              <strong>{title}</strong>
+              <span>{description}</span>
             </button>
           ))}
         </div>
@@ -226,7 +264,8 @@ export default function CommentAutomation({
         )}
       </section>
       <section>
-        <h3>Connected accounts and scope</h3>
+        <h3>Connected accounts</h3>
+        <p>Choose where your automation rules apply.</p>
         {scope !== "posts" && (
           <label>
             Apply to
@@ -247,20 +286,36 @@ export default function CommentAutomation({
             : "Only comments received after saving are eligible. Future posts use the latest save time."}
         </p>
         {data.channels.map((c) => (
-          <p key={c.id}>
-            <b>{c.name}</b> · {c.platform} ·{" "}
-            {!c.available
-              ? "Check channel permissions"
-              : !c.ai
-                ? "AI approval unavailable"
-                : config.paused
-                  ? "Paused"
-                  : (config.accounts[c.id] ?? config.workspace).mode}
-          </p>
+          <div key={c.id} className={s.automationAccount}>
+            <span className={s.accountPlatform}>
+              <PlatformBrandIcon platform={c.platform} size={22} />
+            </span>
+            <div className={s.accountIdentity}>
+              <strong>{c.name}</strong>
+              <small>{c.platform}</small>
+            </div>
+            <span className={s.accountStatus}>
+              {!c.available
+                ? "Check permissions"
+                : !c.ai
+                  ? "AI approval unavailable"
+                  : config.paused
+                    ? "Paused"
+                    : (config.accounts[c.id] ?? config.workspace).mode}
+            </span>
+          </div>
         ))}
       </section>
-      <section>
-        <h3>Intelligent response rules</h3>
+      <details className={s.automationFold} open>
+        <summary>
+          <span>
+            <strong>Response rules</strong>
+            <small>Choose how Showwork handles different types of comments.</small>
+          </span>
+          <ChevronDown size={18} />
+        </summary>
+        <div className={s.automationFoldBody}>
+
         <div className={s.ruleGrid}>
           {kinds.map((k) => (
             <label key={k}>
@@ -298,19 +353,37 @@ export default function CommentAutomation({
             </label>
           ))}
         </div>
-      </section>
-      <section>
-        <h3>Comment to DM</h3>
+        </div>
+      </details>
+      <details className={s.automationFold}>
+        <summary>
+          <span>
+            <strong>Private replies</strong>
+            <small>Manage availability of comment-to-message features.</small>
+          </span>
+          <ChevronDown size={18} />
+        </summary>
+        <div className={s.automationFoldBody}>
+
         <p>
           Private replies from comments are unavailable. Connected inbox
           messaging does not establish permission to start a private thread from
           a comment.
         </p>
-      </section>
-      <section>
-        <h3>Human escalation</h3>
+        </div>
+      </details>
+      <details className={s.automationFold}>
+        <summary>
+          <span>
+            <strong>Human handover</strong>
+            <small>Choose who handles comments that need personal attention.</small>
+          </span>
+          <ChevronDown size={18} />
+        </summary>
+        <div className={s.automationFoldBody}>
+
         <label>
-          Team member for Assign rules
+          Assign comments to
           <select
             value={profile.assignee}
             onChange={(e) => patch({ assignee: e.target.value })}
@@ -327,17 +400,26 @@ export default function CommentAutomation({
           Complaints and sensitive questions require review. Take over a
           conversation to stop automation.
         </p>
-      </section>
-      <section>
-        <h3>Usage and safety limits</h3>
+        </div>
+      </details>
+      <details className={s.automationFold}>
+        <summary>
+          <span>
+            <strong>Advanced settings</strong>
+            <small>Configure reply limits, operating hours and language.</small>
+          </span>
+          <ChevronDown size={18} />
+        </summary>
+        <div className={s.automationFoldBody}>
+
         <div className={s.ruleGrid}>
           {(
             [
-              ["limit", "Attempts per account · 24h", 1, 200],
-              ["delay", "Minimum delay · minutes", 0, 1440],
-              ["length", "Maximum characters", 30, 1000],
-              ["start", "Opening hour · UTC", 0, 23],
-              ["end", "Closing hour · UTC", 1, 24],
+              ["limit", "Daily attempts per account", 1, 200],
+              ["delay", "Reply delay (minutes)", 0, 1440],
+              ["length", "Maximum reply length", 30, 1000],
+              ["start", "Start hour (UTC)", 0, 23],
+              ["end", "End hour (UTC)", 1, 24],
             ] as const
           ).map(([k, title, min, max]) => (
             <label key={k}>
@@ -400,73 +482,212 @@ export default function CommentAutomation({
           </div>
         )}
         <span role="status">{message}</span>
-      </section>
-      <section>
-        <h3>Test automation</h3>
-        <label>
-          Post context
-          <select
-            value={sample?.id ?? ""}
-            onChange={(e) => {
-              choose(e.target.value);
-              show("");
-            }}
-          >
-            {posts.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.channel.name} · {p.caption?.slice(0, 64)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <textarea
-          aria-label="Test comment"
-          placeholder="Enter a sample customer comment"
-          maxLength={700}
-          value={text}
-          onChange={(e) => {
-            write(e.target.value);
-            show("");
-          }}
-        />
-        {text.trim() && (
-          <>
+        </div>
+      </details>
+      <details className={s.automationFold} open>
+        <summary>
+          <span>
+            <strong>AI response playground</strong>
+            <small>Explore how Showwork handles customer comments before going live.</small>
+          </span>
+          <ChevronDown size={18} />
+        </summary>
+        <div className={s.automationFoldBody}>
+
+        <div className={s.playgroundIntro}>
+          <span className={s.playgroundIcon}>
+            <Sparkles size={23} aria-hidden="true" />
+          </span>
+          <div>
+            <h3>See your automation in action</h3>
             <p>
-              <b>{analysis.kind}</b> · {analysis.sentiment} ·{" "}
-              {analysis.intent === "PURCHASE_INTENT"
-                ? "Buying signal"
-                : "No explicit buying signal"}
+              Choose a post and try a customer comment.
+              Nothing will be published from this playground.
             </p>
-            <p>
-              {preview.source} ·{" "}
-              {!preview.active ? "Manual or outside active scope" : proposed} ·
-              Public replies always require a verified answer and available
-              allowance.
-            </p>
-            {sample &&
+          </div>
+        </div>
+
+        <div className={s.playgroundGrid}>
+          <div className={s.playgroundInput}>
+            <h3>Customer comment</h3>
+            <label className={s.playgroundField}>
+              Post context
+              <select
+                value={sample?.id ?? ""}
+                disabled={feed.busy || !posts.length}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  show("");
+                }}
+              >
+                {!posts.length && (
+                  <option value="">No eligible post context</option>
+                )}
+                {posts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.channel.name} · {p.caption?.slice(0, 64)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <small>Try an example</small>
+            <div className={s.sampleComments}>
+              {[
+                ["Pricing", "How much does this cost?"],
+                ["Availability", "Is this still available?"],
+                ["Compliment", "I love this!"],
+                ["Complaint", "I am not happy with my order."],
+                ["Purchase", "I want to buy this. How do I order?"],
+              ].map(([name, example]) => (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={feed.busy}
+                  onClick={() => {
+                    write(example);
+                    show("");
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              aria-label="Test comment"
+              placeholder="Write a sample customer comment..."
+              maxLength={700}
+              value={text}
+              disabled={feed.busy}
+              onChange={(e) => {
+                write(e.target.value);
+                show("");
+              }}
+            />
+            <small className={s.playgroundCounter}>
+              {text.length}/700 characters
+            </small>
+
+            {!data.readOnly &&
+            sample &&
             sample.channel.ai &&
             sample.channel.available &&
             data.canReply ? (
               <button
-                disabled={feed.busy}
+                type="button"
+                className={s.primary}
+                disabled={feed.busy || !text.trim()}
                 onClick={async () => {
-                  const r = await feed.act("test", { postId: sample.id, text });
-                  show(r?.draft ?? "No verified answer. Review manually.");
+                  const currentScope = playgroundScope;
+                  show("");
+                  const response = await feed.act("test", {
+                    postId: sample.id,
+                    text,
+                  });
+                  if (!response) return;
+                  setResultScope(currentScope);
+                  show(response.draft ??
+                    "No verified answer. Review manually.");
                 }}
               >
-                Preview grounded answer · uses AI allowance
+                <Sparkles size={16} aria-hidden="true" />
+                {feed.busy ? "Please wait..." : "Generate AI preview"}
               </button>
             ) : (
-              <small>
-                AI drafts unavailable in preview or without platform approval.
+              <small className={s.playgroundUnavailable}>
+                {data.readOnly
+                  ? "AI generation is unavailable in read-only preview."
+                  : "AI generation requires an eligible post, platform approval and reply permission."}
               </small>
             )}
-            <p role="status">{result}</p>
-          </>
-        )}
-      </section>
-      <section>
-        <h3>Automation Activity</h3>
+            <small>Generating an AI preview uses your AI allowance.</small>
+          </div>
+
+          <div className={s.playgroundOutput}>
+            <h3>How Showwork would respond</h3>
+            {text.trim() ? (
+              <>
+                <div className={s.playgroundAnalysis}>
+                  <div>
+                    <small>Comment type</small>
+                    <strong>{analysis.kind.replace(/_/g, " ")}</strong>
+                  </div>
+                  <div>
+                    <small>Sentiment</small>
+                    <strong>{analysis.sentiment}</strong>
+                  </div>
+                  <div>
+                    <small>Buying signal</small>
+                    <strong>
+                      {analysis.intent === "PURCHASE_INTENT"
+                        ? "Detected"
+                        : "Not detected"}
+                    </strong>
+                  </div>
+                  <div>
+                    <small>Rule source</small>
+                    <strong>{preview.source}</strong>
+                  </div>
+                </div>
+
+                <div className={s.playgroundDecision}>
+                  <small>Estimated automation action</small>
+                  <strong>
+                    {!sample
+                      ? "No post context"
+                      : !preview.active
+                        ? "Manual or outside active scope"
+                        : proposed}
+                  </strong>
+                  <small>
+                    Based on your current settings. Live replies
+                    remain subject to verification, permissions,
+                    usage limits and safety checks.
+                  </small>
+                </div>
+
+                <div className={s.playgroundResponse} role="status">
+                  <small>AI response preview</small>
+                  {result && resultScope === playgroundScope ? (
+                    <p>{result}</p>
+                  ) : (
+                    <p>
+                      Generate a preview to see a verified draft,
+                      when AI generation is available.
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className={s.playgroundEmpty}>
+                <Sparkles size={28} aria-hidden="true" />
+                <strong>Try a customer comment</strong>
+                <p>
+                  Comment classification and the estimated
+                  automation action will appear here.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <small className={s.playgroundSafety}>
+          Simulation only. No public reply will be sent.
+          AI drafts do not guarantee live delivery.
+        </small>
+        </div>
+      </details>
+      <details className={s.automationFold}>
+        <summary>
+          <span>
+            <strong>Activity history</strong>
+            <small>Review automation attempts and confirmed replies.</small>
+          </span>
+          <ChevronDown size={18} />
+        </summary>
+        <div className={s.automationFoldBody}>
+
         <p>
           Latest 200 events. An attempt records a draft. Sent means the platform
           confirmed delivery.
@@ -491,7 +712,7 @@ export default function CommentAutomation({
             )}
           </select>
         </div>
-        {!log.length && <p>No matching activity recorded.</p>}
+        {!log.length && <p>No automation activity matches this selection.</p>}
         {log.map((a) => (
           <p key={a.id}>
             {when(a.createdAt)} ·{" "}
@@ -512,7 +733,8 @@ export default function CommentAutomation({
             )}
           </p>
         ))}
-      </section>
+        </div>
+      </details>
     </div>
   );
 }

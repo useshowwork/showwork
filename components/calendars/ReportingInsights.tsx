@@ -12,6 +12,18 @@ export default function ReportingInsights({ insights, total, analyzing, loading,
 }) {
   const insight = insights.find(item => item.strategy);
   const strategy = insight?.strategy;
+  const generatedDate = insight?.generatedAt
+    ? new Date(insight.generatedAt)
+    : null;
+  const generatedLabel = generatedDate && Number.isFinite(generatedDate.getTime())
+    ? generatedDate.toLocaleString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      })
+    : "Not available";
   const summary = strategy ? strategySummary(strategy) : null;
   const sources = insight?.researchSources?.filter(source => /^https?:\/\//i.test(source.url)) ?? [];
   const signalText = (text: string) => {
@@ -24,7 +36,7 @@ export default function ReportingInsights({ insights, total, analyzing, loading,
     </details>;
   };
   return <section id="ai-insights" className={`${styles.insightSection} ${styles.strategySection}`} aria-busy={analyzing}>
-    <div className={styles.insightHeader}><div><p className={styles.kicker}><Sparkles size={14} aria-hidden="true"/> Content intelligence</p><h4>Your next content move</h4><p>Understand the signals. Give your next calendar a clear purpose.</p></div></div>
+    <div className={styles.insightHeader}><div><p className={styles.kicker}><Sparkles size={14} aria-hidden="true"/> Content intelligence</p><h4>Performance intelligence</h4><p>Understand your results and turn available evidence into your next content strategy.</p></div></div>
     {!client && !access && <WorkspaceFeatureNotice compact feature="performanceRecommendations"/>}
     {!client && access && <div className={styles.strategyGoal}>
       <label htmlFor={`strategy-goal-${insight?.id || 'new'}`}>What’s your goal? <span>Optional</span></label>
@@ -33,25 +45,53 @@ export default function ReportingInsights({ insights, total, analyzing, loading,
     </div>}
     {analyzing && <p role="status" className={styles.infoNotice}>Reviewing your results and business context…</p>}
     {strategy && insight && summary ? <article className={styles.strategyCard} aria-label="Content strategy">
-      <div className={styles.strategySignals}>
-        <section className={styles.strategySignal}><div className={styles.strategySignalHeading}><span className={styles.strategySignalIcon} data-tone="positive"><TrendingUp size={16} aria-hidden="true"/></span><h5>What’s working</h5></div><div className={styles.strategySignalBody}>{signalText(summary.working)}</div></section>
-        <section className={styles.strategySignal}><div className={styles.strategySignalHeading}><span className={styles.strategySignalIcon} data-tone="attention"><Target size={16} aria-hidden="true"/></span><h5>What needs attention</h5></div><div className={styles.strategySignalBody}>{signalText(strategy.diagnosis)}</div></section>
+      <div className={styles.intelligenceMeta}>
+      <div>
+        <span>Analysis generated</span>
+        <strong>{generatedLabel}</strong>
+      </div>
+      <div>
+        <span>AI-assessed confidence</span>
+        <strong>{strategy.confidence.charAt(0) + strategy.confidence.slice(1).toLowerCase()}</strong>
+      </div>
+      <div>
+        <span>Supporting observations</span>
+        <strong>{strategy.evidence.length}</strong>
+      </div>
+    </div>
+    <div className={styles.intelligenceObjective}>
+      <span>Strategy objective</span>
+      <p>{strategy.objective}</p>
+    </div>
+    <p className={styles.interpretationNote}>
+      AI interpretation of available reporting data.
+      Observed patterns do not necessarily establish causation.
+      Confidence is an AI assessment, not a statistical probability.
+    </p>
+    <div className={styles.strategySignals}>
+        <section className={styles.strategySignal}><div className={styles.strategySignalHeading}><span className={styles.strategySignalIcon} data-tone="positive"><TrendingUp size={16} aria-hidden="true"/></span><h5>Positive performance signals</h5></div><div className={styles.strategySignalBody}>{signalText(summary.working)}</div></section>
+        <section className={styles.strategySignal}><div className={styles.strategySignalHeading}><span className={styles.strategySignalIcon} data-tone="attention"><Target size={16} aria-hidden="true"/></span><h5>Areas for improvement</h5></div><div className={styles.strategySignalBody}>{signalText(strategy.diagnosis)}</div></section>
       </div>
       {access ? <section className={styles.strategyDirection}>
         <div className={styles.strategyDirectionLabel}><span><Sparkles size={14} aria-hidden="true"/> The recommended move</span><span className={styles.strategyDirectionLine}/></div>
         <h5>{strategy.title}</h5>
         <p className={styles.strategyRecommendation}>{strategy.direction}</p>
-        <div className={styles.strategyReason}><span>Why this matters</span><p>{strategy.rationale}</p></div>
+        <div className={styles.strategyReason}><span>Why this direction is recommended</span><p>{strategy.rationale}</p></div>
         {!client && <div className={styles.strategyFooter}>
-          <div><strong>Build your next calendar around this direction</strong><p>You choose the platforms, dates and frequency.</p></div>
-          <button type="button" className={styles.strategyApply} disabled={!canApply} onClick={() => onApply(insight.title, insight.description, insight.recommendation)}>Generate next calendar <ArrowRight size={17} aria-hidden="true"/></button>
+          <div><strong>Turn this strategy into a content plan</strong>
+      <p>Review the recommendation, choose your publishing schedule and generate drafts for approval.</p></div>
+          <button type="button" className={styles.strategyApply} disabled={!canApply} onClick={() => onApply(insight.title, insight.description, insight.recommendation)}>Use in calendar <ArrowRight size={17} aria-hidden="true"/></button>
           {goalChanged && <p className={styles.strategyChanged} role="status">Your goal changed. Refresh the strategy above before using it.</p>}
         </div>}
       </section> : <WorkspaceFeatureNotice compact feature="performanceRecommendations"/>}
-      <details className={styles.strategyEvidence}>
-        <summary><span className={styles.strategyEvidenceIcon}><ScanSearch size={20} aria-hidden="true"/></span><span><strong>See what shaped this strategy</strong><span>{strategy.evidence.length} supporting {strategy.evidence.length === 1 ? 'observation' : 'observations'}{sources.length ? ' · Research sources included' : ''}</span></span><ChevronDown size={18} aria-hidden="true"/></summary>
+      <div className={styles.intelligenceLimitation}>
+      <strong>Data limitations</strong>
+      <p>{summary.limitation}</p>
+    </div>
+    <details className={styles.strategyEvidence}>
+        <summary><span className={styles.strategyEvidenceIcon}><ScanSearch size={20} aria-hidden="true"/></span><span><strong>Explore the supporting evidence</strong><span>{strategy.evidence.length} supporting {strategy.evidence.length === 1 ? 'observation' : 'observations'}{sources.length ? ' · Research sources included' : ''}</span></span><ChevronDown size={18} aria-hidden="true"/></summary>
         <div className={styles.strategyEvidenceBody}><ol>{strategy.evidence.map((item, i) => <li key={`${item.sourceId}-${i}`}><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><p>{item.observation}</p></li>)}</ol>
-          <div className={styles.strategyLimitation}><strong>What the data can’t tell us</strong><p>{summary.limitation}</p></div>
+
           {sources.length > 0 && <div className={styles.strategySources}><strong>Research sources</strong><ul>{sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}<ArrowUpRight size={13} aria-hidden="true"/><span className="sr-only"> (opens in a new tab)</span></a></li>)}</ul></div>}
         </div>
       </details>

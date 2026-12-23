@@ -4,7 +4,7 @@
 .heading h3 { margin: 7px 0 0; color: #173457; font-size: 25px; letter-spacing: -.035em; font-weight: 600; }
 .heading p { margin: 0; color: #7a8ca5; font-size: 11px; line-height: 1.7; text-align: right; }
 .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
-.card { min-width: 0; padding: 25px; border: 1px solid #dce7f7; border-radius: 23px; background: radial-gradient(ellipse at 100% 0,#eaf2ff,transparent 65%),#fff; box-shadow: 0 8px 28px #214b8110; }
+.card { min-width: 0; padding: 25px; border: 1px solid #dce7f7; border-radius: 12px; background: #fff; box-shadow: none; }
 .card header { display: flex; align-items: center; gap: 11px; }
 .icon { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; color: #1768e8; background: #e9f1ff; border: 1px solid #d9e7ff; border-radius: 13px; }
 .card header span { color: #7d92b0; font-size: 10px; }
@@ -38,4 +38,82 @@
   .attachments { flex-wrap: wrap; }
   .attachments > div { flex: 1 1 130px; }
   .card { overflow-wrap: anywhere; }
+}
+
+/* Workflow intelligence */
+
+.workflowMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.workflowMetric {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+}
+
+.workflowMetric > span {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.workflowMetric > strong {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+
+.workflowMetric > small {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #64748b;
+}
+
+.workflowContext {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid #e5e9f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.workflowContext strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.workflowContext p {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+@media (max-width: 1100px) {
+  .workflowMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .workflowMetrics {
+    gap: 10px;
+  }
+
+  .workflowMetric {
+    padding: 14px;
+  }
 }

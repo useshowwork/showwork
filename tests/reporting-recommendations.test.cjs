@@ -76,6 +76,7 @@ function browser(blocked = false) {
   global.requestAnimationFrame = fn => fn();
   global.document = { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
   global.window = Object.assign(events, {
+    confirm: () => true,
     sessionStorage: { getItem: key => { if (blocked) throw Error('blocked'); return storage.get(key) ?? null; }, setItem: (key, value) => { if (blocked) throw Error('blocked'); storage.set(key, value); }, removeItem: key => { if (blocked) throw Error('blocked'); storage.delete(key); } },
     setInterval: fn => { timers.push(fn); return timers.length; }, clearInterval: () => {},
     setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout: () => {},
@@ -141,7 +142,7 @@ test('one monthly strategy hands off all evidence and suggested settings without
  global.fetch=async()=>response(report([insight('plan','RECOMMENDATION','A specific monthly experiment')]));
  const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();
  assert.equal(button(render(),'Apply all recommendations'),undefined);
- button(render(),'Generate next calendar').props.onClick();
+ button(render(),'Use in calendar').props.onClick();
  const brief=handoff.consumeReportingRecommendation('a');assert.match(brief,/A specific monthly experiment/);assert.match(brief,/Promotion status is unknown/);assert.doesNotMatch(brief,/WEEKLY PLAN|CHANNEL EXECUTION/);
  assert.equal(handoff.consumeStrategySettings,undefined);
  h.unmount();}finally{b.restore();}
@@ -156,14 +157,14 @@ test('filter changes hide stale actions immediately and late requests cannot rep
     render(); h.flush();
     requests[0].resolve(response(report([insight('old', 'TREND', 'Old experiment')]))); await tick();
     find(render(), node=>node.type==='input' && node.props.value==='FACEBOOK')[0].props.onChange();
-    assert.equal(button(render(), 'Generate next calendar'), undefined);
+    assert.equal(button(render(), 'Use in calendar'), undefined);
     render(); h.flush();
     assert.equal(requests.length,2,'channel selection immediately fetches the report');
     find(render(), node=>node.type==='input' && node.props.value==='LINKEDIN')[0].props.onChange();
     render(); h.flush();
     requests[2].resolve(response(report([insight('current', 'TREND', 'Current experiment')]))); await tick();
     requests[1].resolve(response(report([insight('late', 'TREND', 'Late old experiment')]))); await tick();
-    button(render(), 'Generate next calendar').props.onClick();
+    button(render(), 'Use in calendar').props.onClick();
     assert.match(handoff.consumeReportingRecommendation('a'), /Current experiment/);
     assert.match(requests[2].url, /platform=FACEBOOK%2CLINKEDIN/);
     h.unmount();
@@ -179,7 +180,7 @@ test('analysis completion and delayed sync refresh the latest selected filters',
     const analyzing = button(render(), 'Refresh strategy').props.onClick();
     find(render(), node=>node.type==='input' && node.props.value==='FACEBOOK')[0].props.onChange();
     render(); h.flush(); await tick();
-    assert.equal(button(render(), 'Generate next calendar').props.disabled, true);
+    assert.equal(button(render(), 'Use in calendar').props.disabled, true);
     analysis.resolve(response({ generated: 1 })); await analyzing; await tick();
     assert.match(urls.at(-1), /platform=FACEBOOK/);
     assert.equal(button(render(), 'Update now').props.disabled, false);
@@ -209,7 +210,7 @@ test('strategy handoff preserves the user’s chosen dates, frequency and platfo
 });
 test('locked strategies cannot be applied', async () => {
  const b=browser();try{const h=hooks(),handoff=load('lib/reporting/recommendationHandoff.ts'),Panel=panel(h,handoff);
- global.fetch=async()=>response(report([insight('locked','RECOMMENDATION','Experiment')]));const render=()=>h.render(Panel,{...panelProps,recommendationsAccess:false});render();h.flush();await tick();assert.equal(button(render(),'Generate next calendar'),undefined);assert.equal(handoff.consumeReportingRecommendation('a'),null);h.unmount();}finally{b.restore();}
+ global.fetch=async()=>response(report([insight('locked','RECOMMENDATION','Experiment')]));const render=()=>h.render(Panel,{...panelProps,recommendationsAccess:false});render();h.flush();await tick();assert.equal(button(render(),'Use in calendar'),undefined);assert.equal(handoff.consumeReportingRecommendation('a'),null);h.unmount();}finally{b.restore();}
 });
 test('channel dropdown supports one, two and three selections, removal and all-channel reset', async () => {
   const b=browser();
@@ -234,10 +235,10 @@ test('a channel-change event removes cached analytics before reloading current c
  try {
   const h=hooks(),Panel=panel(h,load('lib/reporting/recommendationHandoff.ts'));
   let request=0;const next=deferred();global.fetch=async()=>++request===1?response(report([insight('old','TREND','Old experiment')])):next.promise;
-  const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();assert.ok(button(render(),'Generate next calendar'));
+  const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();assert.ok(button(render(),'Use in calendar'));
   window.dispatchEvent(new CustomEvent('showwork-reporting-channels-changed',{detail:{calendarId:'different'}}));assert.equal(request,1);
-  window.dispatchEvent(new CustomEvent('showwork-reporting-channels-changed',{detail:{calendarId:'a'}}));assert.equal(button(render(),'Generate next calendar'),undefined);
-  next.resolve(response(report([])));await tick();assert.equal(button(render(),'Generate next calendar'),undefined);h.unmount();
+  window.dispatchEvent(new CustomEvent('showwork-reporting-channels-changed',{detail:{calendarId:'a'}}));assert.equal(button(render(),'Use in calendar'),undefined);
+  next.resolve(response(report([])));await tick();assert.equal(button(render(),'Use in calendar'),undefined);h.unmount();
  }finally{b.restore();}
 });
 
@@ -246,11 +247,11 @@ test('editing the only goal field refreshes the strategy without asking for ad c
  const h=hooks(),handoff=load('lib/reporting/recommendationHandoff.ts'),Panel=panel(h,handoff);let request;
  global.fetch=async(url,options)=>{if(url.endsWith('/analyze')){request=JSON.parse(options.body);return response({generated:1});}return response({...report([insight('ready','RECOMMENDATION','Specific plan')]),connections:[{id:'current',status:'CONNECTED',platform:'INSTAGRAM',lastSyncAt:'2026-11-13',accountMetricSnapshots:[]}]});};
  const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();
- assert.equal(button(render(),'Generate next calendar').props.disabled,false);
+ assert.equal(button(render(),'Use in calendar').props.disabled,false);
  const goal=find(render(),n=>n.type==='input' && n.props.placeholder==='For example: attract more qualified enquiries')[0];goal.props.onChange({target:{value:'Attract qualified wedding enquiries'}});assert.equal(find(render(),n=>n.type==='textarea').length,0);
- assert.equal(button(render(),'Generate next calendar').props.disabled,true);
+ assert.equal(button(render(),'Use in calendar').props.disabled,true);
  await button(render(),'Refresh strategy').props.onClick();await tick();
- assert.equal(request.objective,'Attract qualified wedding enquiries');assert.equal(request.promotion,undefined);assert.equal(request.context,undefined);assert.equal(button(render(),'Generate next calendar').props.disabled,false);
+ assert.equal(request.objective,'Attract qualified wedding enquiries');assert.equal(request.promotion,undefined);assert.equal(request.context,undefined);assert.equal(button(render(),'Use in calendar').props.disabled,false);
  h.unmount();}finally{b.restore();}
 });
 
@@ -262,8 +263,8 @@ test('background refresh keeps recommendation actions usable with the current sc
   const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();
   window.dispatchEvent(new Event('focus'));assert.equal(count,2);
   assert.equal(button(render(),'Refresh strategy').props.disabled,false);
-  assert.equal(button(render(),'Generate next calendar').props.disabled,false);
-  button(render(),'Generate next calendar').props.onClick();assert.match(handoff.consumeReportingRecommendation('a'),/Current direction/);
+  assert.equal(button(render(),'Use in calendar').props.disabled,false);
+  button(render(),'Use in calendar').props.onClick();assert.match(handoff.consumeReportingRecommendation('a'),/Current direction/);
   refresh.resolve(response(data));await tick();h.unmount();
  }finally{b.restore();}
 });
@@ -274,8 +275,8 @@ test('overview invitation opens recommendations at the top and focuses the revea
   global.document.getElementById=id=>({scrollIntoView:options=>calls.push({id,scroll:options}),focus:options=>calls.push({id,focus:options})});
   global.fetch=async()=>response(report([insight('saved','RECOMMENDATION','Direction')]));
   const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();
-  const headline=find(render(),n=>n.type==='h2'&&text(n).includes('Before your next post'));assert.equal(headline.length,1);
-  button(render(),'See my recommendation').props.onClick();const tree=render();h.flush();
+  const headline=find(render(),n=>n.type==='h3'&&text(n).includes('AI insight'));assert.equal(headline.length,1);
+  button(render(),'View AI insights').props.onClick();const tree=render();h.flush();
   const panelNode=find(tree,n=>n.props.id==='analytics-panel-ai-insights')[0];assert.equal(panelNode.props.hidden,false);
   assert.deepEqual(calls,[{id:'analytics-panel-ai-insights',scroll:{block:'start',behavior:'instant'}},{id:'analytics-panel-ai-insights',focus:{preventScroll:true}}]);h.unmount();
  }finally{b.restore();}
@@ -287,7 +288,7 @@ test('overview invitation never renders a stored internal calendar-generation br
   const stored={id:'legacy',type:'RECOMMENDATION',platform:null,title:'Show one client workflow',description:'Diagnosis',recommendation:'MONTHLY CONTENT STRATEGY V1\nMONTHLY OBJECTIVE: internal planning details\n'+'INTERNAL BRIEF MUST NOT APPEAR '.repeat(500),generatedAt:new Date().toISOString()};
   global.fetch=async()=>response(report([stored]));const render=()=>h.render(Panel,panelProps);render();h.flush();await tick();
   const card=find(render(),n=>n.type==='section'&&n.props['aria-labelledby']==='next-move-title')[0];
-  assert.ok(card);const copy=text(card);assert.match(copy,/Before your next post/);assert.match(copy,/Show one client workflow/);assert.match(copy,/See my recommendation/);
+  assert.ok(card);const copy=text(card);assert.match(copy,/AI insight/);assert.match(copy,/Show one client workflow/);assert.match(copy,/View AI insights/);
   assert.doesNotMatch(copy,/MONTHLY CONTENT STRATEGY|MONTHLY OBJECTIVE|INTERNAL BRIEF/);assert.ok(copy.length<400);h.unmount();
  }finally{b.restore();}
 });

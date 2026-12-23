@@ -5,3 +5,68 @@
 .historyNote{margin:12px 0 0;padding:11px 13px;border:1px solid #e3eaf4;border-radius:10px;background:#f7faff;color:#637c9c;font-size:11px;line-height:1.7}
 
 .section header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.section header>button{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;border:1px solid #cadcf5;border-radius:9px;background:#f4f8ff;color:#1768e8;font-size:12px;font-weight:600;cursor:pointer}.section header>button:focus-visible{outline:3px solid #75adff;outline-offset:3px}
+
+/* Conversion intelligence */
+
+.grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.acquisitionTrend {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.acquisitionTrend[data-positive="true"] {
+  color: #15803d;
+}
+
+.acquisitionTrend[data-negative="true"] {
+  color: #b91c1c;
+}
+
+.acquisitionTrend small {
+  font-size: 10px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.conversionContext {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid #e5e9f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.conversionContext strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.conversionContext p {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

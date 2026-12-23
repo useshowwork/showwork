@@ -12,7 +12,7 @@ test('lead analytics prominently show totals, hot opportunities and converted cu
  assert.doesNotMatch(html,/Private contact/);
 });
 test('real zero lead counts remain visible as zero',()=>{
- const html=render({total:0,acquired:{value:0},hotCount:0,customers:0});assert.equal((html.match(/<strong>0<\/strong>/g)||[]).length,3);assert.doesNotMatch(html,/NaN|undefined/);
+ const html=render({total:0,acquired:{value:0},hotCount:0,customers:0});assert.equal((html.match(/<strong>0<\/strong>/g)||[]).length,4);assert.doesNotMatch(html,/NaN|undefined/);
 });
 
 test('untracked historical hot and conversion counts show an explanation instead of false zeroes',()=>{

@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import {
+  Sparkles, MessageCircle, Reply, Clock,
+  ShoppingBag, ChevronDown, ListChecks
+} from "lucide-react";
 import { useFeed, Notice, label } from "./commentData";
 import { counts, responseStats, trends } from "@/lib/socialComments/metrics";
 import s from "./Comments.module.css";
@@ -8,7 +11,7 @@ import s from "./Comments.module.css";
 function chart(
   title: string,
   list: [string, number][],
-  empty = "No observations in this selection",
+  empty = "No data available for this selection",
 ) {
   const max = Math.max(1, ...list.map((x) => x[1]));
   return (
@@ -57,7 +60,7 @@ export default function ReportingComments({
   });
   const feed = useFeed(calendarId, query.toString()),
     { data, act, busy } = feed;
-  const [advice, set] = useState<{ text: string; sample: number }>();
+  const [advice, set] = useState<{ text: string; sample: number; scope: string }>();
   const rows = data?.posts.flatMap((p) => p.comments) ?? [];
   const stats = responseStats(rows);
   const bars = trends(rows, from, to);
@@ -81,10 +84,13 @@ export default function ReportingComments({
   );
   const hasData = !!data?.channels.length;
   return (
-    <div className={s.root}>
+    <div className={`${s.root} ${s.audienceInsights}`}>
       <header className={s.top}>
         <div>
-          <h2>Audience feedback</h2>
+          <h2>Audience insights</h2>
+          <p className={s.insightSubtitle}>
+            Understand your customers and improve your responses.
+          </p>
           <small>
             Top-level comments synced for the selected period · UTC
             {rows.some((r) => r.estimatedFields) &&
@@ -95,58 +101,110 @@ export default function ReportingComments({
       <Notice feed={feed} />
       {hasData && (
         <>
-          <div className={s.kpis}>
+          <div className={s.insightMetrics}>
             {[
-              ["Synced comments", stats.total],
-              [
-                "Automated replies",
-                data.readOnly ? "—" : rows.filter((r) => r.automatic).length,
-              ],
-              [
-                "Team replies",
-                data.readOnly ? "—" : rows.filter((r) => r.replyBy).length,
-              ],
-              [
-                "Needs review",
-                data.readOnly
-                  ? "—"
-                  : rows.filter((r) => r.requiresReview).length,
-              ],
-              [
-                "Linked leads",
-                rows.some((r) => r.converted != null)
-                  ? rows.filter((r) => r.converted).length
-                  : "—",
-              ],
-              ["Unanswered", stats.open],
-              [
-                "Response rate",
-                stats.rate == null ? "—" : stats.rate.toFixed(1) + "%",
-              ],
-              ["Avg. first response", duration(stats.mean)],
-              ["Purchase intent", classified.length ? purchase.length : "—"],
-            ].map(([name, value]) => (
-              <div key={name}>
+              {
+                name: "Total comments",
+                value: stats.total,
+                Icon: MessageCircle,
+                note: "Synced top-level comments",
+              },
+              {
+                name: "Response rate",
+                value: stats.rate == null
+                  ? "—" : stats.rate.toFixed(1) + "%",
+                Icon: Reply,
+                note: "Confirmed responses",
+              },
+              {
+                name: "Average response time",
+                value: duration(stats.mean),
+                Icon: Clock,
+                note: stats.timed + " timed responses",
+              },
+              {
+                name: "Purchase intent",
+                value: classified.length ? purchase.length : "—",
+                Icon: ShoppingBag,
+                note: "Potential sales opportunities",
+              },
+            ].map(({ name, value, Icon, note }) => (
+              <div key={name} className={s.insightMetric}>
+                <span className={s.insightIcon}>
+                  <Icon size={20} aria-hidden="true" />
+                </span>
                 <small>{name}</small>
                 <strong>{value}</strong>
+                <small>{note}</small>
               </div>
             ))}
           </div>
-          <small>
-            {stats.answered} confirmed replies · {stats.timed} timed ·{" "}
-            {stats.unknown} unconfirmed · {classified.length} classified.
-            Resolved without a reply does not count as answered. A dash means
-            unavailable.
-          </small>
+
+          {rows.length > 0 && (
+            <section className={s.attentionCard}>
+              <ListChecks size={22} aria-hidden="true" />
+              <div>
+                <h3>Needs your attention</h3>
+                {stats.open > 0 ? (
+                  <p>{stats.open} unanswered comments to review.</p>
+                ) : (
+                  <p>No comments marked unanswered in this selection.</p>
+                )}
+                {purchase.some(r => r.status === "Unanswered") && (
+                  <small>
+                    {purchase.filter(r => r.status === "Unanswered").length}
+                    {" "}unanswered purchase signals. Prioritise these.
+                  </small>
+                )}
+                {stats.unknown > 0 && (
+                  <small>
+                    {stats.unknown} comments have unconfirmed response status.
+                  </small>
+                )}
+              </div>
+            </section>
+          )}
+
+          <details className={s.insightDetails}>
+            <summary>
+              <span>Detailed response statistics</span>
+              <ChevronDown size={16} />
+            </summary>
+            <div className={s.insightSecondaryMetrics}>
+              {[
+                ["Automated replies", data.readOnly ? "—" :
+                  rows.filter(r => r.automatic).length],
+                ["Team replies", data.readOnly ? "—" :
+                  rows.filter(r => r.replyBy).length],
+                ["Needs review", data.readOnly ? "—" :
+                  rows.filter(r => r.requiresReview).length],
+                ["Linked leads", rows.some(r => r.converted != null)
+                  ? rows.filter(r => r.converted).length : "—"],
+                ["Unanswered", stats.open],
+              ].map(([name, value]) => (
+                <div key={name}>
+                  <small>{name}</small>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+            <small>
+              {stats.answered} confirmed replies · {stats.timed} timed ·
+              {" "}{stats.unknown} unconfirmed ·
+              {" "}{classified.length} classified.
+              Resolved without a reply does not count as answered.
+              A dash means unavailable.
+            </small>
+          </details>
           {!rows.length ? (
             <p className={s.empty}>
               No synced comments in this period. Check the date range and
               account permissions.
             </p>
           ) : (
-            <div className={s.charts}>
+            <div className={`${s.charts} ${s.insightCharts}`}>
               <section>
-                <h3>Conversation volume</h3>
+                <h3>Conversation activity</h3>
                 <small>
                   {from} – {to} ·{" "}
                   {bars.length > 1
@@ -165,7 +223,7 @@ export default function ReportingComments({
                       tabIndex={0}
                       aria-label={b.day + " · " + b.value + " synced"}
                       style={{
-                        height: Math.max(1, (100 * b.value) / max) + "%",
+                        height: (100 * b.value) / max + "%",
                       }}
                     />
                   ))}
@@ -176,7 +234,7 @@ export default function ReportingComments({
                 </small>
               </section>
               {chart(
-                "Sentiment · " +
+                "Audience sentiment · " +
                   rows.filter((r) => r.sentiment).length +
                   " assessed",
                 sentiments,
@@ -213,7 +271,12 @@ export default function ReportingComments({
                     p.comments.length,
                   ]),
               )}
-              {(["PURCHASE_INTENT", "ENQUIRY", "COMPLAINT"] as const).map(
+              <details className={s.insightDetails}>
+                <summary>
+                  <span>Detailed post intelligence</span>
+                  <ChevronDown size={16} />
+                </summary>
+                {(["PURCHASE_INTENT", "ENQUIRY", "COMPLAINT"] as const).map(
                 (k) => (
                   <div key={k}>
                     {chart(
@@ -233,12 +296,13 @@ export default function ReportingComments({
                   </div>
                 ),
               )}
+              </details>
               <section>
                 <h3>Team responses</h3>
                 <small>
                   Replies sent through Showwork · count and average reply time
                 </small>
-                {!people.length && <p>No attributed replies available.</p>}
+                {!people.length && <p>No attributed team replies recorded.</p>}
                 {people.map(([id, count]) => (
                   <div className={s.bar} key={id}>
                     <span>
@@ -263,7 +327,7 @@ export default function ReportingComments({
                 ))}
               </section>
               <section>
-                <h3>Recommended actions</h3>
+                <h3>Recommended next steps</h3>
                 {purchase.some((r) => r.status === "Unanswered") ? (
                   <p>
                     {purchase.filter((r) => r.status === "Unanswered").length}{" "}
@@ -298,13 +362,14 @@ export default function ReportingComments({
                           set({
                             text: result.recommendation,
                             sample: result.sample!,
+                            scope: JSON.stringify([calendarId, query.toString()]),
                           });
                       }}
                     >
                       <Sparkles size={15} />
                       Generate AI recommendations
                     </button>
-                    {advice && (
+                    {advice && advice.scope === JSON.stringify([calendarId, query.toString()]) && (
                       <>
                         <p>{advice.text}</p>
                         <small>

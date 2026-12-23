@@ -12,7 +12,6 @@ import {
   Zap,
   ArrowDownWideNarrow,
   CalendarDays,
-  PanelRight,
   Search,
   RefreshCw,
   Send,
@@ -86,7 +85,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
     all = view !== "By post",
     [postId, selectPost] = useState(""),
     [selected, select] = useState(""),
-    [collapsed, collapse] = useState(false),
+    [collapsed, collapse] = useState(true),
     [filters, expand] = useState(false),
     [priority, sort] = useState(true),
     [mobile, page] = useState("posts");
@@ -301,7 +300,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
   const pick = (id: string) => {
     select(id);
     collapse(false);
-    page("context");
+    page("feed");
     requestAnimationFrame(() => {
       const details =
         desk.current?.querySelector<HTMLDetailsElement>("[data-details]");
@@ -389,7 +388,6 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
   }, [data]);
 
   const [left, setLeft] = useState(28),
-    [right, setRight] = useState(26),
     [hidden, hide] = useState(false);
   const desk = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -434,7 +432,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
               setView(name);
               select("");
               page("posts");
-              collapse(false);
+              collapse(true);
             }}
           >
             {name}
@@ -745,7 +743,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
                 setView(name);
                 select("");
                 page("posts");
-                collapse(false);
+                collapse(true);
               }}
             >
               {name === "All comments" ? "All" : name}
@@ -762,7 +760,6 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
           style={
             {
               "--left": left + "%",
-              "--right": right + "%",
             } as React.CSSProperties
           }
           data-mobile={mobile}
@@ -801,7 +798,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
               <>
                 {!rows.length && (
                   <p className={s.empty}>
-                    No matching comments. Try By post or change filters.
+                    No comments match your search or filters.
                   </p>
                 )}
                 {rows.map(({ p, r }) => (
@@ -811,21 +808,28 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
                     aria-current={entry?.id === r.id}
                     onClick={() => {
                       select(r.id);
+                      collapse(true);
                       page("feed");
                     }}
                   >
-                    <span className={s.face}>
+                    <span className={s.conversationAvatar}>
                       <Photo src={r.avatar} name={r.author || "?"} />
-                      <i title={label(p.channel.platform)}>
-                        <PlatformBrandIcon
-                          platform={p.channel.platform}
-                          size={17}
-                        />
-                      </i>
                     </span>
-                    <span>
-                      <strong>{r.author || "Customer"}</strong>
-                      <span>{r.text}</span>
+                    <span className={s.conversationPreview}>
+                      <span className={s.conversationName}>
+                        <strong>{r.author || "Customer"}</strong>
+                        <span title={label(p.channel.platform)}>
+                          <PlatformBrandIcon
+                            platform={p.channel.platform}
+                            size={15}
+                          />
+                        </span>
+                      </span>
+                      <span className={s.conversationExcerpt}>{r.text}</span>
+                      <span className={s.conversationStatus}
+                        data-status={r.status}>
+                        {r.status}
+                      </span>
                     </span>
                     <small>
                       {new Date(r.at).toLocaleDateString(undefined, {
@@ -843,7 +847,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
               <>
                 {!visible.length && (
                   <p className={s.empty}>
-                    No matching posts. Adjust filters or sync comments.
+                    No posts match this selection.
                   </p>
                 )}
                 {visible.map(({ p, comments }) => {
@@ -874,15 +878,15 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
                       >
                         <span className={s.face}>
                           <Photo src={p.thumbnail} />
-                          <i>
-                            <PlatformBrandIcon
-                              platform={p.channel.platform}
-                              size={16}
-                            />
-                          </i>
                         </span>
                         <span>
-                          <strong>{p.caption || "Media post"}</strong>
+                          <span className={s.postCaptionLine}>
+                            <PlatformBrandIcon
+                              platform={p.channel.platform}
+                              size={15}
+                            />
+                            <strong>{p.caption || "Media post"}</strong>
+                          </span>
                           <small>
                             {when(p.date)}{" "}
                             {open > 0 && <b> · {open} unanswered</b>}
@@ -962,9 +966,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
             )}{" "}
           </aside>
           {!hidden && <Divider side="left" value={left} resize={setLeft} />}
-          {post && !collapsed && (
-            <Divider side="right" value={right} resize={setRight} />
-          )}{" "}
+{" "}
           <main className={s.feed} key={all ? entry?.id : post?.id}>
             <div className={s.bar}>
               <button
@@ -983,367 +985,59 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
               >
                 <ChevronLeft size={16} />
               </button>
-              {all ? "Conversation" : "Comments · " + rows.length}
-              {post && (
-                <button
-                  title="Toggle post context"
-                  aria-label="Toggle post context"
-                  onClick={() => {
-                    if (window.matchMedia("(max-width: 1100px)").matches) {
-                      collapse(false);
-                      page("context");
-                    } else collapse(!collapsed);
-                  }}
-                >
-                  <PanelRight size={17} />
-                </button>
+              {all && entry && post ? (
+                <div className={s.conversationHeader}>
+                  <Photo src={entry.avatar} name={entry.author || "?"} />
+                  <div className={s.conversationHeaderIdentity}>
+                    <strong>{entry.author || "Customer"}</strong>
+                    <span>
+                      <PlatformBrandIcon
+                        platform={post.channel.platform}
+                        size={14}
+                      />
+                      {label(post.channel.platform)} · Public comment
+                    </span>
+                  </div>
+                  <span className={s.headerStatus}
+                    data-status={entry.status}>
+                    {entry.status}
+                  </span>
+                </div>
+              ) : (
+                "Comments · " + rows.length
               )}
+
             </div>
-            {!rows.length && (
-              <p className={s.empty}>
-                <MessageCircle />
-                {data.posts.some((p) => p.comments.length)
-                  ? "No comments match this view."
-                  : "No comments found on the posts checked."}
-                {all && (
+
+            {post && (
+              <div className={s.postContextHeader}>
+                <div className={s.compactPost}>
+                  <Photo src={post.thumbnail} />
+                  <div className={s.compactPostCopy}>
+                    <div className={s.postIdentity}>
+                      <PlatformBrandIcon
+                        platform={post.channel.platform}
+                        size={15}
+                      />
+                      <strong>{post.channel.name}</strong>
+                      <small>{when(post.date)}</small>
+                    </div>
+                    <p>{post.caption || "Media post"}</p>
+                    <small>{post.comments.length} synced comments</small>
+                  </div>
                   <button
-                    onClick={() => {
-                      setView("By post");
-                      page("posts");
-                    }}
+                    className={s.contextTrigger}
+                    aria-label="More post and comment details"
+                    aria-expanded={!collapsed}
+                    title="More details"
+                    onClick={() => collapse(!collapsed)}
                   >
-                    Browse posts
+                    <Ellipsis size={21} />
                   </button>
-                )}
-              </p>
-            )}
-            {(all ? (active ? [active] : []) : rows).map(({ r, p }) => {
-              const action = (
-                name: string,
-                opts: Record<string, unknown> = {},
-              ) => act(name, { commentId: r.id, ...opts });
-              const delivery = deliveryStatus(r, feed.pending === r.id);
-              const copy = drafts[r.id] ?? "";
-              const sendable =
-                (data.canReply || !!r.previewTarget) &&
-                p.channel.available &&
-                !r.hidden &&
-                (r.state === "NONE" ||
-                  r.state === "SENT" ||
-                  r.state === "FAILED") &&
-                r.status !== "Resolved";
-              return (
-                <article
-                  key={r.id}
-                  className={s.thread}
-                  data-active={r.id === entry?.id}
-                  onClick={() => select(r.id)}
-                >
-                  <div className={s.line}>
-                    <Photo src={r.avatar} name={r.author || "?"} />
-                    <button
-                      className={s.person}
-                      onClick={() => pick(r.id)}
-                      title="View context"
-                    >
-                      {r.author || "Customer"}
-                    </button>
-                    <small>{when(r.at)}</small>
-                    <details data-popup onToggle={placeMenu} className={s.menu}>
-                      <summary
-                        aria-label="Comment actions"
-                        title="Comment actions"
-                      >
-                        <Ellipsis size={18} />
-                      </summary>
-                      <div
-                        onClick={(e) =>
-                          e.currentTarget
-                            .closest("details")
-                            ?.removeAttribute("open")
-                        }
-                      >
-                        <button onClick={() => pick(r.id)}>View details</button>
-                        {!data.readOnly && data.canReply && (
-                          <button
-                            onClick={() => {
-                              pick(r.id);
-                              requestAnimationFrame(() =>
-                                desk.current
-                                  ?.querySelector<HTMLSelectElement>(
-                                    "[data-assign]",
-                                  )
-                                  ?.focus(),
-                              );
-                            }}
-                          >
-                            Assign
-                          </button>
-                        )}
-                        {data.canLead && !r.lead && (
-                          <button
-                            disabled={busy}
-                            onClick={() => void action("lead")}
-                          >
-                            Convert to lead
-                          </button>
-                        )}{" "}
-                        {safe(r.url || p.url) && (
-                          <a
-                            href={safe(r.url || p.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Open {r.url ? "comment" : "post"}
-                          </a>
-                        )}
-                        {data.canReply && (
-                          <button
-                            disabled={busy}
-                            onClick={() =>
-                              void action(
-                                r.status === "Resolved" ? "reopen" : "resolve",
-                              )
-                            }
-                          >
-                            {r.status === "Resolved" ? "Reopen" : "Resolve"}
-                          </button>
-                        )}
-                        {data.canReply &&
-                          data.canManage &&
-                          p.channel.available &&
-                          p.channel.platform !== "TIKTOK" &&
-                          r.state !== "SENDING" && (
-                            <>
-                              {p.channel.platform === "FACEBOOK" && (
-                                <button
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void action(r.liked ? "unlike" : "like")
-                                  }
-                                >
-                                  {r.liked ? "Unlike" : "Like"}
-                                </button>
-                              )}
-                              <button
-                                disabled={busy}
-                                onClick={() =>
-                                  void action(r.hidden ? "unhide" : "hide")
-                                }
-                              >
-                                {r.hidden ? "Unhide" : "Hide"}
-                              </button>
-                              <button
-                                disabled={busy}
-                                onClick={() => {
-                                  if (
-                                    confirm(
-                                      "Permanently delete this public comment and its team notes?",
-                                    )
-                                  )
-                                    void action("delete");
-                                }}
-                              >
-                                Delete
-                              </button>
-                            </>
-                          )}
-                      </div>
-                    </details>
-                  </div>
-                  {all && (
-                    <div className={s.postSnippet}>
-                      <Photo src={p.thumbnail} />
-                      <div>
-                        <strong>{p.caption || "Media post"}</strong>
-                        <small>
-                          {label(p.channel.platform)} · {when(p.date)} ·{" "}
-                          {p.comments.length} synced
-                        </small>
-                      </div>
-                      {safe(p.url) && (
-                        <a
-                          aria-label="Open original post"
-                          target="_blank"
-                          rel="noreferrer"
-                          href={safe(p.url)}
-                        >
-                          <ArrowUpRight size={18} />
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  <p className={s.bubble}>{r.text}</p>
-                  <div className={s.line}>
-                    <small data-status={r.status}>
-                      {r.status === "Unconfirmed" ? "Delivery" : r.status}
-                      {r.hidden ? " · Hidden" : ""}
-                    </small>
-                    {delivery && (
-                      <small
-                        role="status"
-                        className={s.delivery}
-                        data-state={delivery}
-                      >
-                        {delivery}
-                      </small>
-                    )}
-                    <small>
-                      {r.intent && label(r.intent)}
-                      {r.assignedTo && " · " + team(r.assignedTo)}
-                    </small>
-                  </div>
-                  {r.replies.map((a) => (
-                    <div key={a.id} className={s.reply}>
-                      <small>
-                        {a.owner ? "Your team" : a.author || "Customer"} ·{" "}
-                        {when(a.at)}
-                      </small>
-                      <p>{a.text}</p>
-                    </div>
-                  ))}
-                  {r.state === "UNKNOWN" && (
-                    <small>Check the original post before sending again.</small>
-                  )}
-                  {sendable && (
-                    <>
-                      {entry?.id !== r.id && (
-                        <button
-                          className={s.link}
-                          onClick={(event) => {
-                            const article =
-                              event.currentTarget.closest("article");
-                            select(r.id);
-                            requestAnimationFrame(() =>
-                              article?.querySelector("textarea")?.focus(),
-                            );
-                          }}
-                        >
-                          Reply
-                        </button>
-                      )}
-                      {entry?.id === r.id && (
-                        <>
-                          {!data.readOnly &&
-                            p.channel.ai &&
-                            (suggestions[r.id] || r.suggestion) && (
-                              <div className={s.ai}>
-                                <strong>
-                                  <Sparkles size={14} /> AI suggestion
-                                </strong>
-                                <p>{suggestions[r.id] || r.suggestion}</p>
-                                {["Use reply", "Edit"].map((t) => (
-                                  <button
-                                    key={t}
-                                    onClick={(e) => {
-                                      if (
-                                        copy &&
-                                        !confirm("Replace your draft?")
-                                      )
-                                        return;
-                                      draft(
-                                        r.id,
-                                        suggestions[r.id] || r.suggestion || "",
-                                      );
-                                      const field = e.currentTarget
-                                        .closest("article")
-                                        ?.querySelector("textarea");
-                                      field?.focus();
-                                      if (t === "Edit") field?.select();
-                                    }}
-                                  >
-                                    {t}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          <div className={s.compose}>
-                            {data.readOnly && (
-                              <small>
-                                Sending posts a public reply from{" "}
-                                {p.channel.name}.
-                              </small>
-                            )}
-                            <textarea
-                              aria-label="Public reply"
-                              disabled={busy}
-                              maxLength={1000}
-                              placeholder={
-                                r.status === "Replied"
-                                  ? "Write a follow-up reply…"
-                                  : "Write a public reply…"
-                              }
-                              value={copy}
-                              onChange={(e) => draft(r.id, e.target.value)}
-                            />
-                            <div className={s.line}>
-                              {!data.readOnly && p.channel.ai && (
-                                <button
-                                  title="Prepare an editable reply from Business Knowledge"
-                                  disabled={busy}
-                                  onClick={async () => {
-                                    if (
-                                      copy &&
-                                      !confirm(
-                                        "Replace your draft with a suggestion?",
-                                      )
-                                    )
-                                      return;
-                                    const suggestion = (await action("suggest"))
-                                      ?.draft;
-                                    if (suggestion)
-                                      suggest((old) => ({
-                                        ...old,
-                                        [r.id]: suggestion,
-                                      }));
-                                  }}
-                                >
-                                  <Sparkles size={14} />
-                                  {suggestions[r.id] || r.suggestion
-                                    ? "Regenerate suggestion"
-                                    : "Suggest reply"}
-                                </button>
-                              )}
-                              <button
-                                className={s.primary}
-                                disabled={busy || !copy.trim()}
-                                onClick={async () => {
-                                  if (
-                                    (await action("reply", { text: copy }))?.ok
-                                  )
-                                    draft(r.id, "");
-                                }}
-                              >
-                                <Send size={14} />
-                                {feed.pending === r.id
-                                  ? "Sending…"
-                                  : "Send reply"}
-                              </button>
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </>
-                  )}
-                </article>
-              );
-            })}
-          </main>
-          {post && !collapsed && (
-            <aside className={s.context} key={"context-" + post.id}>
-              <div className={s.bar}>
-                Post context{" "}
-                <button
-                  aria-label="Close context"
-                  onClick={() => {
-                    page("feed");
-                    collapse(true);
-                  }}
-                >
-                  <PanelRight size={16} />
-                </button>
-              </div>
-              <details className={s.fold} open>
+                </div>
+                {!collapsed && (
+                  <div className={s.contextDetails}>
+              <details className={s.fold}>
                 <summary>Published post</summary>{" "}
                 <section>
                   <Photo src={post.thumbnail} />
@@ -1402,7 +1096,7 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
               </details>{" "}
               {entry && (
                 <details data-details open className={s.fold} key={entry.id}>
-                  <summary>Comment details</summary>
+                  <summary>Customer and comment details</summary>
                   <section>
                     {" "}
                     <div className={s.detail}>
@@ -1592,8 +1286,337 @@ export default function CommentDesk({ calendarId }: { calendarId: string }) {
                   </section>
                 </details>
               )}
-            </aside>
-          )}
+
+                  </div>
+                )}
+              </div>
+            )}
+            {!rows.length && (
+              <p className={s.empty}>
+                <MessageCircle />
+                {data.posts.some((p) => p.comments.length)
+                  ? "No comments match this view."
+                  : "No comments found on the posts checked."}
+                {all && (
+                  <button
+                    onClick={() => {
+                      setView("By post");
+                      page("posts");
+                    }}
+                  >
+                    Browse posts
+                  </button>
+                )}
+              </p>
+            )}
+            {(all ? (active ? [active] : []) : rows).map(({ r, p }) => {
+              const action = (
+                name: string,
+                opts: Record<string, unknown> = {},
+              ) => act(name, { commentId: r.id, ...opts });
+              const delivery = deliveryStatus(r, feed.pending === r.id);
+              const copy = drafts[r.id] ?? "";
+              const sendable =
+                (data.canReply || !!r.previewTarget) &&
+                p.channel.available &&
+                !r.hidden &&
+                (r.state === "NONE" ||
+                  r.state === "SENT" ||
+                  r.state === "FAILED") &&
+                r.status !== "Resolved";
+              return (
+                <article
+                  key={r.id}
+                  className={s.thread}
+                  data-active={r.id === entry?.id}
+                  onClick={() => select(r.id)}
+                >
+                  <div className={s.line}>
+                    <Photo src={r.avatar} name={r.author || "?"} />
+                    <button
+                      className={s.person}
+                      onClick={() => pick(r.id)}
+                      title="View customer details"
+                    >
+                      {r.author || "Customer"}
+                    </button>
+                    <small>{when(r.at)}</small>
+                    <details data-popup onToggle={placeMenu} className={s.menu}>
+                      <summary
+                        aria-label="Comment actions"
+                        title="Comment actions"
+                      >
+                        <Ellipsis size={18} />
+                      </summary>
+                      <div
+                        onClick={(e) =>
+                          e.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open")
+                        }
+                      >
+                        <button onClick={() => pick(r.id)}>View details</button>
+                        {!data.readOnly && data.canReply && (
+                          <button
+                            onClick={() => {
+                              pick(r.id);
+                              requestAnimationFrame(() =>
+                                desk.current
+                                  ?.querySelector<HTMLSelectElement>(
+                                    "[data-assign]",
+                                  )
+                                  ?.focus(),
+                              );
+                            }}
+                          >
+                            Assign
+                          </button>
+                        )}
+                        {data.canLead && !r.lead && (
+                          <button
+                            disabled={busy}
+                            onClick={() => void action("lead")}
+                          >
+                            Convert to lead
+                          </button>
+                        )}{" "}
+                        {safe(r.url || p.url) && (
+                          <a
+                            href={safe(r.url || p.url)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Open {r.url ? "comment" : "post"}
+                          </a>
+                        )}
+                        {data.canReply && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              void action(
+                                r.status === "Resolved" ? "reopen" : "resolve",
+                              )
+                            }
+                          >
+                            {r.status === "Resolved" ? "Reopen" : "Resolve"}
+                          </button>
+                        )}
+                        {data.canReply &&
+                          data.canManage &&
+                          p.channel.available &&
+                          p.channel.platform !== "TIKTOK" &&
+                          r.state !== "SENDING" && (
+                            <>
+                              {p.channel.platform === "FACEBOOK" && (
+                                <button
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void action(r.liked ? "unlike" : "like")
+                                  }
+                                >
+                                  {r.liked ? "Unlike" : "Like"}
+                                </button>
+                              )}
+                              <button
+                                disabled={busy}
+                                onClick={() =>
+                                  void action(r.hidden ? "unhide" : "hide")
+                                }
+                              >
+                                {r.hidden ? "Unhide" : "Hide"}
+                              </button>
+                              <button
+                                disabled={busy}
+                                onClick={() => {
+                                  if (
+                                    confirm(
+                                      "Permanently delete this public comment and its team notes?",
+                                    )
+                                  )
+                                    void action("delete");
+                                }}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                      </div>
+                    </details>
+                  </div>
+                  <p className={s.bubble}>{r.text}</p>
+                  <div className={s.line}>
+                    <small data-status={r.status}>
+                      {r.status === "Unconfirmed" ? "Delivery" : r.status}
+                      {r.hidden ? " · Hidden" : ""}
+                    </small>
+                    {delivery && (
+                      <small
+                        role="status"
+                        className={s.delivery}
+                        data-state={delivery}
+                      >
+                        {delivery}
+                      </small>
+                    )}
+                    <small>
+                      {r.intent && label(r.intent)}
+                      {r.assignedTo && " · " + team(r.assignedTo)}
+                    </small>
+                  </div>
+                  {r.replies.map((a) => (
+                    <div
+                      key={a.id}
+                      className={s.reply}
+                      data-owner={a.owner ? "team" : "customer"}
+                    >
+                      <small>
+                        {a.owner ? "Your team" : a.author || "Customer"} ·{" "}
+                        {when(a.at)}
+                      </small>
+                      <p>{a.text}</p>
+                    </div>
+                  ))}
+                  {r.state === "UNKNOWN" && (
+                    <small>Check the original post before sending again.</small>
+                  )}
+                  {sendable && (
+                    <>
+                      {entry?.id !== r.id && (
+                        <button
+                          className={s.link}
+                          onClick={(event) => {
+                            const article =
+                              event.currentTarget.closest("article");
+                            select(r.id);
+                            requestAnimationFrame(() =>
+                              article?.querySelector("textarea")?.focus(),
+                            );
+                          }}
+                        >
+                          Reply
+                        </button>
+                      )}
+                      {entry?.id === r.id && (
+                        <>
+                          {!data.readOnly &&
+                            p.channel.ai &&
+                            (suggestions[r.id] || r.suggestion) && (
+                              <div className={s.ai}>
+                                <strong>
+                                  <Sparkles size={14} /> AI suggestion
+                                </strong>
+                                <p>{suggestions[r.id] || r.suggestion}</p>
+                                {["Use reply", "Edit"].map((t) => (
+                                  <button
+                                    key={t}
+                                    onClick={(e) => {
+                                      if (
+                                        copy &&
+                                        !confirm("Replace your draft?")
+                                      )
+                                        return;
+                                      draft(
+                                        r.id,
+                                        suggestions[r.id] || r.suggestion || "",
+                                      );
+                                      const field = e.currentTarget
+                                        .closest("article")
+                                        ?.querySelector("textarea");
+                                      field?.focus();
+                                      if (t === "Edit") field?.select();
+                                    }}
+                                  >
+                                    {t}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          <div className={s.compose}>
+                            <div className={s.composerHeading}>
+                              <span>
+                                <PlatformBrandIcon
+                                  platform={p.channel.platform}
+                                  size={15}
+                                />
+                                Reply publicly
+                              </span>
+                              <small>{p.channel.name}</small>
+                            </div>
+                            {data.readOnly && (
+                              <small>
+                                Sending posts a real public reply from{" "}
+                                {p.channel.name}.
+                              </small>
+                            )}
+                            <textarea
+                              aria-label="Public reply"
+                              disabled={busy}
+                              maxLength={1000}
+                              placeholder={
+                                r.status === "Replied"
+                                  ? "Write a follow-up reply…"
+                                  : "Write a public reply…"
+                              }
+                              value={copy}
+                              onChange={(e) => draft(r.id, e.target.value)}
+                            />
+                            <div className={s.line}>
+                              {!data.readOnly && p.channel.ai && (
+                                <button
+                                  title="Prepare an editable reply from Business Knowledge"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    if (
+                                      copy &&
+                                      !confirm(
+                                        "Replace your draft with a suggestion?",
+                                      )
+                                    )
+                                      return;
+                                    const suggestion = (await action("suggest"))
+                                      ?.draft;
+                                    if (suggestion)
+                                      suggest((old) => ({
+                                        ...old,
+                                        [r.id]: suggestion,
+                                      }));
+                                  }}
+                                >
+                                  <Sparkles size={14} />
+                                  {suggestions[r.id] || r.suggestion
+                                    ? "Regenerate suggestion"
+                                    : "Suggest reply"}
+                                </button>
+                              )}
+                              <small className={s.characterCount}>
+                                {copy.length}/1000
+                              </small>
+                              <button
+                                className={s.primary}
+                                disabled={busy || !copy.trim()}
+                                onClick={async () => {
+                                  if (
+                                    (await action("reply", { text: copy }))?.ok
+                                  )
+                                    draft(r.id, "");
+                                }}
+                              >
+                                <Send size={14} />
+                                {feed.pending === r.id
+                                  ? "Sending…"
+                                  : "Send reply"}
+                              </button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </article>
+              );
+            })}
+          </main>
+
         </div>
       )}
     </div>
