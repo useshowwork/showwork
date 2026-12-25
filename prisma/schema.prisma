@@ -103,10 +103,6 @@ model Creator {
   paystackEmailToken       String?
   subscriptionRenewsAt     DateTime?
 
-  // Cancellation is independent of remaining paid access.
-  subscriptionCancelledAt  DateTime?
-  subscriptionPaidUntil    DateTime?
-
   // The start of the current billing cycle for a paid tier — updated to
   // "now" every time a subscription is created or renews, so project
   // counts can be measured against it. Free tier doesn't use this; it
@@ -202,10 +198,6 @@ model Creator {
   contentWorkspacePaystackEmailToken       String?
   contentWorkspacePaystackCustomerCode     String?
   contentWorkspaceSubscriptionRenewsAt     DateTime?
-
-  // Shared Marketing Workspace and Engage cancellation lifecycle.
-  contentWorkspaceCancelledAt               DateTime?
-  contentWorkspacePaidUntil                 DateTime?
   contentWorkspacePendingSubscriptionRef   String?               @unique
   contentWorkspaceWentOfflineAt            DateTime?
 
@@ -1288,10 +1280,6 @@ model PaymentRecord {
   paystackReference    String?               @unique
   createdAt            DateTime              @default(now())
 
-  paystackSubscriptionCode String?
-  verifiedPaidUntil DateTime?
-
-  @@index([creatorId, paystackSubscriptionCode])
   @@index([creatorId])
   @@index([createdAt])
   @@index([portfolioId])
