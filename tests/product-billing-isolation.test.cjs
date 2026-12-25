@@ -140,7 +140,7 @@ test('delivery cancellation resets its tier without changing workspace complimen
   const cancel = load('app/api/subscription/cancel/route.ts', {
     'next/server': { NextResponse: { json: body => body } },
     '@/lib/auth': { getCurrentCreator: async () => ({ id: 'owner', paystackSubscriptionCode: 'delivery-sub', paystackEmailToken: 'token', isComped: true }) },
-    '@/lib/paystack': { cancelSubscription: async () => {} },
+    '@/lib/paystack': { confirmRecurringCancellation: async () => {} },
     '@/lib/db': { db: { creator: { update: async args => { updated = args.data; } } } },
   });
   assert.deepEqual(await cancel.POST(), { ok: true });

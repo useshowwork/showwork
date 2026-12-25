@@ -130,6 +130,10 @@ export async function PATCH(
     const updated = await db.creator.update({
       where: {
         id: calendar.managerId,
+        AND: [
+          { contentWorkspacePaystackSubscriptionCode: null },
+          { contentWorkspacePendingSubscriptionRef: null },
+        ],
       },
       data: {
         contentWorkspaceBillingStatus: "PENDING_SETUP",
@@ -149,7 +153,27 @@ export async function PATCH(
         contentWorkspaceSubscriptionRenewsAt: true,
         contentWorkspaceTrialEndsAt: true,
       },
+    }).catch((error: unknown) => {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2025"
+      ) {
+        return null;
+      }
+      throw error;
     });
+
+    if (!updated) {
+      return NextResponse.json(
+        {
+          error: "Billing cannot be reset while a recurring subscription or pending checkout is recorded. Reconcile the subscription first."
+        },
+        { status: 409 }
+      );
+    }
+
 
     return NextResponse.json({
       creator: updated,

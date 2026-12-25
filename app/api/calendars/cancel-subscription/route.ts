@@ -2,7 +2,7 @@ import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegac
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { cancelSubscription } from "@/lib/paystack";
+import { confirmRecurringCancellation } from "@/lib/paystack";
 
 // POST — deliberate, self-service cancellation of the account-level
 // Marketing Workspace subscription.
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
       contentWorkspaceBillingStatus: true,
       contentWorkspacePaystackSubscriptionCode: true,
       contentWorkspacePaystackEmailToken: true,
+      contentWorkspacePaystackCustomerCode: true,
     },
   });
 
@@ -47,8 +48,9 @@ export async function POST(req: NextRequest) {
   }
 
   if (
-    creator.contentWorkspaceBillingStatus !==
-    "ACTIVE"
+    creator.contentWorkspaceBillingStatus !== "ACTIVE" &&
+    creator.contentWorkspaceBillingStatus !== "OFFLINE" &&
+    !creator.contentWorkspacePaystackSubscriptionCode
   ) {
     return NextResponse.json(
       {
@@ -66,13 +68,23 @@ export async function POST(req: NextRequest) {
    * active so the account isn't incorrectly locked out.
    */
   if (
-    creator.contentWorkspacePaystackSubscriptionCode &&
-    creator.contentWorkspacePaystackEmailToken
+    !creator.contentWorkspacePaystackSubscriptionCode
   ) {
+    return NextResponse.json(
+      {
+        error:
+          "We could not verify your recurring subscription details. Cancellation has not been confirmed. Please contact Showwork support.",
+        code: "SUBSCRIPTION_RECONCILIATION_REQUIRED",
+      },
+      { status: 409 }
+    );
+  }
+
+  {
     try {
-      await cancelSubscription(
+      await confirmRecurringCancellation(
         creator.contentWorkspacePaystackSubscriptionCode,
-        creator.contentWorkspacePaystackEmailToken
+        creator.contentWorkspacePaystackCustomerCode || ""
       );
     } catch (error) {
       console.error(
