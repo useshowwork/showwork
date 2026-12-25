@@ -4,7 +4,7 @@
 .hero h1 { margin-top: 14px; color: #2b4669; font-size: clamp(30px,3vw,40px); font-weight: 550; letter-spacing: -.045em; line-height: 1.15; }.hero h1 > span { color: #5285cc; }.hero > div > p:last-child { max-width: 430px; margin-top: 14px; font-size: 12px; line-height: 1.8; color: #758ba8; }
 .logoOrbit { display: grid; grid-template-columns: repeat(3,46px); gap: 12px; flex-shrink: 0; padding: 15px; transform: rotate(-8deg); }.logoOrbit > span { display: grid; place-items: center; width: 46px; height: 49px; border: 1px solid #fff; border-radius: 15px; background: #ffffffc9; box-shadow: 4px 9px 25px -15px #1768e840; }.logoOrbit > span:nth-child(2n) { transform: translateY(10px); }.logoOrbit img { transform: rotate(8deg); }
 .capabilityLegend { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 22px; }.capabilityLegend > span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #dfe8f7; border-radius: 8px; background: #f3f7ff; color: #7893b8; font-size: 10px; }.capabilityLegend > p { margin-left: auto; font-size: 10px; color: #8297b3; }
-.channelGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; align-items: start; }
+.channelGrid { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; align-items: start; }
 .connectionCard { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #dfe7f4; border-radius: 21px; background: #fff; box-shadow: 0 7px 25px -23px #1768e850; }
 .connectionCard > :first-child { flex: 1; }
 .platformLogo { display: grid; place-items: center; width: 43px; height: 44px; flex-shrink: 0; border: 1px solid #e1e8f4; border-radius: 14px; background: linear-gradient(140deg,#fff,#f7f9fd); }
@@ -35,3 +35,700 @@
 .connectionCard :global([class~="text-emerald-300"]) { color: #398d78; }
 .connectionCard :global([class~="border-slate-700"]),.connectionCard :global([class~="border-slate-600"]) { border-color: #dce5f2; }
 .connectionCard :global([class~="bg-slate-800"]) { background: #eef4ff; }
+
+
+/* CHANNELS — CLEAN CONNECTION CENTRE */
+
+.workspace {
+  --channel-blue: #2262dc;
+  --channel-ink: #172d4e;
+  --channel-muted: #64748b;
+  --channel-border: #e1e8f1;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 0 40px;
+}
+
+.cleanHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 8px 0 28px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--channel-border);
+}
+
+.cleanHeader h1 {
+  color: var(--channel-ink);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+}
+
+.cleanHeader p {
+  color: var(--channel-muted);
+  font-size: 13px;
+  margin-top: 8px;
+  line-height: 1.7;
+}
+
+.secureLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 550;
+  color: #64748b;
+}
+
+.secureLabel svg {
+  color: #16856a;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sectionHeading h2 {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--channel-ink);
+}
+
+.sectionHeading > span {
+  font-size: 12px;
+  color: var(--channel-muted);
+}
+
+.channelGrid {
+  gap: 20px;
+  align-items: start;
+}
+
+.connectionCard {
+  border: 1px solid var(--channel-border);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(23,45,78,.035);
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.connectionCard:hover {
+  border-color: #c6d5eb;
+  box-shadow: 0 8px 28px rgba(23,45,78,.065);
+}
+
+.cardBody {
+  padding: 24px;
+}
+
+.cardHeader,
+.platformIdentity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cardHeader {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.platformLogo {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #fff;
+  border-color: #e8edf5;
+}
+
+.platformTitle {
+  color: var(--channel-ink);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.platformSubtitle {
+  font-size: 11px;
+  color: var(--channel-muted);
+  margin-top: 4px;
+}
+
+.connectedStatus,
+.disconnected {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.connectedStatus {
+  background: #edf8f3;
+  color: #16734f;
+}
+
+.connectedStatus i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #229b70;
+}
+
+.disconnected {
+  color: #64748b;
+  background: #f4f6f9;
+  border-color: #e9edf3;
+}
+
+.accountIdentity {
+  display: grid;
+  gap: 5px;
+  margin-top: 20px;
+}
+
+.accountIdentity strong {
+  color: var(--channel-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.accountIdentity span,
+.cardDescription {
+  font-size: 12px;
+  color: var(--channel-muted);
+  line-height: 1.7;
+}
+
+.cardDescription {
+  margin-top: 18px;
+}
+
+.compactCapabilities {
+  margin-top: 20px;
+}
+
+.capabilityChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.capabilityChips > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid #e5ebf5;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: #526780;
+  font-size: 10px;
+  font-weight: 550;
+}
+
+.capabilityChips svg {
+  color: #5278af;
+  flex-shrink: 0;
+}
+
+.capabilityDetails {
+  margin-top: 12px;
+}
+
+.capabilityDetails summary,
+.alternativeOptions summary {
+  cursor: pointer;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 550;
+  padding: 7px 0;
+}
+
+.capabilityDetails > div {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.capabilityDetails p {
+  display: grid;
+  gap: 3px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.capabilityDetails strong {
+  color: #334155;
+  font-weight: 600;
+}
+
+.cardActions {
+  padding: 18px 24px 22px;
+  border-top: 1px solid #edf1f6;
+  background: #fff;
+}
+
+.directLoginActions {
+  display: grid;
+  gap: 10px;
+}
+
+.instagramConnect {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 16px;
+  border: 1px solid #1c55c4;
+  border-radius: 11px;
+  background: #2262dc;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 3px 8px #2262dc20;
+  transition: background .18s, box-shadow .18s;
+}
+
+.instagramConnect:hover {
+  background: #194fbf;
+  box-shadow: 0 5px 14px #2262dc30;
+  filter: none;
+}
+
+.directLoginHint {
+  color: #64748b;
+  font-size: 11px;
+  text-align: center;
+}
+
+.alternativeOptions {
+  margin-top: 8px;
+}
+
+.alternativeOptions summary {
+  min-height: 36px;
+  padding: 10px 0;
+}
+
+.alternativeBody {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f7f9fc;
+}
+
+.alternativeBody p,
+.disconnectConfirm p,
+.readOnlyNotice {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.secondaryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid #dce5f2;
+  border-radius: 10px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.secondaryAction:hover {
+  background: #edf3fc;
+}
+
+.dangerAction {
+  min-height: 40px;
+  text-align: left;
+  color: #b54747;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.dangerAction:disabled {
+  opacity: .5;
+}
+
+.disconnectConfirm {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.successNotice,
+.errorNotice {
+  padding: 12px;
+  margin-top: 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.successNotice {
+  color: #16734f;
+  background: #edf8f3;
+}
+
+.errorNotice {
+  color: #a33a3a;
+  background: #fff1f1;
+}
+
+.connectionNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 0;
+  margin-top: 20px;
+  color: #64748b;
+}
+
+.connectionNote svg {
+  flex-shrink: 0;
+  color: #16856a;
+}
+
+.connectionNote strong {
+  font-size: 12px;
+  color: #334155;
+}
+
+.connectionNote p {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.workspace summary:focus-visible,
+.workspace a:focus-visible,
+.workspace button:focus-visible {
+  outline: 2px solid #2262dc;
+  outline-offset: 3px;
+}
+
+@media (max-width: 800px) {
+  .channelGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 500px) {
+  .workspace {
+    padding-top: 12px;
+  }
+
+  .cleanHeader {
+    padding-bottom: 20px;
+    margin-bottom: 20px;
+  }
+
+  .cardBody {
+    padding: 18px;
+  }
+
+  .cardActions {
+    padding: 16px 18px;
+  }
+
+  .connectionCard {
+    border-radius: 16px;
+  }
+
+  .capabilityChips > span {
+    font-size: 11px;
+  }
+
+  .instagramConnect {
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connectionCard,
+  .instagramConnect {
+    transition: none;
+  }
+}
+
+
+/* CHANNELS — INTEGRATION LIST V2 */
+
+.workspace {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: 28px 8px 48px;
+  scroll-margin-top: 100px;
+}
+
+.cleanHeader {
+  margin-bottom: 22px;
+  padding: 4px 0 22px;
+}
+
+.cleanHeader h1 {
+  font-size: 30px;
+  letter-spacing: -.04em;
+  font-weight: 650;
+}
+
+.cleanHeader p {
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.sectionHeading {
+  margin-bottom: 12px;
+}
+
+.channelGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.connectionCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 32%);
+  align-items: center;
+  border-radius: 16px;
+  overflow: visible;
+  box-shadow: 0 3px 12px rgba(23,45,78,.025);
+}
+
+.connectionCard > :first-child {
+  min-width: 0;
+}
+
+.connectionCard > div {
+  min-width: 0;
+}
+
+.connectionCard > div:first-of-type {
+  padding: 22px 24px;
+}
+
+.connectionCard > div:last-of-type {
+  padding: 20px 24px;
+  border: 0;
+  border-left: 1px solid #e9eef5;
+  background: transparent;
+}
+
+.cardHeader {
+  flex-wrap: nowrap;
+}
+
+.platformIdentity {
+  min-width: 0;
+}
+
+.platformLogo {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.platformTitle,
+.connectionCard :global(p[class~="text-sm"][class~="font-semibold"]) {
+  font-size: 15px;
+  color: #172d4e;
+  font-weight: 650;
+}
+
+.connectionCard :global([class~="uppercase"]) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.platformSubtitle {
+  font-size: 11px;
+}
+
+.compactCapabilities {
+  margin-top: 14px;
+}
+
+.capabilityChips {
+  gap: 6px;
+}
+
+.capabilityChips > span {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: #f7f9fc;
+}
+
+.capabilityDetails {
+  margin-top: 5px;
+}
+
+.capabilityDetails summary {
+  font-size: 11px;
+}
+
+.cardDescription,
+.accountIdentity {
+  margin-top: 12px;
+}
+
+.cardDescription {
+  font-size: 12px;
+}
+
+.instagramConnect {
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.directLoginActions {
+  gap: 8px;
+}
+
+.directLoginHint {
+  font-size: 10px;
+}
+
+.alternativeOptions {
+  margin-top: 2px;
+}
+
+.alternativeOptions summary {
+  min-height: 30px;
+  padding: 8px 0;
+}
+
+.managePanel {
+  margin-top: 12px;
+  border: 1px solid #e3eaf4;
+  border-radius: 10px;
+  background: #f8fafd;
+}
+
+.managePanel > summary {
+  cursor: pointer;
+  padding: 11px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #385b8a;
+}
+
+.managePanel[open] > summary {
+  border-bottom: 1px solid #e3eaf4;
+}
+
+.managePanelBody {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.managePanel > fieldset {
+  min-width: 0;
+  padding: 12px;
+}
+
+.managePanel label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.managePanel input[type="checkbox"] {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.connectionCard :global([class~="max-w-sm"]) {
+  max-width: none;
+}
+
+.connectionCard > div:last-of-type a,
+.connectionCard > div:last-of-type button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.connectionNote {
+  padding: 12px 4px;
+  margin-top: 16px;
+}
+
+@media (max-width: 1100px) {
+  .connectionCard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .connectionCard > div:last-of-type {
+    border-left: 0;
+    border-top: 1px solid #e9eef5;
+    padding: 16px 24px;
+  }
+
+  .workspace {
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 500px) {
+  .workspace {
+    padding-top: 16px;
+  }
+
+  .connectionCard {
+    border-radius: 14px;
+  }
+
+  .connectionCard > div:first-of-type,
+  .connectionCard > div:last-of-type {
+    padding: 16px;
+  }
+
+  .cleanHeader h1 {
+    font-size: 26px;
+  }
+
+  .cardHeader {
+    flex-wrap: wrap;
+  }
+
+  .capabilityChips > span {
+    font-size: 10px;
+  }
+
+  .instagramConnect {
+    min-height: 46px;
+  }
+}

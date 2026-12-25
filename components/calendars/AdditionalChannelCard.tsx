@@ -136,7 +136,7 @@ export default function AdditionalChannelCard({
           </>
         ) : (
           <p className="mt-4 max-w-sm text-[11px] leading-5 text-[#71849E]">
-            {comingSoon ? `${meta.name} connections will be available soon.` : `Connect the ${meta.accountType} used for this client’s ${meta.name} content.`}
+            {comingSoon ? `${meta.name} connections will be available soon.` : `Connect your ${meta.accountType}.`}
           </p>
         )}
       </div>

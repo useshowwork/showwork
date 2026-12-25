@@ -136,7 +136,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
         {connection && <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${connected ? "bg-emerald-400/10 text-[#398D78]" : "bg-amber-400/10 text-[#AA8244]"}`}>{connected ? "Connected" : "Reconnect"}</span>}{!connection && <span className={channelStyles.disconnected}>{loading ? "Checking…" : "Not connected"}</span>}
       </div>
       <ChannelCapabilities platform="whatsapp"/>
-      <p className="mt-4 text-[11px] leading-5 text-[#71849E]">Receive WhatsApp enquiries in your inbox, capture leads, and reply manually or with AI using your business knowledge. Customer messages open a 24-hour reply window.</p>
+      <p className="mt-4 text-[11px] leading-5 text-[#71849E]">Manage customer conversations, leads and AI replies.</p>
       {connection && <div className="mt-4"><p className="text-sm font-medium text-white">{connection.accountName}</p><p className="mt-1 text-xs text-[#71849E]">{connection.username}</p></div>}
       {connection?.messagingWebhookError && <p className="mt-3 text-xs text-[#AA8244]">{connection.messagingWebhookError}</p>}
       {sync && <div className="mt-4 space-y-2 rounded-lg border border-slate-200 px-3 py-2 text-xs leading-5 text-slate-600" role="status">
@@ -167,12 +167,15 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
         </form> : confirming ? <div><p className="mb-3 text-xs text-[#71849E]">Disconnect WhatsApp? Incoming messages and AI replies will stop. Existing leads and history stay available.</p><div className="flex gap-2"><button disabled={busy} onClick={() => void disconnect()} className="rounded-lg bg-red-500 px-3 py-2 text-xs text-white">{busy ? "Disconnecting…" : "Disconnect"}</button><button disabled={busy} onClick={() => setConfirming(false)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Keep connected</button></div></div>
         : <div className="grid gap-2">
           {signup && <p className="text-xs leading-5 text-slate-600">Use Meta to connect your business number. Eligible businesses can keep using the same number in the WhatsApp Business app.</p>}
-          {signup && !sync && <fieldset disabled={busy} className="grid gap-1 text-xs leading-5 text-slate-600">
+          {signup && !sync && <details className={channelStyles.managePanel}>
+          <summary>Optional contact and history import</summary>
+          <fieldset disabled={busy} className="grid gap-2 text-xs leading-5 text-slate-600">
             <legend className="font-semibold text-slate-800">Optional WhatsApp Business app data</legend>
             <label><input type="checkbox" checked={syncContacts} onChange={event => setSyncContacts(event.target.checked)} /> Sync contacts and future contact changes</label>
             <label><input type="checkbox" checked={importHistory} onChange={event => setImportHistory(event.target.checked)} /> Import supported chat history if you approve sharing in WhatsApp</label>
             <p>Imported chats are visible to your workspace team and may provide context when AI replies are enabled.</p>
-          </fieldset>}
+          </fieldset>
+          </details>}
           <div className="flex flex-wrap gap-2">
             {signup && <button type="button" disabled={!sdkReady || busy} onClick={() => void connectWithMeta()}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#128C7E] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#0F756B] disabled:opacity-50">

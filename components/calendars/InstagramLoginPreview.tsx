@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import styles from "./ChannelsStudio.module.css";
+import PlatformBrandIcon from "./PlatformBrandIcon";
 import { notifyReportingChannelChange } from "@/lib/reporting/channelChanges";
 
 const confirmationErrors: Record<string, string> = {
   denied: "Instagram sign-in was cancelled.",
-  authorization: "Instagram couldn’t authorize this account. Sign in with the professional account set up for this preview.",
+  authorization: "Instagram couldn’t authorize this account. Sign in with your Instagram professional account.",
   token: "Instagram couldn’t complete the connection. Start a new Instagram Login attempt.",
   profile: "Showwork couldn’t verify the Instagram account. Sign in with the intended professional account and try again.",
 };
@@ -78,7 +80,7 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
 
   const connectClass = "inline-flex min-h-11 items-center justify-center rounded-xl border border-[#DCE5F2] bg-white px-4 text-sm font-semibold text-[#155fc7] disabled:opacity-50";
   return (
-    <div className="mt-3 grid gap-2">
+    <div className={styles.directLoginActions}>
       {confirming ? selected ? (
         <div className="rounded-xl border border-[#DCE5F2] bg-white p-3">
           <p className="text-sm font-semibold text-[#173455]">Connect @{selected.username} through Instagram Login?</p>
@@ -102,16 +104,41 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
         <>
           {active?.username && (
             <p role="status" className="text-sm text-[#173455]">
-              {active.expired ? "Instagram Login expired for" : "Instagram Login preview connected as"} @{active.username}.
+              {active.expired ? "Instagram Login expired for" : "Connected through Instagram as"} @{active.username}.
             </p>
           )}
-          <a className={connectClass} href={`/api/calendars/${calendarId}/instagram/login-connect`}>
-            {active?.username ? "Reconnect with Instagram Login" : "Connect with Instagram Login"}
+          <a
+            className={styles.instagramConnect}
+            href={`/api/calendars/${calendarId}/instagram/login-connect`}
+          >
+            <PlatformBrandIcon platform="INSTAGRAM" size={20} />
+            {active?.username
+              ? "Reconnect with Instagram"
+              : "Connect with Instagram"}
           </a>
+          {!active?.username && (
+            <p className={styles.directLoginHint}>
+              No Facebook Page required.
+            </p>
+          )}
           {active?.username && (
-            <button type="button" disabled={saving} onClick={() => void update("disconnect")} className="min-h-11 text-left text-xs text-[#AE6760]">
-              Disconnect Instagram Login preview
-            </button>
+            <details className={styles.alternativeOptions}>
+              <summary>Manage Instagram connection</summary>
+              <div className={styles.alternativeBody}>
+                <p>
+                  Disconnecting stops future activity through
+                  this connection.
+                </p>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void update("disconnect")}
+                  className={styles.dangerAction}
+                >
+                  {saving ? "Disconnecting..." : "Confirm disconnect"}
+                </button>
+              </div>
+            </details>
           )}
         </>
       )}
@@ -120,7 +147,7 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
           Publishing {active.publishing ? "enabled" : "permission needed"} · Inbox {active.messaging ? "enabled" : "setup needed"} · Insights {active.insights ? "enabled" : "permission needed"}
         </p>
       ) : (
-        <p className="text-xs leading-5 text-[#526780]">Sign in to the professional Instagram account you want to connect. You’ll confirm its username in Showwork before connecting.</p>
+        null
       ))}
       {error && (selected || !confirming) && <p role="alert" className="text-xs text-[#AE6760]">{error}</p>}
       {error && selected && <>

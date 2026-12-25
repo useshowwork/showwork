@@ -37,5 +37,34 @@ const capabilities: Record<string, { label: string; detail: string; icon: typeof
 };
 export default function ChannelCapabilities({ platform }: { platform: string }) {
   const engage = useContext(ChannelProductContext);
-  return <section className={styles.capabilities} aria-label={`${platform} connection capabilities`}><p>What this connection supports</p><ul>{(capabilities[platform] ?? []).filter(item => !engage || !["Publishing", "Analytics"].includes(item.label)).map(({label,detail,icon:Icon}) => <li key={label}><span><Icon size={15}/></span><div><strong>{label}</strong><p>{detail}</p></div></li>)}</ul></section>;
+  const items = (capabilities[platform] ?? []).filter(
+    item => !engage || !["Publishing", "Analytics"].includes(item.label)
+  );
+
+  return (
+    <section
+      className={styles.compactCapabilities}
+      aria-label={`${platform} supported features`}
+    >
+      <div className={styles.capabilityChips}>
+        {items.map(({ label, icon: Icon }) => (
+          <span key={label}>
+            <Icon size={14} aria-hidden="true" />
+            {label}
+          </span>
+        ))}
+      </div>
+      <details className={styles.capabilityDetails}>
+        <summary>Supported features</summary>
+        <div>
+          {items.map(({ label, detail }) => (
+            <p key={label}>
+              <strong>{label}</strong>
+              <span>{detail}</span>
+            </p>
+          ))}
+        </div>
+      </details>
+    </section>
+  );
 }

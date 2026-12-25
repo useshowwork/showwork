@@ -156,7 +156,7 @@ export default function TikTokConnectionCard({
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold leading-5 text-white">TikTok</p>
               <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8295AF]">
-                Content & business tools
+                Content and business tools
               </p>
             </div>
           </div>
@@ -210,17 +210,21 @@ export default function TikTokConnectionCard({
           <>
             <p className="mt-4 text-sm font-medium text-white">{username}</p>
             <p className="mt-1 max-w-sm text-[11px] leading-5 text-[#71849E]">
-              After client approval, review TikTok settings and authorize each post to publish at its scheduled time.
+              Authorize approved posts for scheduled publishing.
               {connectedAt && ` Connected ${new Date(connectedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`}
             </p>
 
           </>
         ) : (
           <p className="mt-4 max-w-sm text-[11px] leading-5 text-[#71849E]">
-            Connect this calendar to a client&apos;s TikTok account — once connected, review the settings and authorize each approved TikTok post for scheduled publishing.
+            Connect TikTok to publish approved content.
           </p>
         )}
-        {isManager && isConnected && !selectedAccount && <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3">
+        {isManager && isConnected && (
+          <details className={channelStyles.managePanel}>
+            <summary>Manage TikTok settings</summary>
+            <div className={channelStyles.managePanelBody}>
+        {!selectedAccount && <div className="rounded-xl border border-white/10 bg-white/5 p-3">
           <p className="text-xs font-semibold text-white">TikTok analytics</p>
           <p className="mt-1 text-[11px] leading-5 text-[#71849E]">{analyticsAccess === true
             ? "Analytics permissions granted. Open Analytics & Reporting, select TikTok, and sync data to retrieve current statistics."
@@ -229,7 +233,10 @@ export default function TikTokConnectionCard({
               : "Reconnect to grant or renew analytics access. Publishing stays connected."}</p>
           <a href={`/api/calendars/${calendarId}/tiktok/connect`} className="mt-3 inline-flex rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-900">Reconnect TikTok</a>
         </div>}
-        {isManager && isConnected && <TikTokMessagingPanel calendarId={calendarId} />}
+        <TikTokMessagingPanel calendarId={calendarId} />
+            </div>
+          </details>
+        )}
       </div>
 
       <div className="border-t border-[#E4EBF6] bg-[#F7FAFF] p-4 sm:p-5">

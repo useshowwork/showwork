@@ -515,21 +515,9 @@ contentIdea: p.contentIdea,
                   connectedAt={calendar.facebookConnectedAt?.toISOString() ?? null}
                   isManager={canManageChannels}
                 />
-                {!isEngage && (<AdditionalChannelCard
-                  channel="linkedin"
-                  calendarId={calendar.id}
-                  accountName={calendar.linkedinName}
-                  connectedAt={calendar.linkedinConnectedAt?.toISOString() ?? null}
-                  isManager={canManageChannels}
-                />)}
+                
                 <WhatsAppConnectionCard calendarId={calendar.id} isManager={canManageChannels} />
-                {!isEngage && (<AdditionalChannelCard
-                  channel="x"
-                  calendarId={calendar.id}
-                  accountName={calendar.xUsername}
-                  connectedAt={calendar.xConnectedAt?.toISOString() ?? null}
-                  isManager={canManageChannels}
-                />)}
+                
               </ChannelsWorkspace>
             ),
           },
