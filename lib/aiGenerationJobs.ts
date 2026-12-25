@@ -53,6 +53,7 @@ export async function runAiGenerationJob(jobId: string) {
 
 async function executeClaimedJob(job: { id: string; creatorId: string; calendarId: string; request: unknown }) {
   const jobId = job.id;
+  console.info("AI_JOB_STARTED", { jobId });
   try {
     const creator = await db.creator.findUnique({ where: { id: job.creatorId }, select: { id: true } });
     const response = creator
@@ -60,13 +61,21 @@ async function executeClaimedJob(job: { id: string; creatorId: string; calendarI
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job.request),
       }), { params: Promise.resolve({ id: job.calendarId }) }, creator, jobId)
       : NextResponse.json({ error: "Account no longer available." }, { status: 401 });
+    console.info("AI_JOB_RESPONSE", {
+      jobId, httpStatus: response.status
+    });
     const result = await response.json();
     if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("Invalid generation result");
     await retryDatabaseRead(() => db.aiGenerationJob.update({ where: { id: jobId }, data: {
       status: response.ok ? "COMPLETED" : "FAILED", httpStatus: response.status, result,
     } }));
   } catch (error) {
-    console.error("AI_JOB_FAILED", { jobId });
+    console.error("AI_JOB_FAILED", {
+      jobId,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+      code: typeof error === "object" && error !== null && "code" in error
+        ? String(error.code) : undefined,
+    });
     await retryDatabaseRead(() => db.aiGenerationJob.update({ where: { id: jobId }, data: {
       status: "FAILED", httpStatus: 500,
       result: { error: "AI generation could not finish. Check your drafts before trying again." },

@@ -4,7 +4,7 @@ import { trialContentDraftCost } from "@/lib/contentWorkspaceEntitlements";
 import { initialGenerationDates, generationFrequencyError } from "@/lib/content/generationSetup";
 import studioStyles from "./GenerateStudio.module.css";
 import PlatformBrandIcon from "./PlatformBrandIcon";
-import { WandSparkles, BookOpenText, Layers3, CalendarRange, ShieldCheck, Sparkles, Target, PenLine } from "lucide-react";
+import { Megaphone, MessagesSquare, Users, Rocket, TrendingUp, Check, WandSparkles, BookOpenText, Layers3, CalendarRange, ShieldCheck, Sparkles, Target, PenLine } from "lucide-react";
 import { consumeResearchBrief, RESEARCH_BRIEF_EVENT } from "@/lib/knowledge/researchHandoff";
 import { generationCount } from "@/lib/content/schedule";
 import KnowledgeClarification, { type ClarificationPrompt, type ClarificationResponse } from "./KnowledgeClarification";
@@ -61,7 +61,26 @@ export default function AiContentGeneratorCard({
   const postsPerWeek = Number(frequencyInput);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const frequencyRef = useRef<HTMLInputElement>(null);
-  const [campaignObjective,setCampaignObjective]=useState("");
+  const [campaignObjectives, setCampaignObjectives] = useState<string[]>([]);
+  const [primaryObjective, setPrimaryObjective] = useState("");
+
+  const objectives = [
+    { name: "Brand Awareness", description: "Increase brand visibility", icon: Megaphone },
+    { name: "Engagement", description: "Build audience interaction", icon: MessagesSquare },
+    { name: "Audience Education", description: "Inform and build trust", icon: BookOpenText },
+    { name: "Lead Generation", description: "Attract potential customers", icon: Users },
+    { name: "Product Adoption", description: "Encourage product usage", icon: Rocket },
+    { name: "Sales / Conversion", description: "Drive purchasing decisions", icon: TrendingUp },
+  ];
+
+  function toggleObjective(name: string) {
+    setCampaignObjectives(previous =>
+      previous.includes(name)
+        ? previous.filter(value => value !== name)
+        : [...previous, name]
+    );
+    if (primaryObjective === name) setPrimaryObjective("");
+  }
   const [timeZone,setTimeZone]=useState("UTC");
   useEffect(()=>{setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC");},[]);
   const [customInstructions, setCustomInstructions] = useState("");
@@ -85,7 +104,7 @@ export default function AiContentGeneratorCard({
    }
    setScheduleError(null);
    setWizardStep(next); requestAnimationFrame(() => stepHeading.current?.focus()); }
- const stepTitles: Record<string,string> = {platforms:"Where do you want to post?",schedule:"When should your calendar run?",options:"How should your channels work together?",direction:"What should this calendar focus on?"};
+ const stepTitles: Record<string,string> = {platforms:"Where do you want to post?",schedule:"When should your calendar run?",options:"How should your channels work together?",direction:"What do you want to achieve?"};
  const advancedRef = useRef<HTMLDetailsElement>(null);
  useEffect(() => {
    if (platforms.length > 1 && advancedRef.current) advancedRef.current.open = true;
@@ -208,7 +227,8 @@ const togglePlatform = (platform: string) => {
   startDate,
   endDate,
   postsPerWeek,
-  campaignObjective,
+  campaignObjectives,
+  primaryObjective: primaryObjective || undefined,
   timeZone,
   platforms,
   customInstructions,
@@ -354,9 +374,84 @@ const togglePlatform = (platform: string) => {
                   <p id="generation-frequency-error" role="alert" className={studioStyles.frequencyError}>{scheduleError}</p>
                 </div>
               </div>
-              <div hidden={wizardStep !== "direction"}><label className={studioStyles.goalField}>Content goal <span className="font-normal text-slate-400">Optional</span><select value={campaignObjective} onChange={e=>setCampaignObjective(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm"><option value="">Use my business knowledge</option>{["Brand Awareness","Engagement","Audience Education","Lead Generation","Product Adoption","Sales / Conversion","Custom Objective"].map(objective=><option key={objective}>{objective}</option>)}</select></label>
-              {campaignObjective==="Custom Objective"&&<p className="mt-1 text-xs text-slate-500">Describe your goal in Creative direction.</p>}</div>
-              <details ref={advancedRef} hidden={wizardStep !== "options"} open className={studioStyles.channelOptions}>
+              <div hidden={wizardStep !== "direction"}>
+  <div className={studioStyles.objectiveHeader}>
+    <div>
+      <strong>Content objectives</strong>
+      <p>Select all the goals your content should support.</p>
+    </div>
+    <span>{campaignObjectives.length} selected</span>
+  </div>
+
+  <div className={studioStyles.objectiveGrid}>
+    {objectives.map(({ name, description, icon: Icon }) => {
+      const selected = campaignObjectives.includes(name);
+      return (
+        <button
+          key={name}
+          type="button"
+          disabled={generating}
+          aria-pressed={selected}
+          onClick={() => toggleObjective(name)}
+          className={`${studioStyles.objectiveCard} ${selected ? studioStyles.objectiveSelected : ""}`}
+        >
+          <div className={studioStyles.objectiveCardTop}>
+            <span className={studioStyles.objectiveIcon}>
+              <Icon size={20} aria-hidden="true" />
+            </span>
+            <span className={studioStyles.objectiveCheck}>
+              {selected && <Check size={13} aria-hidden="true" />}
+            </span>
+          </div>
+          <strong>{name}</strong>
+          <span className={studioStyles.objectiveDescription}>{description}</span>
+        </button>
+      );
+    })}
+  </div>
+
+  {campaignObjectives.length === 0 ? (
+    <div className={studioStyles.objectiveAuto}>
+      <Sparkles size={18} aria-hidden="true" />
+      <div>
+        <strong>Let AI decide</strong>
+        <p>We'll recommend suitable objectives using your business knowledge.</p>
+      </div>
+    </div>
+  ) : (
+    <button
+      type="button"
+      className={studioStyles.objectiveReset}
+      disabled={generating}
+      onClick={() => {
+        setCampaignObjectives([]);
+        setPrimaryObjective("");
+      }}
+    >
+      Clear selection · Let AI decide
+    </button>
+  )}
+
+  {campaignObjectives.length > 1 && (
+    <fieldset className={studioStyles.objectivePriority}>
+      <legend>Primary objective <span>Optional</span></legend>
+      <p>Give one objective more attention, or balance them all.</p>
+      {["", ...campaignObjectives].map(name => (
+        <label key={name || "balanced"}>
+          <input
+            type="radio"
+            name={`primary-objective-${calendarId}`}
+            checked={primaryObjective === name}
+            disabled={generating}
+            onChange={() => setPrimaryObjective(name)}
+          />
+          <span>{name || "Balance all objectives"}</span>
+        </label>
+      ))}
+    </fieldset>
+  )}
+</div>
+<details ref={advancedRef} hidden={wizardStep !== "options"} open className={studioStyles.channelOptions}>
                 <summary>Channel options <span>{platforms.length > 1 ? "Grouping & timing" : "Select multiple channels to customize"}</span><span className={studioStyles.summaryIcon}><UiSymbol name="chevronDown" /></span></summary>
                 {platforms.length > 1 && <div className={studioStyles.optionFields}>
                   <label>Content approach<select value={contentStrategy} onChange={event => {
@@ -626,7 +721,7 @@ const togglePlatform = (platform: string) => {
                       Creative direction
                     </span>
                     <span className="mt-1 block text-[10px] leading-5 text-[#667085]">
-                      What should this calendar focus on?
+                      Add any specific campaign requirements.
                     </span>
                   </div>
                   <span className="hidden text-[9px] text-[#98A2B3] sm:block">
