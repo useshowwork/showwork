@@ -1,3 +1,4 @@
+import { expireCancelledSubscriptions } from "@/lib/expireCancelledSubscriptions";
 import { NextRequest, NextResponse } from "next/server";
 import { reconcileOfferExpirations } from "@/lib/billingOffers";
 import { refreshExpiredComplimentaryGrants } from "@/lib/complimentaryGrants";
@@ -6,6 +7,7 @@ export async function POST(req: NextRequest) {
   try {
     const discounts = await reconcileOfferExpirations();
     const complimentaryAccounts = await refreshExpiredComplimentaryGrants();
+    await expireCancelledSubscriptions();
     return NextResponse.json({ ...discounts, complimentaryAccounts }, { status: discounts.failed ? 503 : 200 });
   } catch (error) {
     console.error("Billing offer reconciliation failed", error);

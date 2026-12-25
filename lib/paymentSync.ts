@@ -129,6 +129,19 @@ export async function syncVerifiedPayment(
         select: { id: true, creatorId: true },
       });
   const subscriptionCode = stringValue(charge.subscription?.subscription_code);
+
+  // A verified payment reference must not be reassigned
+  // to a different recurring subscription.
+  if (
+    existing?.paystackSubscriptionCode &&
+    subscriptionCode &&
+    existing.paystackSubscriptionCode !== subscriptionCode
+  ) {
+    throw new Error(
+      "Payment subscription identifiers conflict; review required"
+    );
+  }
+
   const offer = await db.billingOfferSubscription.findFirst({
     where: {
       OR: [
@@ -278,6 +291,9 @@ export async function syncVerifiedPayment(
   const result = {
     creatorId: creator.id,
     paystackReference: reference,
+    ...(subscriptionCode && receipt.revenueStatus === "LIVE"
+      ? { paystackSubscriptionCode: subscriptionCode }
+      : {}),
     ...details,
     ...receipt,
   };
@@ -287,9 +303,26 @@ export async function syncVerifiedPayment(
       action: existing ? "reconcile" : "import",
     };
   const payment = await db.paymentRecord.upsert({
-    where: { paystackReference: reference },
+    where: {
+      paystackReference: reference,
+      creatorId: creator.id,
+      ...(subscriptionCode
+        ? {
+            OR: [
+              { paystackSubscriptionCode: null },
+              { paystackSubscriptionCode: subscriptionCode },
+            ],
+          }
+        : {}),
+    },
     create: result,
-    update: { ...details, ...receipt },
+    update: {
+      ...details,
+      ...receipt,
+      ...(subscriptionCode && receipt.revenueStatus === "LIVE"
+        ? { paystackSubscriptionCode: subscriptionCode }
+        : {}),
+    },
   });
   if (writeProviderReceipt) {
     const tool = details.type.startsWith("PORTFOLIO_")
