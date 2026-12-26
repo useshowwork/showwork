@@ -176,3 +176,33 @@ test("ingredient before or after product name is recognized", () => {
     review("Glow Wash is fragrance-free.", "Daily wash?", { evidence }).reason,
   );
 });
+
+
+test("business overviews are not rejected solely because of length", () => {
+  const reply = "Showwork helps businesses manage their marketing in one workspace. You can plan content, organize your calendar, review creative work, and manage customer conversations across connected channels. It brings these everyday activities together so your team can work from one place.";
+
+  assert.ok(reply.split(/\s+/).length > 35);
+
+  const extra = {
+    stage: "discovery",
+    evidence: reply
+  };
+
+  assert.equal(
+    review(reply, "Tell me about Showwork", extra).text,
+    reply
+  );
+
+  assert.equal(needsStaff("Tell me about Showwork"), false);
+
+  for (const unsafe of [
+    "Showwork costs ₦42,500.",
+    "Your booking is confirmed.",
+    "Transfer to 1234567890."
+  ]) {
+    assert.ok(
+      review(unsafe, "Tell me about Showwork", extra).reason,
+      unsafe
+    );
+  }
+});
