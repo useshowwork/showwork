@@ -1,3 +1,4 @@
+import { refundStatus } from "@/lib/refundStatus";
 import Link from "next/link";
 import { Download, ReceiptText } from "lucide-react";
 import { db } from "@/lib/db";
@@ -14,6 +15,7 @@ export default async function BillingHistory({ creatorId, page, href }: {
   const totals = { count: 0, page: 1 };
   const where = { creatorId, revenueStatus: { in: ["LIVE", "UNVERIFIED"] } };
   let records;
+  let issues;
   try {
     totals.count = await db.paymentRecord.count({ where });
     totals.page = Math.min(page, Math.max(1, Math.ceil(totals.count / pageSize)));
@@ -23,6 +25,10 @@ export default async function BillingHistory({ creatorId, page, href }: {
       skip: (totals.page - 1) * pageSize,
       take: pageSize,
       select: { id: true, paystackReference: true, amountNgn: true, createdAt: true, type: true, tier: true, contentWorkspacePlan: true, revenueStatus: true },
+    });
+    issues = await db.partnerPaymentIssue.findMany({
+      where: { reference: { in: records.map(row => row.paystackReference ?? "") }, kind: { in: ["refund", "refund-request"] } },
+      select: { reference: true, state: true, kind: true, amountKobo: true },
     });
   } catch {
     return <section data-billing-card id="billing-history" className="rounded-[22px] border border-slate-200 bg-white p-5"><h2 className="text-lg font-medium">Billing history</h2><p role="alert" className="mt-2 text-sm text-slate-600">Billing history is temporarily unavailable.</p></section>;
@@ -53,7 +59,7 @@ export default async function BillingHistory({ creatorId, page, href }: {
                   <td data-label="Date" className="whitespace-nowrap px-4 py-3">{record.createdAt.toLocaleDateString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium" })}</td>
                   <td data-label="Description" className="px-4 py-3">{billingPaymentDescription(record)}</td>
                   <td data-label="Amount" className="whitespace-nowrap px-4 py-3 tabular-nums">₦{record.amountNgn.toLocaleString("en-NG")}</td>
-                  <td data-label="Payment status" className="px-4 py-3"><span className={record.revenueStatus === "LIVE" ? "rounded-full bg-[#eaf5dc] px-2 py-1 text-xs text-[#102A29]" : "rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700"}>{record.revenueStatus === "LIVE" ? "Paid" : "Unverified"}</span></td>
+                  <td data-label="Payment status" className="px-4 py-3"><span className={record.revenueStatus === "LIVE" ? "rounded-full bg-[#eaf5dc] px-2 py-1 text-xs text-[#102A29]" : "rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700"}>{record.revenueStatus === "LIVE" ? refundStatus(issues.filter(i => i.reference === record.paystackReference), record.amountNgn) || "Paid" : "Unverified"}</span></td>
                   <td data-label="Receipt" className="px-4 py-3">{record.revenueStatus === "LIVE" && record.paystackReference ?
                     <a href={`/api/billing/receipts/${encodeURIComponent(record.id)}`} className="inline-flex min-h-11 items-center gap-1.5 text-[#155FC7] hover:underline"><Download size={15} aria-hidden="true" /> Download</a> : "—"}</td>
                 </tr>

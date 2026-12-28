@@ -33,6 +33,8 @@ type Commission = {
   paymentAmountNgn: number;
   commissionPercent: number;
   commissionAmountNgn: number;
+  reversedAmountNgn: number;
+  onHold: boolean;
   status: CommissionStatus;
   earnedAt: string;
   approvedAt: string | null;
@@ -1365,7 +1367,8 @@ loadPayoutAccount();
                       </p>
 
                       <p className="mt-1 text-[9px] text-[#9AA0A8]">
-                        Earned
+                        {commission.onHold ? "Payment under review" : commission.reversedAmountNgn
+                          ? `${formatNgn(commission.reversedAmountNgn)} reversed` : "Earned"}
                       </p>
                     </div>
 

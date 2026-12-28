@@ -1,9 +1,10 @@
+import { expiredDelivery } from "@/lib/subscriptionExpiry";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentCreator } from "@/lib/auth";
-import { confirmRecurringCancellation } from "@/lib/paystack";
+import { confirmRecurringCancellation, resumeRecurringSubscription } from "@/lib/paystack";
 
-export async function POST() {
+export async function POST(req: Request) {
   const creator = await getCurrentCreator();
   if (!creator) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -11,22 +12,45 @@ export async function POST() {
     return NextResponse.json({ error: "No active subscription to cancel" }, { status: 400 });
   }
 
+  const resume = req && new URL(req.url).searchParams.get("action") === "resume";
+  const code = creator.paystackSubscriptionCode;
+  const customer = creator.paystackCustomerCode || "";
+  const scheduled = creator.subscriptionEndsAt;
+  if (resume && (!scheduled || scheduled <= new Date())) {
+    return NextResponse.json({ error: "This subscription cannot be resumed." }, { status: 409 });
+  }
+
   try {
-    await confirmRecurringCancellation(
-      creator.paystackSubscriptionCode,
-      creator.paystackCustomerCode || ""
-    );
+    const where = { id: creator.id, paystackSubscriptionCode: code, subscriptionEndsAt: scheduled };
+    if (resume) {
+      const refund = await db.partnerAuditEvent.findFirst({
+        where: { action: "RENEWAL_STOPPED_REFUND_RESERVED", detail: { path: ["subscriptionCode"], equals: code } },
+        select: { id: true },
+      });
+      if (refund) return NextResponse.json({
+        error: "Renewal is off for this refund. Contact support if you need help.",
+      }, { status: 409 });
+      await resumeRecurringSubscription(code, customer);
+      await db.creator.update({
+        where, data: { subscriptionEndsAt: null },
+      });
+      return NextResponse.json({ ok: true });
+    }
 
-    // Don't wait for the webhook to catch up — reflect the cancellation
-    // immediately so the dashboard updates right away.
+    const result = await confirmRecurringCancellation(code, customer,
+      creator.subscriptionActive ? { renewsAt: creator.subscriptionRenewsAt } : undefined);
+    const endsAt = scheduled ?? result.endsAt;
     await db.creator.update({
-      where: { id: creator.id },
-      data: { subscriptionActive: false, subscriptionTier: "FREE" },
+      where,
+      data: endsAt && endsAt > new Date()
+        ? { subscriptionEndsAt: endsAt, subscriptionRenewsAt: endsAt }
+        : expiredDelivery,
     });
-
-    return NextResponse.json({ ok: true });
-  } catch (err) {
-    console.error("Cancel subscription error:", err);
-    return NextResponse.json({ error: "Failed to cancel subscription" }, { status: 500 });
+    return NextResponse.json({ ok: true, endsAt });
+  } catch (error) {
+    console.error("Subscription renewal change failed", error);
+    return NextResponse.json({
+      error: "We couldn’t confirm the change. Please retry or contact support.",
+    }, { status: 502 });
   }
 }

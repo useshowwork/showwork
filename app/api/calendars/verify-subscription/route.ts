@@ -201,6 +201,7 @@ export async function POST() {
       data: {
         workspaceOfferSubscriptionId: transactionPlanCode ? await offerSubscriptionId(transactionPlanCode, creator.id) : null,
         contentWorkspacePlan: plan,
+        ...(matchedSubscription?.subscription_code !== creator.contentWorkspacePaystackSubscriptionCode && { contentWorkspaceSubscriptionEndsAt: null }),
         contentWorkspaceBillingStatus: "ACTIVE",
         contentWorkspaceBillingCycle: cycle,
         contentWorkspacePaystackCustomerCode:

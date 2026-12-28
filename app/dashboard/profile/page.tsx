@@ -381,6 +381,7 @@ export default async function ProfilePage() {
       contentWorkspaceTrialEndsAt: true,
       ...complimentaryAccessSelect, isComped: true,
       compedUntil: true,
+      contentWorkspaceSubscriptionEndsAt: true,
       contentWorkspaceSubscriptionRenewsAt: true,
     },
   });
@@ -815,9 +816,9 @@ export default async function ProfilePage() {
                   {creator.contentWorkspaceSubscriptionRenewsAt && (
                     <div className="mt-4 flex items-center justify-between border-t border-[#EAECF0] pt-4">
                       <span className="text-[10px] text-[#98A2B3]">
-                        Renews{" "}
+                        {creator.contentWorkspaceSubscriptionEndsAt ? "Ends" : "Renews"}{" "}
                         {formatDate(
-                          creator.contentWorkspaceSubscriptionRenewsAt
+                          creator.contentWorkspaceSubscriptionEndsAt ?? creator.contentWorkspaceSubscriptionRenewsAt
                         )}
                       </span>
 

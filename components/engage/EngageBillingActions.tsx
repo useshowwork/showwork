@@ -56,7 +56,7 @@ export default function EngageBillingActions() {
           Cancel Showwork Engage?
         </h2>
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          Your subscription and AI replies stop immediately. Existing
+          Automatic payments stop now. AI replies continue until your paid period ends. Existing
           conversations, leads, and business knowledge are preserved. You can
           subscribe again later.
         </p>

@@ -135,16 +135,55 @@ test('workspace complimentary access cannot keep cancelled delivery on Unlimited
   assert.equal(usage.limit, 1);
 });
 
-test('delivery cancellation resets its tier without changing workspace complimentary access', async () => {
-  let updated;
-  const cancel = load('app/api/subscription/cancel/route.ts', {
-    'next/server': { NextResponse: { json: body => body } },
-    '@/lib/auth': { getCurrentCreator: async () => ({ id: 'owner', paystackSubscriptionCode: 'delivery-sub', paystackEmailToken: 'token', isComped: true }) },
-    '@/lib/paystack': { confirmRecurringCancellation: async () => {} },
-    '@/lib/db': { db: { creator: { update: async args => { updated = args.data; } } } },
+for (const workspace of [false, true]) {
+  test((workspace ? 'workspace' : 'delivery') + ' cancellation retains access and can be resumed', async () => {
+    const endsAt = new Date(Date.now() + 86400000);
+    const prefix = workspace ? 'contentWorkspaceSubscription' : 'subscription';
+    const account = { id: 'owner', subscriptionActive: true, subscriptionTier: 'GROWTH',
+      contentWorkspaceBillingStatus: 'ACTIVE', contentWorkspacePaystackSubscriptionCode: 'workspace',
+      paystackSubscriptionCode: 'delivery', isComped: true, [prefix + 'EndsAt']: null };
+    const writes = [];
+    let refund = null;
+    const db = { partnerAuditEvent: { findFirst: async () => refund }, creator: { findUnique: async () => account, update: async ({data}) => {
+      writes.push(data); Object.assign(account, data);
+    } } };
+    const { load } = require('./helpers/load-typescript.cjs');
+    const route = load(workspace ? 'app/api/calendars/cancel-subscription/route.ts' : 'app/api/subscription/cancel/route.ts', {
+      '@/lib/auth': { getCurrentCreator: async () => account },
+      '@/lib/db': {db},
+      '@/lib/paystack': {
+        confirmRecurringCancellation: async () => ({ endsAt }),
+        resumeRecurringSubscription: async code => assert.equal(code, workspace ? 'workspace' : 'delivery'),
+      },
+    });
+    const post = action => route.POST(new Request('https://example.test/?action=' + action, { method: 'POST' }));
+    assert.equal((await post('resume')).status, 409);
+    assert.equal((await post('cancel')).status, 200);
+    assert.deepEqual(writes[0], {[prefix+'EndsAt']: endsAt, [prefix+'RenewsAt']: endsAt});
+    refund = {id:'refund'};
+    assert.equal((await post('resume')).status, 409);
+    assert.equal(writes.length,1);
+    refund = null;
+    assert.equal((await post('resume')).status, 200);
+    assert.deepEqual(writes[1], {[prefix+'EndsAt']: null});
+    account[prefix+'EndsAt'] = new Date(0);
+    assert.equal((await post('resume')).status, 409);
   });
-  assert.deepEqual(await cancel.POST(), { ok: true });
-  assert.deepEqual(updated, { subscriptionActive: false, subscriptionTier: 'FREE' });
+}
+
+test('expiry targets only elapsed paid periods and clears recurring credentials', async () => {
+  const writes = [];
+  const {expireSubscriptions} = load('lib/subscriptionExpiry.ts', {
+    '@/lib/db': {db: {creator: {updateMany: async args => writes.push(args)}}},
+  });
+  const now = new Date();
+  await expireSubscriptions('owner', now);
+  assert.deepEqual(writes[0].where, {id:'owner', subscriptionEndsAt:{lte:now}});
+  assert.equal(writes[0].data.subscriptionTier, 'FREE');
+  assert.equal(writes[0].data.paystackSubscriptionCode, null);
+  assert.deepEqual(writes[1].where, {id:'owner', contentWorkspaceSubscriptionEndsAt:{lte:now}});
+  assert.equal(writes[1].data.contentWorkspaceBillingStatus, 'PENDING_SETUP');
+  assert.equal(writes[1].data.contentWorkspacePaystackSubscriptionCode, null);
 });
 
 test('workspace trial and expired access keep their subscription checkout on Billing', () => {

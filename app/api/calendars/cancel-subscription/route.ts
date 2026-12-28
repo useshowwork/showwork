@@ -1,19 +1,11 @@
+import { expiredWorkspace } from "@/lib/subscriptionExpiry";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed, nativePolicyExecutionAllowed } from "@/lib/publishing/applicationBoundary";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { confirmRecurringCancellation } from "@/lib/paystack";
+import { confirmRecurringCancellation, resumeRecurringSubscription } from "@/lib/paystack";
 
-// POST — deliberate, self-service cancellation of the account-level
-// Marketing Workspace subscription.
-//
-// A deliberate cancellation is different from a failed renewal:
-// - OFFLINE = payment failed
-// - PENDING_SETUP = subscription deliberately cancelled
-//
-// Cancelling the Marketing Workspace subscription affects the whole
-// Marketing Workspace product for the account, including all workspaces
-// and included AI access.
+// Workspace and Engage share one recurring subscription.
 export async function POST(req: NextRequest) {
   /* canonical-integration-boundary */ if (publishingIntegrationInstalled()) { if (!nativePolicyExecutionAllowed("app/api/calendars/cancel-subscription/route.ts#POST@16")) { return await invokePublishingEntrypoint<never>("app/api/calendars/cancel-subscription/route.ts#POST@16",Array.from(arguments)); } } /* end-canonical-integration-boundary */
 
@@ -35,7 +27,8 @@ export async function POST(req: NextRequest) {
 
       contentWorkspaceBillingStatus: true,
       contentWorkspacePaystackSubscriptionCode: true,
-      contentWorkspacePaystackEmailToken: true,
+      contentWorkspaceSubscriptionEndsAt: true,
+      contentWorkspaceSubscriptionRenewsAt: true,
       contentWorkspacePaystackCustomerCode: true,
     },
   });
@@ -61,12 +54,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  /*
-   * Cancel the actual Paystack subscription first.
-   *
-   * If Paystack cancellation fails, we leave the local subscription
-   * active so the account isn't incorrectly locked out.
-   */
   if (
     !creator.contentWorkspacePaystackSubscriptionCode
   ) {
@@ -80,61 +67,45 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  {
-    try {
-      await confirmRecurringCancellation(
-        creator.contentWorkspacePaystackSubscriptionCode,
-        creator.contentWorkspacePaystackCustomerCode || ""
-      );
-    } catch (error) {
-      console.error(
-        "Failed to cancel Marketing Workspace subscription with Paystack:",
-        error
-      );
-
-      return NextResponse.json(
-        {
-          error:
-            "Failed to cancel with our payment provider — try again",
-        },
-        { status: 500 }
-      );
-    }
+  const resume = req && new URL(req.url).searchParams.get("action") === "resume";
+  const code = creator.contentWorkspacePaystackSubscriptionCode;
+  const customer = creator.contentWorkspacePaystackCustomerCode || "";
+  const scheduled = creator.contentWorkspaceSubscriptionEndsAt;
+  if (resume && (!scheduled || scheduled <= new Date())) {
+    return NextResponse.json({ error: "This subscription cannot be resumed." }, { status: 409 });
   }
 
-  /*
-   * Deliberate cancellation:
-   *
-   * PENDING_SETUP means there is no active paid subscription.
-   * The plan itself is retained so that when the customer subscribes
-   * again, we know which Marketing Workspace plan they were using.
-   */
-  await db.creator.update({
-    where: {
-      id: creator.id,
-    },
-    data: {
-      contentWorkspaceBillingStatus:
-        "PENDING_SETUP",
+  try {
+    const where = { id: creator.id, contentWorkspacePaystackSubscriptionCode: code, contentWorkspaceSubscriptionEndsAt: scheduled };
+    if (resume) {
+      const refund = await db.partnerAuditEvent.findFirst({
+        where: { action: "RENEWAL_STOPPED_REFUND_RESERVED", detail: { path: ["subscriptionCode"], equals: code } },
+        select: { id: true },
+      });
+      if (refund) return NextResponse.json({
+        error: "Renewal is off for this refund. Contact support if you need help.",
+      }, { status: 409 });
+      await resumeRecurringSubscription(code, customer);
+      await db.creator.update({
+        where, data: { contentWorkspaceSubscriptionEndsAt: null },
+      });
+      return NextResponse.json({ ok: true });
+    }
 
-      contentWorkspaceSubscriptionRenewsAt:
-        null,
-
-      contentWorkspacePaystackSubscriptionCode:
-        null,
-
-      contentWorkspacePaystackEmailToken:
-        null,
-
-      contentWorkspaceWentOfflineAt:
-        null,
-
-      contentWorkspacePendingSubscriptionRef:
-        null,
-    },
-  });
-
-  return NextResponse.json({
-    ok: true,
-  });
+    const result = await confirmRecurringCancellation(code, customer,
+      creator.contentWorkspaceBillingStatus === "ACTIVE" ? { renewsAt: creator.contentWorkspaceSubscriptionRenewsAt } : undefined);
+    const endsAt = scheduled ?? result.endsAt;
+    await db.creator.update({
+      where,
+      data: endsAt && endsAt > new Date()
+        ? { contentWorkspaceSubscriptionEndsAt: endsAt, contentWorkspaceSubscriptionRenewsAt: endsAt }
+        : expiredWorkspace,
+    });
+    return NextResponse.json({ ok: true, endsAt });
+  } catch (error) {
+    console.error("Subscription renewal change failed", error);
+    return NextResponse.json({
+      error: "We couldn’t confirm the change. Please retry or contact support.",
+    }, { status: 502 });
+  }
 }

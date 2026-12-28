@@ -4,6 +4,8 @@ import { refreshExpiredComplimentaryGrants } from "@/lib/complimentaryGrants";
 export async function POST(req: NextRequest) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
+    const { expireSubscriptions } = await import("@/lib/subscriptionExpiry");
+    await expireSubscriptions();
     const discounts = await reconcileOfferExpirations();
     const complimentaryAccounts = await refreshExpiredComplimentaryGrants();
     return NextResponse.json({ ...discounts, complimentaryAccounts }, { status: discounts.failed ? 503 : 200 });

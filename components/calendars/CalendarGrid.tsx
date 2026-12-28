@@ -8,7 +8,7 @@ function CalendarFilterPanel({ mobile, open, onClose, children, label = "Filters
 import type { ReactNode } from "react";
 import TeamFeedbackThread from "./TeamFeedbackThread";
 import contentStyles from "./ContentPlanner.module.css";
-import { calendarWeek, moveCalendarPeriod } from "@/lib/calendarView";
+import { calendarWeek, moveCalendarPeriod, calendarOpeningDate, calendarMonthFocus } from "@/lib/calendarView";
 import CreativeBriefEditor, { type BriefEditorState } from "./CreativeBriefEditor";
 import BulkApprovalBubble from "./BulkApprovalBubble";
 import ReusePostMedia from "./ReusePostMedia";
@@ -5031,14 +5031,33 @@ export default function CalendarGrid({
   }, [calendarId]);
 
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
-  useEffect(() => {
-    const date = new URLSearchParams(window.location.search).get("date");
-    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-    const focus = new Date(`${date}T12:00:00`);
-    if (Number.isFinite(focus.getTime())) setCurrentMonth(focus);
-  }, []);
-
   const [calendarPeriod, setCalendarPeriod] = useState<"day" | "week" | "month">("week");
+  const focusedDay = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const openCalendar = () => {
+      const date = new URLSearchParams(window.location.search).get("date");
+      setCurrentMonth(calendarOpeningDate(date));
+    };
+    openCalendar();
+    window.addEventListener("showwork-calendar-open", openCalendar);
+    return () => window.removeEventListener("showwork-calendar-open", openCalendar);
+  }, [calendarId]);
+
+  useEffect(() => {
+    if (viewMode !== "calendar" || calendarPeriod !== "month") return;
+    const frame = requestAnimationFrame(() => {
+      const cell = focusedDay.current;
+      if (!cell || !cell.getClientRects().length) return;
+      const top = cell.getBoundingClientRect().top;
+      // Keep the toolbar visible when the selected day is already in view.
+      if (top < 88 || top > window.innerHeight - 180) {
+        cell.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [calendarPeriod, currentMonth, isMobileLayout, viewMode]);
+
   const changeCalendarPeriod = (period: "day" | "week" | "month") => {
     setCalendarPeriod(period);
     try { localStorage.setItem("showwork:calendar-period", period); } catch { /* Selection still works. */ }
@@ -5360,7 +5379,10 @@ export default function CalendarGrid({
     ) ?? [];
 
   const goToPeriod = (delta: number) => {
-    setCurrentMonth(previous => moveCalendarPeriod(previous, calendarPeriod, delta));
+    setCurrentMonth(previous => {
+      const next = moveCalendarPeriod(previous, calendarPeriod, delta);
+      return calendarPeriod === "month" ? calendarMonthFocus(next) : next;
+    });
   };
   const weekDates = calendarWeek(currentMonth);
   const periodCells = calendarPeriod === "month" ? cells : calendarPeriod === "week" ? weekDates : [currentMonth];
@@ -5456,7 +5478,8 @@ export default function CalendarGrid({
                   onChange={event => {
                     if (!event.target.value) return;
                     const [y, m, d = 1] = event.target.value.split("-").map(Number);
-                    setCurrentMonth(new Date(y, m - 1, d));
+                    const selected = new Date(y, m - 1, d);
+                    setCurrentMonth(calendarPeriod === "month" ? calendarMonthFocus(selected) : selected);
                   }}
                   aria-label={calendarPeriod === "month" ? "Choose month" : "Choose date"}
                 />
@@ -5841,7 +5864,9 @@ export default function CalendarGrid({
               const dayColor = DAY_COLORS[date.getDay()];
               const todayDate = isToday(date);
               return (
-                <div key={date.getTime()} data-period={calendarPeriod} data-today={todayDate || undefined} className={contentStyles.dateCell}
+                <div key={date.getTime()}
+                  ref={date.getDate() === currentMonth.getDate() ? node => { focusedDay.current = node; } : undefined}
+                  data-period={calendarPeriod} data-today={todayDate || undefined} className={contentStyles.dateCell}
                   style={{
                     background: theme === "dark" ? `${dayColor}18` : `${dayColor}0C`,
                     border: `1px solid ${dayColor}35`,
@@ -5963,6 +5988,7 @@ export default function CalendarGrid({
               return (
                 <section
                   key={date.toISOString()}
+                  ref={date.getDate() === currentMonth.getDate() ? node => { focusedDay.current = node; } : undefined}
                   data-period={calendarPeriod}
                   data-today={todayDate || undefined}
                   className={contentStyles.dateCell}

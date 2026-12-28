@@ -51,14 +51,18 @@ export function createNativePolicyAdapters(deps:{database:OwnershipDatabase;pris
    const journal=async(label:string,result:unknown)=>deps.database.transaction(async tx=>{await tx.query(`INSERT INTO "PublishingApplicationOperation"("operationId",actor,"requestHash",result) VALUES($1,$2,$3,$4)`,[label,actor.id,hash,result]);});
    const billingFetch:typeof fetch=async(input,init)=>{
     const original=input instanceof Request?input:new Request(input,init),url=new URL(original.url),method=(init?.method??original.method).toUpperCase();
-    if(url.protocol!=='https:'||url.hostname!=='api.paystack.co'||url.port||url.username||url.password||!['GET','POST','PUT'].includes(method)||!/^\/(transaction|subscription|plan|customer|dedicated_account)(\/|$)/.test(url.pathname))throw Error('BILLING_ENDPOINT_DENIED');
+    const issueRead = webhook && method === "GET" && (
+      /^\/(refund|dispute)\/\d+$/.test(url.pathname) ||
+      (url.pathname === "/refund" && /^\?transaction=\d+$/.test(url.search))
+    );
+    if(url.protocol!=='https:'||url.hostname!=='api.paystack.co'||url.port||url.username||url.password||!['GET','POST','PUT'].includes(method)||(!issueRead&&!/^\/(transaction|subscription|plan|customer|dedicated_account)(\/|$)/.test(url.pathname)))throw Error('BILLING_ENDPOINT_DENIED');
     const invocation=operationId+'-billing-'+(++ordinal),body=await original.clone().text();
     let reference:string|undefined;try{const value=JSON.parse(body);if(typeof value.reference==='string')reference=value.reference;}catch{}
     await journal(invocation,{entrypoint,method,path:url.pathname,requestHash:policyHash(body),reference,invocationReserved:true});
     if(method==='POST'&&url.pathname==='/subscription/disable'){
      const code=JSON.parse(body).code;if(typeof code!=='string'||!code)throw Error('BILLING_SUBSCRIPTION_IDENTITY_REQUIRED');
      await deps.database.transaction(async tx=>{
-      const owners=(await tx.query(`SELECT id FROM "Creator" WHERE "contentWorkspacePaystackSubscriptionCode"=$1`,[code])).rows;
+      const owners=(await tx.query(`SELECT id FROM "Creator" WHERE "contentWorkspacePaystackSubscriptionCode"=$1 AND NOT ($2 AND "contentWorkspaceBillingStatus"='ACTIVE')`,[code,entrypoint==='app/api/calendars/cancel-subscription/route.ts#POST@16'])).rows;
       for(const owner of owners){heldOwners.add(owner.id);await tx.query(`INSERT INTO "PublishingBillingRevocationHold"("ownerId","operationId","invocationId","cancelledSubscriptionHash") VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,[owner.id,operationId,invocation,policyHash(code)]);
        await tx.query(`INSERT INTO "PublishingEligibilityHold"("intentId",revision,reason) SELECT p."intentId",p.revision,'BILLING_CANCELLATION_REVIEW_REQUIRED' FROM "PublishingRevisionPolicy" p JOIN "PublishingCanonicalRevision" r ON r."intentId"=p."intentId" AND r.revision=p.revision JOIN "PublishingJob" j ON j.id=r."jobId" WHERE p."ownerId"=$1 AND j.phase IN ('READY','PREPARED','EXTERNAL_PENDING') ON CONFLICT DO NOTHING`,[owner.id]);}
      });

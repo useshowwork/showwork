@@ -215,6 +215,11 @@ export default function CalendarWorkspaceShell({
     visibleSections.find((section) => section.id === "content") ??
     visibleSections[0];
 
+  // Visited panels stay mounted, so reopening the calendar needs a fresh date.
+  useEffect(() => {
+    if (active.id === "content") window.dispatchEvent(new Event("showwork-calendar-open"));
+  }, [active.id]);
+
   const nav = useMemo<NavCluster[]>(() => {
     const byId = (id: WorkspaceSectionId) =>
       visibleSections.find((section) => section.id === id);
@@ -287,6 +292,7 @@ export default function CalendarWorkspaceShell({
       url.searchParams.set("view", id);
       window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
     }
+    if (id === "content" && active.id === id) window.dispatchEvent(new Event("showwork-calendar-open"));
     document.getElementById("workspace-main")?.scrollTo({ top: 0, behavior: "instant" });
     window.scrollTo({ top: 0, behavior: "instant" });
   };

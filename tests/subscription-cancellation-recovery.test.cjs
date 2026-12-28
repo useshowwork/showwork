@@ -20,10 +20,11 @@ function loadPaystack(response) {
 
   const mockFetch = async (url, options) => {
     requests.push({ url, options });
+    const body = Array.isArray(response.body) ? response.body.shift() : response.body;
     return {
       ok: response.ok !== false,
       status: response.ok === false ? 400 : 200,
-      json: async () => response.body,
+      json: async () => body,
     };
   };
 
@@ -39,6 +40,7 @@ function loadPaystack(response) {
     process: {
       env: { PAYSTACK_SECRET_KEY: "synthetic-test-key" },
     },
+    AbortSignal,
     console,
   });
 
@@ -164,4 +166,41 @@ test("confirmed cancellation sends exact code and token", async () => {
       token: "synthetic-token",
     }
   );
+});
+
+test("disabling preserves the verified date even if Paystack clears it", async () => {
+  const date = "2099-04-04T13:00:00.000Z";
+  const {api, requests} = loadPaystack({body: [
+    subscription({status:"active", next_payment_date:date}),
+    {status:true}, subscription({status:"non-renewing"}),
+  ]});
+  const result = await api.confirmRecurringCancellation("SUB_test","CUS_test",{renewsAt:null});
+  assert.equal(result.endsAt.toISOString(), date);
+  assert.match(requests[1].url, /subscription\/disable$/);
+});
+
+test("resume requires verified active status after enabling", async () => {
+  for (const status of ["active", "non-renewing"]) {
+    const {api, requests} = loadPaystack({body: [
+      subscription({status:"non-renewing"}), {status:true}, subscription({status}),
+    ]});
+    const promise = api.resumeRecurringSubscription("SUB_test","CUS_test");
+    if (status === "active") await promise;
+    else await assert.rejects(promise);
+    assert.match(requests[1].url, /subscription\/enable$/);
+  }
+});
+
+test("a missing paid end date fails before any provider change", async () => {
+  const {api, requests} = loadPaystack({body: subscription({status:"active"})});
+  await assert.rejects(api.confirmRecurringCancellation("SUB_test","CUS_test",{renewsAt:null}));
+  assert.equal(requests.length, 1);
+});
+
+test("an already disabled plan can recover its stored paid end date", async () => {
+  const {api, requests} = loadPaystack({body: subscription({status:"non-renewing"})});
+  const renewsAt = new Date(Date.now() + 86400000);
+  const result = await api.confirmRecurringCancellation("SUB_test","CUS_test",{renewsAt});
+  assert.equal(result.endsAt, renewsAt);
+  assert.equal(requests.length, 1);
 });

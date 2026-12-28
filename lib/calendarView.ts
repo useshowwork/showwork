@@ -9,3 +9,14 @@ export function moveCalendarPeriod(anchor: Date, period: CalendarPeriod, delta: 
     ? new Date(anchor.getFullYear(), anchor.getMonth() + delta, 1)
     : new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + delta * (period === "week" ? 7 : 1));
 }
+
+export function calendarOpeningDate(date: string | null, today = new Date()): Date {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return today;
+  const focus = new Date(`${date}T12:00:00`);
+  return focus.getDate() === Number(date.slice(-2)) ? focus : today;
+}
+
+export function calendarMonthFocus(month: Date, today = new Date()): Date {
+  return month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
+    ? today : month;
+}

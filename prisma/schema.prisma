@@ -102,6 +102,7 @@ model Creator {
   paystackSubscriptionCode String?
   paystackEmailToken       String?
   subscriptionRenewsAt     DateTime?
+  subscriptionEndsAt       DateTime?
 
   // The start of the current billing cycle for a paid tier — updated to
   // "now" every time a subscription is created or renews, so project
@@ -198,6 +199,7 @@ model Creator {
   contentWorkspacePaystackEmailToken       String?
   contentWorkspacePaystackCustomerCode     String?
   contentWorkspaceSubscriptionRenewsAt     DateTime?
+  contentWorkspaceSubscriptionEndsAt       DateTime?
   contentWorkspacePendingSubscriptionRef   String?               @unique
   contentWorkspaceWentOfflineAt            DateTime?
 

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { fetchPartnerPaymentIssue } from "@/lib/paystack";
+import { fetchPartnerPaymentIssue, refundsForTransaction, verifyTransaction } from "@/lib/paystack";
 
 export function issueImpact(issues: { id?: string; kind: string; relatedIssueId?: string | null; state: string; amountKobo: number }[], paymentNgn: number, commissionNgn: number) {
   const refunds = issues.filter(i=>i.kind === "refund" && i.state === "LOSS").reduce((n,i)=>n+i.amountKobo,0);
@@ -29,16 +29,21 @@ export async function reconcilePartnerIssues(tx: import("@prisma/client").Prisma
   await tx.referralCommission.update({ where: { id: commission.id }, data: impact });
   await tx.partnerAuditEvent.create({ data: { actorId: "paystack", targetId: commission.id, action: "COMMISSION_PAYMENT_RECONCILED", detail: { reference, ...impact, recoveryRequired: commission.status === "PAID" && impact.reversedAmountNgn > commission.recoverySettledNgn } } });
 }
-export async function syncPartnerPaymentIssue(kind: "refund" | "dispute", id: string) {
+export async function syncPartnerPaymentIssue(kind: "refund" | "dispute", id: string, expectedReference?: string) {
   const data = await fetchPartnerPaymentIssue(kind, id);
   const transaction = data.transaction;
   const reference = transaction?.reference ?? data.transaction_reference ?? data.merchant_transaction_reference;
   if (typeof reference !== "string" || !reference) throw new Error("Provider payment issue has no transaction reference");
-  if ((data.domain ?? transaction?.domain) !== "live" || (data.currency ?? transaction?.currency) !== "NGN") return;
+  if (expectedReference && reference !== expectedReference) throw new Error("Unexpected refund transaction");
+  if ((data.domain ?? transaction?.domain) !== "live" || (data.currency ?? transaction?.currency) !== "NGN") {
+    if (expectedReference) throw new Error("Expected a live NGN payment");
+    return;
+  }
   let state = "HOLD";
   let amountKobo = 0;
   if (kind === "refund") {
-    if (data.status === "processed") { state = "LOSS"; amountKobo = Number(data.amount); }
+    amountKobo = Number(data.amount ?? 0);
+    if (data.status === "processed") state = "LOSS";
     else if (data.status === "failed") state = "CLEAR";
   } else if (data.status === "resolved" && data.resolution === "merchant-accepted") {
     state = "LOSS"; amountKobo = Number(data.refund_amount);
@@ -52,6 +57,34 @@ export async function syncPartnerPaymentIssue(kind: "refund" | "dispute", id: st
     if (existing?.state === "LOSS") { state = "LOSS"; amountKobo = Math.max(existing.amountKobo, amountKobo); }
     const relatedIssueId = kind === "refund" && data.dispute ? `dispute:${typeof data.dispute === "object" ? data.dispute.id : data.dispute}` : null;
     await tx.partnerPaymentIssue.upsert({ where: { id: `${kind}:${id}` }, create: { id: `${kind}:${id}`, reference, kind, state, amountKobo, relatedIssueId }, update: { state, amountKobo, relatedIssueId } });
+    if (kind === "refund") {
+      const payment = await tx.paymentRecord.findUnique({ where: { paystackReference: reference } });
+      const request = payment && await tx.partnerPaymentIssue.findUnique({ where: { id: "refund-request:" + payment.id } });
+      if (payment && request && request.reference === reference &&
+          (request.relatedIssueId === "refund:" + id || (!request.relatedIssueId &&
+           (data.reference === "showwork-" + payment.id || Number(data.amount) === request.amountKobo)))) {
+        // The verified provider issue now owns the hold or reversal.
+        await tx.partnerPaymentIssue.update({ where: { id: request.id }, data: {
+          state: "CLEAR", relatedIssueId: "refund:" + id,
+        } });
+        if (state === "LOSS" && amountKobo === payment.amountNgn * 100 && existing?.state !== "LOSS") {
+          const { endRefundedPlan } = await import("@/lib/endRefundedPlan");
+          await endRefundedPlan(tx, payment);
+        }
+      }
+    }
     await reconcilePartnerIssues(tx, reference);
   }, { isolationLevel: "Serializable" });
+}
+
+// Paystack refund notifications can omit the refund ID. Always fetch the
+// underlying refund records before changing any financial balance.
+export async function syncRefundNotification(reference: string) {
+  if (!reference) throw new Error("Missing transaction reference");
+  const result = await verifyTransaction(reference);
+  if (!result.status || result.data?.reference !== reference || result.data.domain !== "live")
+    throw new Error("Refund transaction verification failed");
+  const refunds = await refundsForTransaction(result.data.id);
+  if (!refunds.length) throw new Error("Refund not available yet");
+  for (const row of refunds) await syncPartnerPaymentIssue("refund", String(row.id), reference);
 }

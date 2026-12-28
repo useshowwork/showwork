@@ -162,7 +162,7 @@
   border-radius: 14px;
   overflow: hidden;
 }
-.dateCell[data-period="month"] { min-height: 190px; }
+.dateCell[data-period="month"] { min-height: 190px; scroll-margin-top: 96px; }
 .dateHeading { display:flex; align-items:center; justify-content:space-between; gap:5px; padding-bottom:6px; }
 .dateIdentity { display:flex; align-items:center; gap:7px; min-width:0; }
 .dateNumber { display:flex; align-items:center; gap:5px; font-size:22px; font-weight:700; line-height:1.15; letter-spacing:-.04em; }

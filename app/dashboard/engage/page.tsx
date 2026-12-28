@@ -203,7 +203,7 @@ export default async function EngagePage({
                         <EngageStart active={false} existingSubscription={false} billingCycle={cycle} />
                       </div>
                     </details>
-                  ) : creator.contentWorkspaceBillingStatus === "ACTIVE" && creator.contentWorkspacePlan === "ENGAGE" ? <EngageBillingActions /> : null}
+                  ) : creator.contentWorkspaceBillingStatus === "ACTIVE" && creator.contentWorkspacePlan === "ENGAGE" ? (creator.contentWorkspaceSubscriptionEndsAt ? <a href="/dashboard/billing?product=engage">Renewal off · Manage subscription</a> : <EngageBillingActions />) : null}
                 </>
               ) : (
                 <>

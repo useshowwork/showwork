@@ -156,7 +156,7 @@ export function BillingDetailsForm({ initialDetails, available }: { initialDetai
   );
 }
 
-export function BillingCancellation({ delivery, product }: { delivery: boolean; product: string }) {
+export function BillingCancellation({ delivery, product, resume }: { resume?: boolean; delivery: boolean; product: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -166,31 +166,33 @@ export function BillingCancellation({ delivery, product }: { delivery: boolean; 
     setBusy(true);
     setError("");
     try {
-      const response = await calendarMutationFetch(delivery ? "/api/subscription/cancel" : "/api/calendars/cancel-subscription", { method: "POST" });
+      const endpoint = delivery ? "/api/subscription/cancel" : "/api/calendars/cancel-subscription";
+      const response = await calendarMutationFetch(endpoint + (resume ? "?action=resume" : ""), { method: "POST" });
       if (!response.ok) {
         const result = await response.json();
-        throw new Error(result.error || "Couldn’t cancel. Try again.");
+        throw new Error(result.error || "Couldn’t change automatic renewal. Try again.");
       }
       dialog.current?.close();
       router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Couldn’t cancel. Try again.");
+      setError(failure instanceof Error ? failure.message : "Couldn’t change automatic renewal. Try again.");
     } finally {
       setBusy(false);
     }
   }
 
   return <>
-    <button type="button" className={secondary} onClick={() => { setError(""); dialog.current?.showModal(); }}>Cancel subscription</button>
+    <button type="button" className={secondary} onClick={() => { setError(""); dialog.current?.showModal(); }}>{resume ? "Resume subscription" : "Cancel subscription"}</button>
     <dialog ref={dialog} className={modal} aria-labelledby="cancel-plan-title" onCancel={event => { if (busy) event.preventDefault(); }}>
-      <h2 id="cancel-plan-title" className="text-xl font-medium">Cancel {product}?</h2>
+      <h2 id="cancel-plan-title" className="text-xl font-medium">{resume ? "Resume" : "Cancel"} {product}?</h2>
       <p className="mt-3 text-sm leading-6 text-slate-600">
-        {delivery ? "Recurring payments stop and Project Delivery switches to Free immediately. Published projects stay live." : "Recurring payments and paid access stop immediately."}
+        {resume ? "Automatic payments will restart on your next billing date." : "Automatic payments will stop. You’ll keep paid access until the end of your current billing period."}
+        {!resume && delivery && " Project Delivery then switches to Free. Published projects stay live."}
       </p>
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" className={secondary} disabled={busy} onClick={() => dialog.current?.close()}>Keep subscription</button>
-        <button type="button" className="min-h-11 rounded-lg bg-red-700 px-4 text-sm font-medium text-white disabled:opacity-60" disabled={busy} onClick={() => void cancel()}>{busy ? "Cancelling…" : "Confirm cancellation"}</button>
+        <button type="button" className={secondary} disabled={busy} onClick={() => dialog.current?.close()}>{resume ? "Keep renewal off" : "Keep subscription"}</button>
+        <button type="button" className="min-h-11 rounded-lg bg-red-700 px-4 text-sm font-medium text-white disabled:opacity-60" disabled={busy} onClick={() => void cancel()}>{busy ? "Updating…" : resume ? "Confirm renewal" : "Confirm cancellation"}</button>
       </div>
     </dialog>
   </>;

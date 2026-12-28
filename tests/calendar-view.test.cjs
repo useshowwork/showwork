@@ -20,3 +20,19 @@ test('monthly navigation cannot skip February from a 31-day anchor', () => {
   assert.deepEqual(key(moveCalendarPeriod(new Date(2027,0,31),'month',1)),[2027,2,1]);
   assert.deepEqual(key(moveCalendarPeriod(new Date(2027,0,31),'month',-1)),[2026,12,1]);
 });
+
+test('opening the calendar follows local today unless a valid date was linked', () => {
+  const {calendarOpeningDate} = load('lib/calendarView.ts');
+  const today = new Date(2026,11,28,0,1);
+  for (const date of [null, '', 'invalid', '2026-02-30']) {
+    assert.deepEqual(key(calendarOpeningDate(date,today)), [2026,12,28]);
+  }
+  assert.deepEqual(key(calendarOpeningDate('2027-01-03',today)), [2027,1,3]);
+});
+
+test('returning to this month focuses today and other months keep their first day', () => {
+  const {calendarMonthFocus} = load('lib/calendarView.ts');
+  const today = new Date(2026,11,28);
+  assert.deepEqual(key(calendarMonthFocus(new Date(2026,11,1),today)), [2026,12,28]);
+  assert.deepEqual(key(calendarMonthFocus(new Date(2027,11,1),today)), [2027,12,1]);
+});

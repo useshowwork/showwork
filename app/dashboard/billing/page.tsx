@@ -216,6 +216,7 @@ export default async function BillingPage({
           data: {
             deliveryOfferSubscriptionId: planCode ? await offerSubscriptionId(planCode, creator.id) : null,
             subscriptionActive: true,
+            ...(matchingSub?.subscription_code !== creator.paystackSubscriptionCode && { subscriptionEndsAt: null }),
             subscriptionTier: tier,
             subscriptionCycle: cycle,
 
@@ -279,6 +280,7 @@ export default async function BillingPage({
   contentWorkspaceBillingCycle: true,
   contentWorkspaceTrialUsedAt: true,
   contentWorkspaceTrialEndsAt: true,
+  contentWorkspaceSubscriptionEndsAt: true,
   contentWorkspaceSubscriptionRenewsAt: true,
   ...complimentaryAccessSelect, isComped: true,
   compedUntil: true,
@@ -288,7 +290,7 @@ export default async function BillingPage({
     billingPriceQuotes(creator.id),
   ]);
 
-  if (workspaceBilling?.contentWorkspaceBillingStatus === "ACTIVE") {
+  if (!creator.contentWorkspaceSubscriptionEndsAt && workspaceBilling?.contentWorkspaceBillingStatus === "ACTIVE") {
     workspaceBilling.contentWorkspaceSubscriptionRenewsAt = await syncContentWorkspaceRenewal(creator.id);
   }
 
@@ -322,6 +324,7 @@ export default async function BillingPage({
       benefits={<BillingBenefits creator={creator} showManageLink={false} />}
       account={{
         deliveryActive: creator.subscriptionActive,
+        deliveryEndsAt: creator.subscriptionEndsAt,
         deliveryTier: creator.subscriptionTier,
         deliveryCycle: creator.subscriptionCycle,
         deliveryRenewsAt: creator.subscriptionRenewsAt,

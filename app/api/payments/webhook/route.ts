@@ -1,4 +1,4 @@
-import { syncPartnerPaymentIssue } from "@/lib/partnerPaymentIssues";
+import { syncPartnerPaymentIssue, syncRefundNotification } from "@/lib/partnerPaymentIssues";
 import { publishingIntegrationInstalled, invokePublishingEntrypoint, assertLegacyPublishingAllowed, nativePolicyExecutionAllowed } from "@/lib/publishing/applicationBoundary";
 import { syncVerifiedPayment } from "@/lib/paymentSync";
 import { extractPaystackPlanCode } from "@/lib/paystackPlan";
@@ -184,7 +184,11 @@ export async function POST(req: NextRequest) {
   if (typeof event.event === "string" && (event.event.startsWith("refund.") || event.event.startsWith("charge.dispute."))) {
     try {
       const kind = event.event.startsWith("refund.") ? "refund" : "dispute";
-      await syncPartnerPaymentIssue(kind, String(event.data?.id ?? ""));
+      if (kind === "refund" && !event.data?.id) {
+        await syncRefundNotification(String(event.data?.transaction_reference ?? ""));
+      } else {
+        await syncPartnerPaymentIssue(kind, String(event.data?.id ?? ""));
+      }
       return NextResponse.json({ received: true });
     } catch { return NextResponse.json({ error: "Payment review verification failed; retry required." }, { status: 503 }); }
   }
@@ -395,6 +399,7 @@ export async function POST(req: NextRequest) {
               ? await offerSubscriptionId(planCode, creator.id)
               : null,
             contentWorkspacePlan: plan,
+            ...(creator.contentWorkspacePaystackSubscriptionCode !== data.subscription_code && { contentWorkspaceSubscriptionEndsAt: null }),
             contentWorkspaceBillingStatus: "ACTIVE",
             contentWorkspaceBillingCycle: cycle,
 
@@ -735,6 +740,7 @@ export async function POST(req: NextRequest) {
                 ? await offerSubscriptionId(planCode, existing.id)
                 : null,
               subscriptionActive: true,
+              ...(existing.paystackSubscriptionCode !== data.subscription_code && { subscriptionEndsAt: null }),
               subscriptionTier: tier,
               subscriptionCycle: cycle,
               paystackCustomerCode: data.customer?.customer_code ?? null,
@@ -1102,10 +1108,11 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        if (creator) {
-          await db.creator.update({
+        if (creator && !creator.contentWorkspaceSubscriptionEndsAt) {
+          await db.creator.updateMany({
             where: {
-              id: creator.id,
+              id: creator.id, contentWorkspaceSubscriptionEndsAt: null,
+              contentWorkspacePaystackSubscriptionCode: subscriptionCode,
             },
             data: {
               contentWorkspaceBillingStatus: "OFFLINE",
@@ -1271,10 +1278,9 @@ export async function POST(req: NextRequest) {
       if (customerEmail) {
         await db.creator.updateMany({
           where: {
-            email: {
-              equals: customerEmail,
-              mode: "insensitive",
-            },
+            subscriptionEndsAt: null,
+            ...(getSubscriptionCode(event.data) && { paystackSubscriptionCode: getSubscriptionCode(event.data) }),
+            email: { equals: customerEmail, mode: "insensitive" },
           },
           data: {
             subscriptionActive: false,
@@ -1346,10 +1352,15 @@ export async function POST(req: NextRequest) {
             wentOfflineAt: new Date(),
           },
         });
+      } else if (contentWorkspaceAccount?.contentWorkspaceSubscriptionEndsAt) {
+        const { expireSubscriptions } = await import("@/lib/subscriptionExpiry");
+        await expireSubscriptions(contentWorkspaceAccount.id);
       } else if (contentWorkspaceAccount) {
-        await db.creator.update({
+        await db.creator.updateMany({
           where: {
             id: contentWorkspaceAccount.id,
+            contentWorkspaceSubscriptionEndsAt: null,
+            contentWorkspacePaystackSubscriptionCode: subscriptionCode,
           },
           data: {
             contentWorkspaceBillingStatus: "OFFLINE",
@@ -1377,9 +1388,14 @@ export async function POST(req: NextRequest) {
           },
         });
       } else {
+        const { expiredDelivery } = await import("@/lib/subscriptionExpiry");
+        await db.creator.updateMany({
+          where: { paystackSubscriptionCode: subscriptionCode, subscriptionEndsAt: { lte: new Date() } },
+          data: expiredDelivery,
+        });
         await db.creator.updateMany({
           where: {
-            paystackSubscriptionCode: subscriptionCode,
+            paystackSubscriptionCode: subscriptionCode, subscriptionEndsAt: null,
           },
           data: {
             subscriptionActive: false,

@@ -40,6 +40,7 @@ type BillingSubscriptionsProps = {
   history?: React.ReactNode;
   account?: {
     deliveryActive: boolean;
+    deliveryEndsAt?: Date | null;
     deliveryTier: "FREE" | keyof typeof TIERS;
     deliveryCycle: BillingCycle | null;
     deliveryRenewsAt: Date | null;
@@ -79,6 +80,7 @@ usage: {
   contentWorkspaceBillingCycle: BillingCycle | null;
   contentWorkspaceTrialUsedAt: Date | null;
   contentWorkspaceTrialEndsAt: Date | null;
+  contentWorkspaceSubscriptionEndsAt?: Date | null;
   contentWorkspaceSubscriptionRenewsAt: Date | null;
   isComped: boolean;
   compedUntil: Date | null;
@@ -314,12 +316,14 @@ function getWorkspaceStatus(
 }
 
 function DeliverySubscription({
+  ending,
   offerPrices = {},
   usage,
   selectedTier,
   selectedCycle,
 }: {
   offerPrices?: OfferPrices;
+  ending?: boolean;
   usage: BillingSubscriptionsProps["usage"];
   selectedTier: string | null;
   selectedCycle: BillingCycle;
@@ -476,12 +480,12 @@ function DeliverySubscription({
                   {isCurrent ? (
                     <div className="space-y-3">
                       {offer && plan.key !== "FREE" && <SubscribeButton tier={plan.key} cycle={selectedCycle} label="Activate this offer" />}
-                      {usage.tier !== "FREE" && !usage.complimentary && (
+                      {usage.tier !== "FREE" && !usage.complimentary && !ending && (
                         <CancelSubscriptionButton />
                       )}
                     </div>
                   ) : plan.key === "FREE" ? (
-                    usage.complimentary ? <span className="text-xs text-[#667085]">Complimentary access is active</span> : <CancelSubscriptionButton label="Downgrade to Free" />
+                    usage.complimentary ? <span className="text-xs text-[#667085]">Complimentary access is active</span> : ending ? <span>Downgrade scheduled</span> : <CancelSubscriptionButton label="Downgrade to Free" />
                   ) : (
                     <SubscribeButton
                       tier={plan.key}
@@ -609,7 +613,7 @@ function ContentWorkspaceSubscription({
             {complimentaryPeriod ? (
               <span className="text-xs text-slate-600">{complimentaryPeriod.detail}</span>
             ) : billingStatus === "ACTIVE" && workspaceBilling?.contentWorkspaceSubscriptionRenewsAt ? (
-              <span className="text-xs text-slate-600">Renews {formatDate(workspaceBilling.contentWorkspaceSubscriptionRenewsAt)}</span>
+              <span className="text-xs text-slate-600">{workspaceBilling.contentWorkspaceSubscriptionEndsAt ? "Ends" : "Renews"} {formatDate(workspaceBilling.contentWorkspaceSubscriptionRenewsAt)}</span>
             ) : billingStatus === "TRIAL" && !restoreAccess && trialEnd ? (
               <span className="text-xs text-slate-600">Ends {formatDate(trialEnd)}</span>
             ) : null}
@@ -632,6 +636,7 @@ function ContentWorkspaceSubscription({
           onBusyChange={setSwitchBusy}
           billingStatus={billingStatus}
           billingCycle={billingCycle}
+          ending={!!workspaceBilling?.contentWorkspaceSubscriptionEndsAt}
           subscriptionRenewsAt={workspaceBilling?.contentWorkspaceSubscriptionRenewsAt?.toISOString() ?? null}
           trialEndsAt={workspaceBilling?.contentWorkspaceTrialEndsAt?.toISOString() ?? null}
         />
@@ -835,6 +840,7 @@ export default function BillingSubscriptions({
     ? account?.deliveryAmount ?? (currentCycle === "ANNUAL" ? deliveryPrice?.priceNgnAnnual : deliveryPrice?.priceNgnMonthly)
     : workspaceBilling?.recurringPriceNgn ?? workspacePrice
     : ["Free", "Trial", "Complimentary access"].includes(status) ? 0 : null;
+  const endsAt = hasPaidPlan ? (isDelivery ? account?.deliveryEndsAt : workspaceBilling?.contentWorkspaceSubscriptionEndsAt) : null;
   const nextPayment = hasPaidPlan ? (isDelivery ? account?.deliveryRenewsAt : workspaceBilling?.contentWorkspaceSubscriptionRenewsAt) : null;
   const seats = currentWorkspace && (workspacePaid || workspaceTrial) ? currentWorkspace.collaborators : null;
 
@@ -903,7 +909,7 @@ export default function BillingSubscriptions({
                   </div>
                   <div className="text-left sm:text-right">
                     <p className="text-3xl font-semibold leading-none tracking-tight tabular-nums">{amount == null ? "—" : formatNaira(amount)}{hasPaidPlan && <span className="ml-1 text-sm font-normal tracking-normal text-slate-600">/ {currentCycle === "ANNUAL" ? "year" : "month"}</span>}</p>
-                    <p className="mt-2 text-xs leading-5 text-slate-600">{workspaceTrial ? `Trial ends ${formatDate(workspaceBilling?.contentWorkspaceTrialEndsAt ?? null)}` : nextPayment ? `Next payment ${formatDate(nextPayment)}` : hasPaidPlan ? "Next payment date unavailable" : "No payment scheduled"}</p>
+                    <p className="mt-2 text-xs leading-5 text-slate-600">{workspaceTrial ? `Trial ends ${formatDate(workspaceBilling?.contentWorkspaceTrialEndsAt ?? null)}` : endsAt ? `Your subscription ends on ${formatDate(endsAt)}. You will not be charged again.` : nextPayment ? `Next payment ${formatDate(nextPayment)}` : hasPaidPlan ? "Next payment date unavailable" : "No payment scheduled"}</p>
                   </div>
                 </div>
                 <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
@@ -914,7 +920,7 @@ export default function BillingSubscriptions({
               </div>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 bg-[#f8fafc] px-4 py-3 sm:px-5">
                 <a href="#subscription-details" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#155FC7] px-4 text-sm font-medium text-white hover:bg-[#114f9f]">Manage plan <ArrowRightIcon /></a>
-                {hasPaidPlan && (!isDelivery || account.deliveryCard) && <BillingCancellation key={selectedProduct} delivery={isDelivery} product={selected?.title ?? "subscription"} />}
+                {hasPaidPlan && (!isDelivery || account.deliveryCard) && <BillingCancellation resume={!!endsAt} key={selectedProduct} delivery={isDelivery} product={selected?.title ?? "subscription"} />}
                 {hasPaidPlan && selectedCycle !== currentCycle && (
                   <SubscriptionCheckoutButton
                     product={isDelivery ? "DELIVERY" : "CONTENT_WORKSPACE"}
@@ -948,7 +954,7 @@ export default function BillingSubscriptions({
             </nav>}
           </div>
           {selectedProduct === "delivery" ? (
-            <DeliverySubscription offerPrices={offerPrices} usage={usage} selectedTier={selectedTier} selectedCycle={selectedCycle} />
+            <DeliverySubscription ending={!!endsAt} offerPrices={offerPrices} usage={usage} selectedTier={selectedTier} selectedCycle={selectedCycle} />
           ) : selectedProduct === "content-workspace" ? (
             <ContentWorkspaceSubscription selectedTier={selectedTier} offerPrices={offerPrices} workspaceBilling={workspaceBilling} selectedCycle={selectedCycle} />
           ) : selectedProduct === "portfolio" ? (

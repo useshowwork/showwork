@@ -1,3 +1,5 @@
+import { refundStatus } from "@/lib/refundStatus";
+import SubscriptionRefund from "@/components/admin/SubscriptionRefund";
 import { getAdminPaymentHistory } from "@/lib/adminPaymentHistory";
 import { getLiveRevenueTotals } from "@/lib/livePaymentRevenue";
 import PartnerTag from "@/components/admin/PartnerTag";
@@ -328,6 +330,12 @@ export default async function CreatorDetailPage({
 
   const paymentRecords = await getAdminPaymentHistory({creatorId:creator.id,limit:50});
 
+  const [issues, commissions] = await Promise.all([
+    db.partnerPaymentIssue.findMany({ where: { reference: { in: paymentRecords.map(p => p.paystackReference ?? "") } } }),
+    db.referralCommission.findMany({ where: { paymentRecordId: { in: paymentRecords.map(p => p.id) } } }),
+  ]);
+  const refunded = issues.filter(i => i.kind === "refund" && i.state === "LOSS")
+    .reduce((total, issue) => total + issue.amountKobo / 100, 0);
   const deliveryRevenue = await getLiveRevenueTotals({creatorId:creator.id,tool:"delivery"});
   const workspaceRevenue = await getLiveRevenueTotals({creatorId:creator.id,tool:"workspace"});
   const portfolioTotals = await getLiveRevenueTotals({creatorId:creator.id,tool:"portfolio"});
@@ -494,7 +502,7 @@ export default async function CreatorDetailPage({
           />
 
           <StatCard
-            label="Total revenue"
+            label="Gross revenue"
             value={formatMoney(totalRevenue)}
             description={`${paymentRecords.length} recent payment records`}
             accent={COLOR.green}
@@ -904,7 +912,7 @@ export default async function CreatorDetailPage({
             {/* Payments */}
             <Section
               title="Billing history"
-              description="Recent payment records associated with this account."
+              description={`Recent payments · ${formatMoney(refunded)} refunded · ${formatMoney(paymentRecords.reduce((n, p) => n + p.amountNgn, 0) - refunded)} net across the payments shown`}
             >
               {paymentRecords.length === 0 ? (
                 <div className="px-5 py-10 text-center sm:px-6">
@@ -914,7 +922,12 @@ export default async function CreatorDetailPage({
                 </div>
               ) : (
                 <div className="divide-y" style={{ borderColor: COLOR.border }}>
-                  {paymentRecords.map((payment) => (
+                  {paymentRecords.map((payment) => {
+                    const reviews = issues.filter(i => i.reference === payment.paystackReference);
+                    const status = refundStatus(reviews, payment.amountNgn);
+                    const request = reviews.find(i => i.kind === "refund-request");
+                    const commission = commissions.find(c => c.paymentRecordId === payment.id);
+                    return (
                     <div
                       key={payment.id}
                       className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
@@ -946,16 +959,22 @@ export default async function CreatorDetailPage({
                             ? ` · ${payment.cycle}`
                             : ""}
                         </p>
+                        {request && <p className="mt-1 text-xs text-slate-300">Renewal stopped · {formatDateTime(request.createdAt)}</p>}
+                        {payment.type.includes("SUBSCRIPTION_") && payment.paystackReference && !payment.paystackReference.startsWith("RECONCILED-") &&
+                          <SubscriptionRefund paymentId={payment.id} customer={creator.email}
+                            product={payment.type.replaceAll("_", " ") + " · " + formatDateTime(payment.createdAt)} amount={formatMoney(payment.amountNgn)}
+                            status={status} paid={commission?.status === "PAID"}
+                            blocked={reviews.some(i => i.kind === "dispute" && i.state !== "CLEAR")}
+                            commission={commission ? commission.reversedAmountNgn
+                              ? "Commission reversed · " + formatMoney(commission.reversedAmountNgn) +
+                                (commission.status === "PAID" ? " · Recovery due " + formatMoney(commission.reversedAmountNgn - commission.recoverySettledNgn) : "")
+                              : "Partner commission " + formatMoney(commission.commissionAmountNgn) + (commission.onHold ? " · On hold" : "")
+                              : null} />}
                       </div>
-
-                      <p
-                        className="shrink-0 text-xs"
-                        style={{ color: COLOR.subtle }}
-                      >
-                        {formatDateTime(payment.createdAt)}
-                      </p>
+                      <p className="shrink-0 text-xs" style={{ color: COLOR.subtle }}>{formatDateTime(payment.createdAt)}</p>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </Section>

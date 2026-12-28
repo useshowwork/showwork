@@ -324,15 +324,20 @@ export async function inspectRecurringSubscription(
  */
 export async function confirmRecurringCancellation(
   subscriptionCode: string,
-  customerCode: string
+  customerCode: string,
+  paid?: { renewsAt: Date | null }
 ) {
   const before = await inspectRecurringSubscription(
     subscriptionCode,
     customerCode
   );
 
+  const endsAt = paid ? before.nextPaymentDate ?? paid.renewsAt : null;
+  if (paid && (!endsAt || endsAt <= new Date()) && !["attention", "completed", "cancelled"].includes(before.status)) {
+    throw new Error("Could not establish the paid period");
+  }
   if (before.renewalDisabled) {
-    return { before, after: before, alreadyDisabled: true };
+    return { endsAt, before, after: before, alreadyDisabled: true };
   }
 
   if (!before.emailToken) {
@@ -355,7 +360,7 @@ export async function confirmRecurringCancellation(
     throw new Error("Automatic renewal cancellation is not confirmed");
   }
 
-  return { before, after, alreadyDisabled: false };
+  return { endsAt, before, after, alreadyDisabled: false };
 }
 
 export async function cancelSubscription(subscriptionCode: string, emailToken: string) {
@@ -527,4 +532,66 @@ export async function getSubscriptionManagementLink(code: string) {
     throw new Error("Invalid Paystack management link");
   }
   return url.toString();
+}
+
+export async function resumeRecurringSubscription(code: string, customer: string) {
+  const before = await inspectRecurringSubscription(code, customer);
+  if (before.status === "active") return;
+  if (before.status !== "non-renewing" || !before.emailToken) {
+    throw new Error("Subscription cannot be resumed");
+  }
+  try {
+    await fetch(PAYSTACK_BASE_URL + "/subscription/enable", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + paystackSecretKey(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ code, token: before.emailToken }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    // As with disabling, a lost response may follow a successful change.
+  }
+  if ((await inspectRecurringSubscription(code, customer)).status !== "active") {
+    throw new Error("Automatic renewal was not confirmed");
+  }
+}
+
+async function refundApi(path: string, payload?: Record<string, unknown>) {
+  const response = await fetch(PAYSTACK_BASE_URL + path, {
+    method: payload ? "POST" : "GET",
+    headers: { Authorization: "Bearer " + paystackSecretKey(), "Content-Type": "application/json" },
+    body: payload ? JSON.stringify(payload) : undefined,
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
+  });
+  const result = await response.json();
+  if (!response.ok || result.status !== true) throw new Error("Paystack refund request could not be verified");
+  return result;
+}
+
+export async function refundSubscriptions(customerId: number) {
+  if (!Number.isSafeInteger(customerId) || customerId <= 0) throw new Error("Invalid customer");
+  const result = await refundApi("/subscription?perPage=100&customer=" + customerId);
+  if (!Array.isArray(result.data) || result.meta?.total !== result.data.length)
+    throw new Error("Incomplete subscription history");
+  return result.data as Array<{
+    customer: { customer_code: string }; plan: { plan_code: string };
+    subscription_code: string; domain: string; createdAt: string;
+  }>;
+}
+
+export async function refundsForTransaction(transactionId: number) {
+  if (!Number.isSafeInteger(transactionId) || transactionId <= 0) throw new Error("Invalid transaction");
+  const result = await refundApi("/refund?transaction=" + transactionId);
+  if (!Array.isArray(result.data) || (result.meta?.total != null && Number(result.meta.total) !== result.data.length))
+    throw new Error("Incomplete refund history");
+  return result.data as Array<{id: number; status: string; reference?: string}>;
+}
+
+export async function createFullRefund(transaction: string, amount: number, reference: string) {
+  const result = await refundApi("/refund", { transaction, amount, currency: "NGN", reference });
+  const id = result.data?.id;
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Missing refund confirmation");
+  return String(id);
 }

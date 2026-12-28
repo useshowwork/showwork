@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { syncPartnerPaymentIssue, reconcilePartnerIssues } from "@/lib/partnerPaymentIssues";
+import { syncRefundNotification, syncPartnerPaymentIssue, reconcilePartnerIssues } from "@/lib/partnerPaymentIssues";
 import { fetchPartnerPaymentIssue } from "@/lib/paystack";
 async function admin() { const user = await getCurrentCreator(); return user && isAdminEmail(user.email) ? user : null; }
 export async function GET() {
   if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const [issues, recoveries] = await Promise.all([
-    db.partnerPaymentIssue.findMany({ orderBy: { updatedAt: "desc" }, take: 100 }),
+    db.partnerPaymentIssue.findMany({ where: { NOT: { kind: "refund-request", state: "CLEAR" } }, orderBy: { updatedAt: "desc" }, take: 100 }),
     db.referralCommission.findMany({ where: { status: "PAID", reversedAmountNgn: { gt: 0 } }, include: { referral: { include: { partner: { include: { creator: { select: { name: true, email: true } } } } } } }, orderBy: { updatedAt: "desc" } }),
   ]);
   return NextResponse.json({ issues, recoveries: recoveries.filter(row=>row.reversedAmountNgn > row.recoverySettledNgn) });
@@ -17,6 +17,11 @@ export async function POST(req: Request) {
   const user = await admin(); if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const body = await req.json();
+    if (body.action === "SYNC" && body.kind === "refund-request") {
+      const request = await db.partnerPaymentIssue.findUniqueOrThrow({ where: { id: "refund-request:" + body.id } });
+      await syncRefundNotification(request.reference);
+      return NextResponse.json({ ok: true });
+    }
     if (body.action === "SYNC" && ["refund", "dispute"].includes(body.kind)) {
       await syncPartnerPaymentIssue(body.kind, String(body.id)); return NextResponse.json({ ok: true });
     }

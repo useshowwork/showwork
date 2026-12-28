@@ -200,6 +200,7 @@ export default function CalendarBillingSettings({
   plan,
   billingStatus,
   billingCycle,
+  ending,
   subscriptionRenewsAt,
   trialEndsAt,
   switchRequest,
@@ -211,6 +212,7 @@ export default function CalendarBillingSettings({
   plan: ContentWorkspacePlan;
   billingStatus: BillingStatus;
   billingCycle: BillingCycle | null;
+  ending?: boolean;
   subscriptionRenewsAt: string | null;
   trialEndsAt: string | null;
   recurringPriceNgn?: number;
@@ -636,7 +638,7 @@ export default function CalendarBillingSettings({
 
             <div className="rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-4">
               <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#98A2B3]">
-                Next billing
+                {ending ? "Access ends" : "Next billing"}
               </p>
 
               <p className="mt-2 text-base font-semibold text-[#101828]">
@@ -648,7 +650,7 @@ export default function CalendarBillingSettings({
               </p>
 
               <p className="mt-1 text-xs text-[#667085]">
-                {isActive
+                {ending ? "Automatic renewal is off." : isActive
                   ? cycle === "ANNUAL"
                     ? "Annual renewal."
                     : "Monthly renewal."
@@ -808,7 +810,7 @@ export default function CalendarBillingSettings({
             </div>
           </div>}
 
-          {isActive && (
+          {isActive && !ending && (
             <div className="mt-7 border-t border-[#EAECF0] pt-7">
               <div className="rounded-[22px] border border-[#FECDCA] bg-[#FFFBFA] p-5">
                 {confirmingCancel ? (
@@ -818,11 +820,8 @@ export default function CalendarBillingSettings({
                     </p>
 
                     <p className="mt-1.5 max-w-2xl text-xs leading-5 text-[#667085]">
-                      Your marketing workspaces will become inaccessible
-                      after cancellation. AI Studio and the other
-                      features included in your Marketing Workspace
-                      subscription will also become unavailable until
-                      you subscribe again.
+                      Automatic payments will stop. You’ll keep access to your
+                      workspaces and AI Studio until your paid period ends.
                     </p>
 
                     <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">

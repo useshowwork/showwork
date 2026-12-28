@@ -64,6 +64,13 @@ export async function getCurrentCreator(options?: { throwOnDatabaseUnavailable?:
     const creator = await db.creator.findUnique({
       where: { id: payload.creatorId },
     });
+    const now = new Date();
+    if ((creator?.subscriptionEndsAt && creator.subscriptionEndsAt <= now) ||
+        (creator?.contentWorkspaceSubscriptionEndsAt && creator.contentWorkspaceSubscriptionEndsAt <= now)) {
+      const { expireSubscriptions } = await import("@/lib/subscriptionExpiry");
+      await expireSubscriptions(payload.creatorId, now);
+      return db.creator.findUnique({ where: { id: payload.creatorId } });
+    }
     return creator;
   } catch (error) {
     if (options?.throwOnDatabaseUnavailable && databaseUnavailable(error)) throw error;
