@@ -76,10 +76,10 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
   }
   if(path.endsWith('/instagram/connect/route.ts')){
    await deps.database.transaction(tx=>validation.validateWorkspacePermission(tx,{actor:creator.id,calendarId:params.id,permission:'channels.manage'}));
-   const state=createChannelOAuthState('instagram',params.id),response=NextResponse.redirect(buildInstagramAuthUrl({redirectUri:appUrl()+'/api/calendars/instagram/callback',state:state.state,creatorId:creator.id,commentPreview:await canPreviewWorkspaceComments(deps.database,params.id,creator.id)}));response.cookies.set(state.cookieName,state.nonce,channelOAuthCookieOptions('instagram',state.maxAge));return response;
+   const state=createChannelOAuthState('instagram',params.id,creator.id),response=NextResponse.redirect(buildInstagramAuthUrl({redirectUri:appUrl()+'/api/calendars/instagram/callback',state:state.state,creatorId:creator.id,commentPreview:await canPreviewWorkspaceComments(deps.database,params.id,creator.id)}));response.cookies.set(state.cookieName,state.nonce,channelOAuthCookieOptions('instagram',state.maxAge));return response;
   }
   if(path==='app/api/calendars/instagram/callback/route.ts'||path==='app/api/calendars/tiktok/callback/route.ts'){
-   const channel=path.includes('/instagram/')?'instagram':'tiktok',state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value),code=request.nextUrl.searchParams.get('code');
+   const channel=path.includes('/instagram/')?'instagram':'tiktok',state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value,channel==='instagram'?creator.id:undefined),code=request.nextUrl.searchParams.get('code');
    if(!calendarId||!code||request.nextUrl.searchParams.get('error'))return NextResponse.json({error:'The OAuth session expired or was denied. Reconnect.'},{status:409});
    const operationId=policyHash({channel,state,actor:creator.id});
    const fresh=await deps.database.transaction(async tx=>{await validation.lockForPolicyChange(tx);await validation.validateWorkspacePermission(tx,{actor:creator.id,calendarId,permission:'channels.manage'});
@@ -122,7 +122,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
   }
   if(path.includes('/select-page/')){
    const selection=verifyFacebookPageSelection(request.cookies.get(facebookPageSelectionCookieName())?.value);
-   if(!selection||selection.calendarId!==params.id)return NextResponse.json({error:'The account selection expired. Reconnect.'},{status:409});
+   if(!selection||selection.calendarId!==params.id||selection.actorId!==creator.id)return NextResponse.json({error:'The account selection expired. Reconnect.'},{status:409});
    const pageId=(await request.clone().formData()).get('pageId'),page=selection.pages.find(p=>p.id===pageId);
    if(!page)return NextResponse.json({error:'Select a verified Page.'},{status:400});
    const operationId=policyHash({selection:request.cookies.get(facebookPageSelectionCookieName())?.value,pageId,actor:creator.id});
@@ -130,7 +130,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    const response=NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${selection.calendarId}?view=channels&facebookConnected=true`,303);response.cookies.set(facebookPageSelectionCookieName(),'',facebookPageSelectionCookieOptions(0));return response;
   }
   const channel=params.channel as PublishingChannel;if(!['facebook','linkedin','x'].includes(channel))return NextResponse.json({error:'Unknown publishing channel.'},{status:404});
-  const state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value);
+  const state=request.nextUrl.searchParams.get('state'),calendarId=verifyChannelOAuthState(channel,state,request.cookies.get(`showwork_${channel}_oauth_state`)?.value,channel==='facebook'?creator.id:undefined);
   if(!calendarId)return NextResponse.json({error:'The OAuth state expired. Reconnect.'},{status:409});
   const code=request.nextUrl.searchParams.get('code');if(!code||request.nextUrl.searchParams.get('error'))return NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}?view=channels&${channel}Error=denied`);
   const operationId=policyHash({channel,state,actor:creator.id}),hash=policyHash({channel,calendarId,code});
@@ -149,7 +149,7 @@ export function createCanonicalShowworkOAuth(deps:{database:OwnershipDatabase;ac
    const pageHints=[workspace?.instagramPageId,workspace?.facebookPageId].filter((value):value is string=>typeof value==='string'&&!!value);
    const long=await bounded(()=>services.facebookLong(tokens.access_token)),pages=await bounded(()=>services.facebookPages(long.access_token,pageHints)),permissions=await bounded(()=>services.facebookPermissions(long.access_token));
    if(!pages.length)throw new MetaDiscoveryError('META_NO_ACCESSIBLE_PAGES','Meta returned no eligible Facebook Pages for this authorization. Check the authorizing profile’s assigned Page access and selected assets, then reconnect.',pages.diagnostics);
-   const selection=createFacebookPageSelection({calendarId,pages:pages.map(p=>({id:p.id,name:p.name,accessToken:p.access_token})),grantedPermissions:permissions,diagnostics:pages.diagnostics,metaAuthorization:pages.metaAuthorization,userTokenExpiresAt:expires(long.expires_in)?.getTime()??null});
+   const selection=createFacebookPageSelection({calendarId,actorId:creator.id,pages:pages.map(p=>({id:p.id,name:p.name,accessToken:p.access_token})),grantedPermissions:permissions,diagnostics:pages.diagnostics,metaAuthorization:pages.metaAuthorization,userTokenExpiresAt:expires(long.expires_in)?.getTime()??null});
    const response=clear(NextResponse.redirect(channelReturnOrigin(request, appUrl())+`/dashboard/calendars/${calendarId}/facebook/select-page`));response.cookies.set(selection.cookieName,selection.value,facebookPageSelectionCookieOptions(selection.maxAge));return response;
   }
   const member=channel==='x'?await bounded(()=>services.xMember(tokens.access_token)):await bounded(()=>services.linkedinMember(tokens.access_token));

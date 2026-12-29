@@ -46,20 +46,21 @@ export async function runAiGenerationJob(jobId: string) {
   if (!job) return false;
   // Concurrent VPS processes may see the same row. Only one may consume
   // usage and create drafts. Never replay an interrupted model call.
-  const claimed = await db.aiGenerationJob.updateMany({ where: { id: jobId, status: "PENDING" }, data: { status: "RUNNING" } });
+  const claimed = await db.aiGenerationJob.updateMany({ where: { id: jobId, status: "PENDING" }, data: { status: "RUNNING", startedAt: new Date() } });
   if (!claimed.count) return true;
   return executeClaimedJob(job);
 }
 
-async function executeClaimedJob(job: { id: string; creatorId: string; calendarId: string; request: unknown }) {
+async function executeClaimedJob(job: { id: string; creatorId: string; calendarId: string; request: unknown; result?: unknown }) {
   const jobId = job.id;
   console.info("AI_JOB_STARTED", { jobId });
   try {
     const creator = await db.creator.findUnique({ where: { id: job.creatorId }, select: { id: true } });
+    const checkpoint = (job.result as {checkpoint?: import("./content/generationRecovery").Checkpoint} | null)?.checkpoint;
     const response = creator
       ? await generateCalendarDrafts(new NextRequest("http://localhost/api/ai-generation", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job.request),
-      }), { params: Promise.resolve({ id: job.calendarId }) }, creator, jobId)
+      }), { params: Promise.resolve({ id: job.calendarId }) }, creator, jobId, checkpoint)
       : NextResponse.json({ error: "Account no longer available." }, { status: 401 });
     console.info("AI_JOB_RESPONSE", {
       jobId, httpStatus: response.status
@@ -68,6 +69,7 @@ async function executeClaimedJob(job: { id: string; creatorId: string; calendarI
     if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("Invalid generation result");
     await retryDatabaseRead(() => db.aiGenerationJob.update({ where: { id: jobId }, data: {
       status: response.ok ? "COMPLETED" : "FAILED", httpStatus: response.status, result,
+      completedAt: new Date(), error: response.ok ? null : result.error,
     } }));
   } catch (error) {
     console.error("AI_JOB_FAILED", {
@@ -82,4 +84,16 @@ async function executeClaimedJob(job: { id: string; creatorId: string; calendarI
     } }));
   }
   return true;
+}
+
+// One child per failed attempt, even if two tabs resume concurrently.
+export async function resumeGeneration(job: {id:string; creatorId:string; calendarId:string; request:unknown}, checkpoint: unknown) {
+  const id = digest(JSON.stringify(["resume-v1", job.creatorId, job.calendarId, job.id]));
+  const local = process.env.NODE_ENV !== "production";
+  const child = {id, creatorId:job.creatorId, calendarId:job.calendarId,
+    request: JSON.parse(JSON.stringify(job.request)), result: JSON.parse(JSON.stringify({checkpoint})),
+    status:local ? "RUNNING" : "PENDING"};
+  const inserted = await db.aiGenerationJob.createMany({data:[child],skipDuplicates:true});
+  if (local && inserted.count) void executeClaimedJob(child).catch(()=>console.error("LOCAL_AI_RESUME_FAILED",{jobId:id}));
+  return NextResponse.json({jobId:id},{status:202});
 }

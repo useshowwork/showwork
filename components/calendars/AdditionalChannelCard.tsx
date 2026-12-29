@@ -22,7 +22,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   denied: "The connection was cancelled.",
   not_configured: "This channel is not configured yet. Ask an administrator to finish its developer app setup.",
   not_found: "Connecting this channel requires an active workspace and channel-management permission.",
-  missing_state: "The secure connection session expired. Please try connecting again.",
+  missing_state: "Page selection expired or opened in another browser. Restart in Safari or Chrome and select your Page in the same browser.",
+  messaging_pending: "Facebook Inbox setup is incomplete. Refresh permissions to enable message delivery.",
   no_page: "Meta returned no eligible Page for this authorization. Check your assigned Page access and select the client’s Page when reconnecting.",
   META_DISCOVERY_PERMISSION_MISSING: "Meta did not grant Page list access. Reconnect and allow the requested Page permissions.",
   META_DISCOVERY_INCOMPLETE: "Meta could not finish checking your assigned Pages. This does not mean you have no Pages. Check your asset assignment and reconnect.",
@@ -55,9 +56,17 @@ export default function AdditionalChannelCard({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setConnectedAccount(accountName);
+    setConnectedDate(connectedAt);
+  }, [accountName, connectedAt]);
+
+  useEffect(() => {
     const success = searchParams.get(`${channel}Connected`);
     const errorCode = searchParams.get(`${channel}Error`);
-    if (success === "true") setJustConnected(true);
+    if (success === "true" && !errorCode) {
+      if (accountName && connectedAt) setJustConnected(true);
+      else setError("Showwork could not verify the saved connection. Refresh Channels before trying again.");
+    }
     if (errorCode) setError(ERROR_MESSAGES[errorCode] ?? ERROR_MESSAGES.connection_failed);
     if (success || errorCode) {
       const url = new URL(window.location.href);
@@ -113,7 +122,7 @@ export default function AdditionalChannelCard({
             </span>) : <span className={channelStyles.disconnected}>{comingSoon ? "Coming soon" : "Not connected"}</span>}
         </div>
 
-        {justConnected && (
+        {justConnected && isConnected && (
           <p className="mt-4 rounded-lg border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-[11px] text-[#398D78]">
             {meta.name} account connected successfully.
           </p>

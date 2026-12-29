@@ -12,7 +12,7 @@ test('Facebook picker admits an authorized workspace manager without requiring o
    '@/lib/calendarPermissions':{hasCalendarPermission:async(...args)=>{checks.push(args);return allowed;}},
    'next/headers':{cookies:async()=>({get:()=>({value:'ticket'})})},
    'next/navigation':{redirect:path=>{throw Error('redirect:'+path);}},
-   '@/lib/facebookPageSelection':{facebookPageSelectionCookieName:()=> 'selection',verifyFacebookPageSelection:()=>({calendarId:'client-a',pages:[{id:'page',name:'Page',accessToken:'secret'}]})},
+   '@/lib/facebookPageSelection':{facebookPageSelectionCookieName:()=> 'selection',verifyFacebookPageSelection:()=>({calendarId:'client-a',actorId:'team-member',pages:[{id:'page',name:'Page',accessToken:'secret'}]})},
   });
   if(allowed)assert.ok(await Page({params:Promise.resolve({id:'client-a'})}));
   else await assert.rejects(Page({params:Promise.resolve({id:'client-a'})}),/redirect/);

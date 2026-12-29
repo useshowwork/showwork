@@ -66,20 +66,25 @@ export async function POST(req: NextRequest, { params }: Context) {
     return NextResponse.json({ error: "Invalid WhatsApp Business Account or Phone Number ID." }, { status: 400 });
   }
   if (embedded && !whatsappEmbeddedSignupConfig()) return NextResponse.json({ error: "WhatsApp signup is unavailable." }, { status: 503 });
+  let stage = "validation";
   try {
     const conflict = await db.socialConnection.findFirst({ where: { platform: "WHATSAPP", status: "CONNECTED", platformAccountId: phoneNumberId, calendarId: { not: id } }, select: { id: true } });
     if (conflict) return NextResponse.json({ error: "This WhatsApp number is already connected to another workspace. Disconnect it there first." }, { status: 409 });
     const metaAuthorizedAt = new Date();
+    stage = embedded ? "authorization" : "validation";
     const accessToken = embedded ? await exchangeWhatsAppSignupCode(body.signupCode as string) : (body.accessToken as string).trim();
     const input = { businessAccountId, phoneNumberId, accessToken };
+    stage = "validation";
     const details = await validateWhatsAppConnection(input);
     const wantsSync = embedded && (body.syncContacts === true || body.importHistory === true);
     const coexistence = wantsSync && await whatsappRequest<{ is_on_biz_app?: boolean; platform_type?: string }>(
       `${phoneNumberId}?fields=is_on_biz_app,platform_type`, accessToken,
     ).then(phone => phone.is_on_biz_app === true && phone.platform_type === "CLOUD_API", () => false);
     const encryptedToken = encryptWhatsAppToken(accessToken, { calendarId: id, platformAccountId: phoneNumberId });
+    stage = "subscription";
     const subscribed = await whatsappRequest<{ success?: boolean }>(`${input.businessAccountId}/subscribed_apps`, input.accessToken, {});
     if (!subscribed.success) throw new Error("WhatsApp did not confirm the messaging subscription.");
+    stage = "save";
     const connection = await db.$transaction(async tx => {
       if (details.metaAuthorizationAppId && details.metaAuthorizationSubjectId) {
         await lockMetaAuthorization(tx, details.metaAuthorizationAppId, details.metaAuthorizationSubjectId, metaAuthorizedAt);
@@ -107,11 +112,14 @@ export async function POST(req: NextRequest, { params }: Context) {
     if (creator) await recordChannelConnected({
       calendarId: id, connectionId: connection.id, platform: "WHATSAPP", actorId: creator.id,
       connectedAt: connection.connectedAt, accountName: connection.accountName,
-    });
+    }).catch(() => console.warn("WhatsApp connection notification failed", { calendarId: id }));
     return NextResponse.json({ connection, ...(wantsSync && !coexistence ? { syncUnavailable: true } : {}) });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ error: "This WhatsApp number or workspace was connected by another request. Refresh Channels." }, { status: 409 });
-    // Never log submitted tokens or provider request URLs.
+    console.warn("WhatsApp setup failed", { calendarId: id, stage });
+    if (stage === "authorization") return NextResponse.json({ error: "Meta could not verify this sign-in. Start Connect with Meta again in the same browser." }, { status: 400 });
+    if (stage === "subscription") return NextResponse.json({ error: "Meta did not confirm WhatsApp message delivery. Check business permissions and reconnect." }, { status: 502 });
+    if (stage === "save") return NextResponse.json({ error: "Could not confirm the saved WhatsApp number. Refresh Channels before retrying." }, { status: 503 });
     return NextResponse.json({ error: embedded ? "Could not activate WhatsApp. Check that your number is registered with Meta, then try Connect with Meta again." : "Could not connect WhatsApp. Check the account IDs and token permissions." }, { status: 400 });
   }
 }

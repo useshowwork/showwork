@@ -33,7 +33,9 @@ export function applyBriefReview(posts: ReviewablePost[], value: unknown, stream
             const brief=parseCreativeBrief(candidateBrief);
             const stream=streams.find(stream=>stream.platforms[0]===current.platform);
             if (brief.version!==2 || !stream?.platforms.every(platform=>platformBriefFormats(platform).includes(brief.format))) return warning();
-            replacements.set(index,{ ...brief, caption: formatGeneratedCaption(brief.caption) });
+            const caption = formatGeneratedCaption(brief.caption);
+            if (!caption) return warning();
+            replacements.set(index,{ ...brief, caption });
         } catch { return warning(); }
     }
     return original.map((post,index)=>({...post,brief:result.acceptable===true ? replacements.get(index)||post.brief : reviewWarning(replacements.get(index)||post.brief)}));

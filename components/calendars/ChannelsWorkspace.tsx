@@ -29,7 +29,12 @@ export default function ChannelsWorkspace({
         <div className={styles.sectionHeading}>
           <h2>Available integrations</h2>
           {engage && (
-            <span>{connectedAccounts} connected</span>
+            <span className="flex items-center gap-2">
+              {["facebook", "instagram", "whatsapp"].map(platform => (
+                <img key={platform} src={`/images/integrations/${platform}.svg`} width={16} height={16} alt="" />
+              ))}
+              {connectedAccounts} connected
+            </span>
           )}
         </div>
 

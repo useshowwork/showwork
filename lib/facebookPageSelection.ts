@@ -15,6 +15,7 @@ export type FacebookPageOption = {
 
 type FacebookPageSelectionPayload = {
   calendarId: string;
+  actorId?: string;
   pages: FacebookPageOption[];
   userAccessToken?: string;
   grantedPermissions: string[];
@@ -43,6 +44,7 @@ function encryptionKey() {
 
 export function createFacebookPageSelection({
   calendarId,
+  actorId,
   pages,
   userAccessToken,
   grantedPermissions,
@@ -52,6 +54,7 @@ export function createFacebookPageSelection({
   metaAuthorization,
 }: {
   calendarId: string;
+  actorId?: string;
   pages: FacebookPageOption[];
   userAccessToken?: string;
   grantedPermissions: string[];
@@ -62,6 +65,8 @@ export function createFacebookPageSelection({
 }) {
   const payload: FacebookPageSelectionPayload = {
     calendarId,
+    actorId,
+    ...(metaAuthorization ? { metaAuthorization } : {}),
     pages,
     ...(userAccessToken ? { userAccessToken } : {}),
     grantedPermissions,

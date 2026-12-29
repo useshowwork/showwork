@@ -47,7 +47,10 @@ export default function InstagramConnectionCard({
     const errorCode = searchParams.get("instagramError");
     const connected = searchParams.get("instagramConnected");
     if (errorCode) setError(ERROR_MESSAGES[errorCode] ?? "Something went wrong connecting to Instagram.");
-    if (connected === "true") setJustConnected(true);
+    if (connected === "true" && !errorCode) {
+      if (directUsername || username) setJustConnected(true);
+      else setError("Showwork could not verify the saved Instagram account. Refresh Channels before trying again.");
+    }
     if (errorCode || connected) {
       // Clean the URL so refreshing the page doesn't keep re-showing
       // the same success/error message.

@@ -48,7 +48,7 @@ export async function GET(
   try {
     const callbackPath = `/api/calendars/channels/${channel}/callback`;
     const redirectUri = `${appUrl()}${callbackPath}`;
-    const oauthState = createChannelOAuthState(channel, id);
+    const oauthState = createChannelOAuthState(channel, id, creator.id);
     const verifier = channel === "x" ? createXCodeVerifier() : undefined;
     const currentLinkedIn = channel === "linkedin" ? await db.socialConnection.findFirst({ where: { calendarId: id, platform: "LINKEDIN", status: "CONNECTED" }, select: { platformAccountId: true, tokenScopes: true } }) : null;
     const authorizationUrl = buildChannelAuthorizationUrl({
@@ -61,6 +61,7 @@ export async function GET(
     });
 
     const response = NextResponse.redirect(authorizationUrl);
+    response.headers.set("Cache-Control", "no-store");
     response.cookies.set(
       oauthState.cookieName,
       oauthState.nonce,

@@ -3,6 +3,7 @@ import { hasCalendarPermission } from "@/lib/calendarPermissions";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentCreator } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { channelReturnOrigin } from "@/lib/channelOAuthRedirect";
 import { appUrl } from "@/lib/url";
 import { upsertSocialConnection } from "@/lib/socialReporting";
 import { canPreviewWorkspaceComments, hasMetaCommentAccess } from "@/lib/metaCommentScopes";
@@ -28,7 +29,8 @@ export async function POST(
   const settingsPath = `/dashboard/calendars/${calendarId}?view=channels`;
 
   const redirectWithClearedSelection = (url: string) => {
-    const response = NextResponse.redirect(`${appUrl()}${url}`, 303);
+    const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${url}`, 303);
+    response.headers.set("Cache-Control", "no-store");
 
     response.cookies.set(facebookPageSelectionCookieName(), "", {
       ...facebookPageSelectionCookieOptions(0),
@@ -64,7 +66,7 @@ export async function POST(
     req.cookies.get(facebookPageSelectionCookieName())?.value,
   );
 
-  if (!selection || selection.calendarId !== calendarId) {
+  if (!selection || selection.calendarId !== calendarId || selection.actorId !== creator.id) {
     return redirectWithClearedSelection(
       `${settingsPath}&facebookError=missing_state`,
     );
@@ -138,49 +140,35 @@ export async function POST(
       });
     });
 
+    // The Page is already committed. Report delivery setup separately.
+    let messaging = false;
     try {
-      await subscribeMetaMessagingAccount(
-        page.id,
-        page.accessToken,
-        "FACEBOOK",
-      );
-
-      await db.socialConnection.update({
-        where: { id: socialConnection.id },
-        data: {
-          messagingWebhookSubscribedAt: new Date(),
-          messagingWebhookError: null,
-        },
-      });
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message.slice(0, 1500)
-          : "Meta webhook subscription failed.";
-
-      await db.socialConnection.update({
-        where: { id: socialConnection.id },
-        data: {
-          messagingWebhookError: message,
-        },
-      });
-
-      console.warn(
-        "Facebook Page connected, but messaging webhooks could not be enabled:",
-        error,
-      );
+      await subscribeMetaMessagingAccount(page.id, page.accessToken, "FACEBOOK");
+      messaging = true;
+    } catch {
+      console.warn("Facebook messaging subscription failed", { calendarId });
     }
+    await db.socialConnection.updateMany({
+      where: { id: socialConnection.id, status: "CONNECTED", accessToken: page.accessToken },
+      data: {
+        messagingWebhookSubscribedAt: messaging ? new Date() : null,
+        messagingWebhookError: messaging ? null : "Refresh Facebook permissions to enable message delivery.",
+      },
+    }).catch(() => { messaging = false; });
 
-    if (await canPreviewWorkspaceComments(calendarId, creator.id) && hasMetaCommentAccess(socialConnection)) {
-      await subscribeMetaCommentAccount(page.id, page.accessToken, "FACEBOOK", false, hasInstagramScope(socialConnection.tokenScopes, "pages_messaging"))
-        .catch(() => console.warn("Facebook comment webhook subscription deferred."));
+    try {
+      if (await canPreviewWorkspaceComments(calendarId, creator.id) && hasMetaCommentAccess(socialConnection)) {
+        await subscribeMetaCommentAccount(page.id, page.accessToken, "FACEBOOK", false, hasInstagramScope(socialConnection.tokenScopes, "pages_messaging"));
+      }
+    } catch {
+      console.warn("Facebook comment webhook subscription deferred", { calendarId });
     }
 
     return redirectWithClearedSelection(
-      `${settingsPath}&facebookConnected=true`,
+      `${settingsPath}&facebookConnected=true${messaging ? "" : "&facebookError=messaging_pending"}`,
     );
-  } catch (error) {
-    console.error("Facebook Page selection failed:", error);
+  } catch {
+    console.error("Facebook Page selection failed", { calendarId });
 
     return redirectWithClearedSelection(
       `${settingsPath}&facebookError=connection_failed`,

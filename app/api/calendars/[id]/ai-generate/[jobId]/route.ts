@@ -22,17 +22,38 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const status = job.status === "FAILED"
       ? (job.httpStatus && job.httpStatus >= 400 && job.httpStatus <= 599 ? job.httpStatus : 500)
       : (job.httpStatus && job.httpStatus >= 200 && job.httpStatus < 300 ? job.httpStatus : 200);
-    return NextResponse.json(result, { status, headers: { "Cache-Control": "no-store" } });
+    const { checkpoint: _private, ...summary } = result;
+    return NextResponse.json(summary, { status, headers: { "Cache-Control": "no-store" } });
   }
   const progressAt = (job.status === "RUNNING" || job.status === "PROCESSING") ? (job.startedAt ?? job.createdAt) : job.createdAt;
   if (Date.now() - progressAt.getTime() > 16 * 60_000) {
     return NextResponse.json({ error: "Generation was interrupted. Check your drafts before trying again." }, { status: 504 });
   }
-  return NextResponse.json({ jobId, status: job.status, progress: job.result }, { status: 202, headers: { "Cache-Control": "no-store" } });
+  const progress = job.result && typeof job.result === "object" && !Array.isArray(job.result) && job.result.inProgress
+    ? { stage: job.result.stage, completedCount: job.result.completedCount, totalCount: job.result.totalCount } : null;
+  return NextResponse.json({ jobId, status: job.status, progress }, { status: 202, headers: { "Cache-Control": "no-store" } });
   }); } catch(error) {
     if (!databaseUnavailable(error)) throw error;
     console.warn("DATABASE_TEMPORARILY_UNAVAILABLE", { endpoint: "ai_generation_status", code: (error as {code?:string}).code });
     return NextResponse.json({code:"DATABASE_TEMPORARILY_UNAVAILABLE",error:"The database is temporarily unavailable. Please wait; this does not mean your generation failed."},{status:503,headers:{"Retry-After":"15","Cache-Control":"no-store, private"}});
   }
 
+}
+
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string; jobId: string }> }) {
+  const creator = await getCurrentCreator();
+  if (!creator) return NextResponse.json({error:"Unauthorized"},{status:401});
+  const {id,jobId} = await params;
+  if (!await hasCalendarPermission(creator.id,id,"ai.generate"))
+    return NextResponse.json({error:"Forbidden"},{status:403});
+  const body = await req.json().catch(()=>null);
+  if (body?.action !== "resume" || req.headers.get("sec-fetch-site")==="cross-site")
+    return NextResponse.json({error:"Invalid action"},{status:400});
+  const job = await db.aiGenerationJob.findFirst({where:{id:jobId,calendarId:id,creatorId:creator.id,status:"FAILED"}});
+  const result = job?.result;
+  if (!job?.request || !result || typeof result !== "object" || Array.isArray(result) ||
+      result.canResume !== true || !result.checkpoint)
+    return NextResponse.json({error:"This generation cannot be resumed. Check your drafts first."},{status:409});
+  const {resumeGeneration} = await import("@/lib/aiGenerationJobs");
+  return resumeGeneration(job,result.checkpoint);
 }

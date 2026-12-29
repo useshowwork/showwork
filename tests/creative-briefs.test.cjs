@@ -324,3 +324,100 @@ test('individual execution tools receive verified context and only visual altern
   }
   assert.equal(calls.length,kinds.length);
 });
+
+const shortCalendar = {...request, endDate:'2026-11-01'};
+test('repair requests include only the failed fields and preserve the other paid work',async()=>{
+ const f=fixtureModel();let repairs=0;
+ const model=async call=>{
+  if(call.jsonSchema.name==='creative_field_repair'){
+   repairs++;
+   const schema=call.jsonSchema.schema.properties;
+   assert.deepEqual(Object.keys(schema),['post_1']);
+   assert.deepEqual(Object.keys(schema.post_1.properties),['creativeDirection','caption']);
+   const {issues}=JSON.parse(call.input);
+   assert.deepEqual(issues,['INSTAGRAM:2 creativeDirection exceeds 1800 characters','INSTAGRAM:2 caption blank']);
+   return JSON.stringify({post_1:{creativeDirection:'A fresh direction',caption:'Ready to share',title:'Ignore this unsolicited change'}});
+  }
+  const result=JSON.parse(await f.model(call));
+  if(call.jsonSchema.name==='creative_brief_calendar'){
+   result.posts[1].brief.caption=' ';
+   result.posts[1].brief.creativeDirection='x'.repeat(1801);
+  }
+  return JSON.stringify(result);
+ };
+ const output=await generateBriefCalendar(model,shortCalendar);
+ assert.equal(repairs,1);assert.equal(output.length,3);
+ assert.equal(output[1].creativeBrief.title,brief('INSTAGRAM-2').title);
+ assert.equal(output[1].caption,'Ready to share');
+ assert.equal(output[0].caption,brief('INSTAGRAM-1').caption);
+});
+test('missing slots, invalid concepts and inaccurate evidence use only targeted plan repairs',async()=>{
+ const f=fixtureModel();const plans=[];
+ const model=async call=>{
+  const output=JSON.parse(await f.model(call));
+  if(call.jsonSchema.name==='creative_campaign_brief'){
+   const input=JSON.parse(call.input);plans.push(input.identities.map(x=>x.contentUnit));
+   if(plans.length===1){
+    output.editorialPlan[0].concept.evidenceAnchor='Unverified invented source';
+    output.editorialPlan[1].concept.situation='';
+    output.editorialPlan.pop();
+   }else for(const row of output.editorialPlan){
+    row.concept.premise='Improved premise '+row.contentUnit;
+    row.concept.evidenceAnchor='source_1';
+   }
+  }
+  return JSON.stringify(output);
+ };
+ const output=await generateBriefCalendar(model,{...shortCalendar,postsPerWeek:4});
+ assert.deepEqual(plans,[[1,2,3,4],[1,2,4]]);
+ assert.equal(output[0].creativeBrief.sourceAnchor,request.businessSummary);
+ assert.equal(output.length,4);
+});
+test('failed repairs are bounded, preserve validated posts, and resume only missing ones',async()=>{
+ const checkpoint={fingerprint:'',posts:{}},f=fixtureModel();let attempts=0;
+ const model=async call=>{
+  if(call.jsonSchema.name==='creative_field_repair'){attempts++;return '{}'}
+  const output=JSON.parse(await f.model(call));
+  if(call.jsonSchema.name==='creative_brief_calendar')delete output.posts[0].brief.objective;
+  return JSON.stringify(output);
+ };
+ await assert.rejects(generateBriefCalendar(model,{...shortCalendar,checkpoint}),/INSTAGRAM:1 objective missing/);
+ assert.equal(attempts,3);
+ assert.deepEqual(Object.keys(checkpoint.posts),['INSTAGRAM:2','INSTAGRAM:3']);
+ const next=fixtureModel();
+ const result=await generateBriefCalendar(next.model,{...shortCalendar,checkpoint:JSON.parse(JSON.stringify(checkpoint))});
+ assert.equal(result.length,3);
+ assert.equal(next.calls.some(x=>x.jsonSchema.name==='creative_campaign_brief'),false);
+ const writer=next.calls.find(x=>x.jsonSchema.name==='creative_brief_calendar');
+ assert.deepEqual(JSON.parse(writer.input.split('ASSIGNED CONTENT ITEMS FOR THIS CALL:\n')[1]),[{contentUnit:1,platform:'INSTAGRAM'}]);
+ const fresh=fixtureModel();
+ await generateBriefCalendar(fresh.model,{...shortCalendar,checkpoint,businessSummary:request.businessSummary+' changed'});
+ assert.equal(fresh.calls[0].jsonSchema.name,'creative_campaign_brief');
+});
+test('unverified evidence cannot pass the repair limit or reach the writer',async()=>{
+ const f=fixtureModel();let plans=0;
+ const model=async call=>{
+  const out=JSON.parse(await f.model(call));
+  if(out.editorialPlan){plans++;out.editorialPlan[0].concept.evidenceAnchor='Fabricated guarantee';}
+  return JSON.stringify(out);
+ };
+ await assert.rejects(generateBriefCalendar(model,shortCalendar),/evidenceAnchor/);
+ assert.equal(plans,4);assert.ok(f.calls.every(c=>c.jsonSchema.name==='creative_campaign_brief'));
+});
+test('invalid shared captions are repaired without rewriting the source or other captions',async()=>{
+ const f=fixtureModel();let fixes=0;
+ const model=async call=>{
+   if(call.jsonSchema.name==='creative_field_repair'){
+     fixes++;
+     assert.deepEqual(Object.keys(call.jsonSchema.schema.properties.post_0.properties),['caption']);
+     return JSON.stringify({post_0:{caption:'A complete adaptation'}});
+   }
+   const out=JSON.parse(await f.model(call));
+   if(call.jsonSchema.name==='shared_platform_captions')out.posts[0].caption='';
+   return JSON.stringify(out);
+ };
+ const output=await generateBriefCalendar(model,{...shortCalendar,platforms:['INSTAGRAM','FACEBOOK']});
+ assert.equal(fixes,1);
+ assert.equal(output.filter(p=>p.platform==='FACEBOOK')[0].caption,'A complete adaptation');
+ assert.equal(output.filter(p=>p.platform==='FACEBOOK')[1].caption,'Caption adapted for FACEBOOK');
+});

@@ -22,17 +22,19 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message, code: error.code, diagnostics: error.diagnostics }, { status: 502, headers: { "Cache-Control": "no-store" } });
     } } /* end-canonical-integration-boundary */
 
-  const calendarId = verifyChannelOAuthState("instagram", req.nextUrl.searchParams.get("state"), req.cookies.get("showwork_instagram_oauth_state")?.value);
+  const creator = await getCurrentCreator();
+  const calendarId = verifyChannelOAuthState("instagram", req.nextUrl.searchParams.get("state"), req.cookies.get("showwork_instagram_oauth_state")?.value, creator?.id);
   const code = req.nextUrl.searchParams.get("code");
   const oauthError = req.nextUrl.searchParams.get("error");
 
   const redirectTo = (path: string) => {
     const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${path}`);
-    response.cookies.set("showwork_instagram_oauth_state", "", channelOAuthCookieOptions("instagram", 0));
+    response.headers.set("Cache-Control", "no-store");
+    if (calendarId) response.cookies.set("showwork_instagram_oauth_state", "", channelOAuthCookieOptions("instagram", 0));
     return response;
   };
 
-  if (!calendarId) return redirectTo("/dashboard/calendars?instagramError=missing_state");
+  if (!calendarId) return redirectTo("/channel-interrupted");
 
   const settingsPath = `/dashboard/calendars/${calendarId}?view=channels`;
 
@@ -42,9 +44,7 @@ export async function GET(req: NextRequest) {
     // started without touching anything in the database.
     return redirectTo(`${settingsPath}&instagramError=denied`);
   }
-
-  const creator = await getCurrentCreator();
-  if (!creator) return redirectTo("/login");
+  if (!creator) return redirectTo("/channel-interrupted");
 
   const calendar = await db.socialCalendar.findUnique({ where: { id: calendarId }, select: { id: true, managerId: true } });
   if (!calendar || !(await hasCalendarPermission(creator.id, calendar.id, "channels.manage"))) {

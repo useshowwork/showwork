@@ -85,6 +85,14 @@ export default function AiContentGeneratorCard({
   useEffect(()=>{setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC");},[]);
   const [customInstructions, setCustomInstructions] = useState("");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  const queueKey = "showwork:calendar-job:" + calendarId;
+  useEffect(() => {
+    try { setActiveJobId(sessionStorage.getItem(queueKey)); } catch { setActiveJobId(null); }
+  }, [queueKey]);
+  const rememberJob = (id: string) => {
+    setActiveJobId(id);
+    try { sessionStorage.setItem(queueKey, id); } catch { /* In-memory queue remains available. */ }
+  };
   const [researchLoaded, setResearchLoaded] = useState(false);
   useEffect(() => {
     const apply = () => { const text = consumeResearchBrief(calendarId); if (text) { setCustomInstructions(text); setResearchLoaded(true); } };
@@ -260,7 +268,7 @@ const togglePlatform = (platform: string) => {
       setKnowledgeAnswers([]);
 
       if (res.status === 202 && typeof data.jobId === "string") {
-        setActiveJobId(data.jobId);
+        rememberJob(data.jobId);
         setReviewOpen(true);
         return;
       }
@@ -783,7 +791,7 @@ const togglePlatform = (platform: string) => {
           <div className="mx-5 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-xs text-blue-900 sm:mx-7">
             <div className="flex items-center gap-2.5">
               <span className="h-2 w-2 animate-ping rounded-full bg-blue-600" />
-              <span className="font-semibold">Content generation is running in the background.</span>
+              <span className="font-semibold">Check your latest generation or resume unfinished work.</span>
             </div>
             <button
               type="button"
@@ -800,6 +808,7 @@ const togglePlatform = (platform: string) => {
         <AiDraftReviewModal
           calendarId={calendarId}
           jobId={activeJobId}
+          onResume={rememberJob}
           onClose={() => setReviewOpen(false)}
         />
       )}

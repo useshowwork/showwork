@@ -8,6 +8,9 @@ import { getContentWorkspacePlan, isFreeWorkspaceTrial } from "@/lib/contentWork
 import { getWorkspaceSetup } from "@/lib/workspaceSetupServer";
 import { canGenerateDuringSetup } from "@/lib/workspaceSetup";
 import ReportingProductionSummary from "@/components/calendars/ReportingProductionSummary";
+import { cookies } from "next/headers";
+import { facebookPageSelectionCookieName, verifyFacebookPageSelection } from "@/lib/facebookPageSelection";
+import ChannelReturn from "@/components/calendars/ChannelReturn";
 import ChannelsWorkspace from "@/components/calendars/ChannelsWorkspace";
 import KnowledgeSetupPanel from "@/components/calendars/KnowledgeSetupPanel";
 import WorkspaceOverview from "@/components/calendars/WorkspaceOverview";
@@ -233,6 +236,15 @@ compedUntil: true,
 
   const workspaceActive = await canAccessCalendarById(calendar.id);
   const canManageChannels = workspaceActive && can("channels.manage");
+  const facebookSelection = canManageChannels
+    ? verifyFacebookPageSelection((await cookies()).get(facebookPageSelectionCookieName())?.value)
+    : null;
+  const instagramPending = canManageChannels && canPreviewInstagramLogin(creator.id)
+    ? await db.instagramLoginConnection.findFirst({
+        where: { calendarId: id, actorId: creator.id, slot: "PENDING", confirmBy: { gt: new Date() } },
+        select: { id: true },
+      })
+    : null;
   const channelWarnings = can("channels.view") ? await db.socialConnection.findMany({
     where: { calendarId: calendar.id, OR: [
       { status: "NEEDS_REAUTH" },
@@ -244,7 +256,7 @@ compedUntil: true,
     where: { calendarId: calendar.id, platform: "INSTAGRAM", status: "CONNECTED", tokenScopes: { contains: instagramLoginScopeMarker }, accessTokenExpiresAt: { gt: new Date() } },
     select: { username: true },
   }) : null;
-  const connectedAccounts = isEngage ? await db.socialConnection.count({ where: { calendarId: calendar.id, platform: { in: [...ENGAGE_CHANNEL_PLATFORMS] }, status: { not: "DISCONNECTED" } } }) : 0;
+  const connectedAccounts = isEngage ? await db.socialConnection.count({ where: { calendarId: calendar.id, platform: { in: [...ENGAGE_CHANNEL_PLATFORMS] }, status: "CONNECTED", OR: [{ accessTokenExpiresAt: null }, { accessTokenExpiresAt: { gt: new Date() } }] } }) : 0;
   const freeTrial = isFreeWorkspaceTrial(calendar.manager);
   const agencyTrial = !isEngage && isContentWorkspaceTrialActive(calendar.manager);
   const featureAccess = (feature: Parameters<typeof canUseContentWorkspaceFeature>[1]) => workspaceActive && canUseContentWorkspaceFeature(calendar.manager, feature);
@@ -492,6 +504,12 @@ contentIdea: p.contentIdea,
               "Connect this client’s social and messaging accounts and manage their access here.",
             group: "Publishing" as const,
             content: (
+              <>
+              {canManageChannels && <ChannelReturn
+                calendarId={id}
+                instagramAttempt={instagramPending?.id}
+                facebookPending={facebookSelection?.calendarId === id && facebookSelection.actorId === creator.id}
+              />}
               <ChannelsWorkspace engage={isEngage} connectedAccounts={connectedAccounts}>
                 <InstagramConnectionCard
   calendarId={calendar.id}
@@ -519,6 +537,7 @@ contentIdea: p.contentIdea,
                 <WhatsAppConnectionCard calendarId={calendar.id} isManager={canManageChannels} />
                 
               </ChannelsWorkspace>
+              </>
             ),
           },
           {

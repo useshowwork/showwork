@@ -9,6 +9,16 @@ export interface CreativeBrief extends Record<BriefField, string> {
     sourceAnchor?: string;
 }
 export const FORMATS = ["Reel", "Carousel", "Static graphic", "Story", "Text post", "Video"] as const;
+export function briefFieldRule(key: BriefField, version = 2) {
+    const limit = key === "caption" ? 5000 : key === "creativeDirection" ? 1800 : 800;
+    const required = !["brandConnection", "hashtags", "suggestedCta",
+        ...(version === 2 ? ["coreIdea", "keyMessage", "desiredResponse", "pillar"] : [])].includes(key);
+    return { limit, required };
+}
+export function briefTextSchema(key: BriefField, version = 2) {
+    const { limit, required } = briefFieldRule(key, version);
+    return { type: "string", description: (required ? "Non-blank text" : "Text, may be empty") + ", at most " + limit + " characters." };
+}
 export function parseCreativeBrief(value: unknown): CreativeBrief {
     if (!value || typeof value !== "object" || Array.isArray(value))
         throw Error("A structured creative brief is required.");
@@ -17,10 +27,10 @@ export function parseCreativeBrief(value: unknown): CreativeBrief {
         throw Error("Choose a supported brief format.");
     const result: Record<string, unknown> = { version: b.version, format: b.format };
     for (const key of b.version === 1 ? LEGACY_FIELDS : BRIEF_FIELDS) {
-        if (typeof b[key] !== "string" || (b[key] as string).length > (key === "caption" ? 5000 : key === "creativeDirection" ? 1800 : 800))
-            throw Error(`Invalid brief field: ${key}`);
-        if (!["brandConnection", "hashtags", "suggestedCta", ...(b.version === 2 ? ["coreIdea", "keyMessage", "desiredResponse", "pillar"] : [])].includes(key) && !(b[key] as string).trim())
-            throw Error(`Complete the brief field: ${key}`);
+        const {limit, required} = briefFieldRule(key, b.version as number);
+        if (typeof b[key] !== "string") throw Error(`Invalid brief field: ${key} must be text`);
+        if ((b[key] as string).length > limit) throw Error(`Invalid brief field: ${key} exceeds ${limit} characters`);
+        if (required && !(b[key] as string).trim()) throw Error(`Complete the brief field: ${key}`);
         result[key] = (b[key] as string).trim();
     }
     if (typeof b.sourceAnchor === "string" && b.sourceAnchor.trim() && b.sourceAnchor.length <= 400) result.sourceAnchor = b.sourceAnchor.trim();
@@ -31,7 +41,7 @@ export function parseCreativeBrief(value: unknown): CreativeBrief {
     return result as unknown as CreativeBrief;
 }
 export function briefSchema(version: 1 | 2 = 2) {
-    return { type: "object", additionalProperties: false, required: ["version", "format", ...(version === 1 ? LEGACY_FIELDS : BRIEF_FIELDS)], properties: { version: { type: "integer", enum: [version] }, format: { type: "string", enum: [...FORMATS] }, ...Object.fromEntries((version === 1 ? LEGACY_FIELDS : BRIEF_FIELDS).map(key => [key, { type: "string" }])) } };
+    return { type: "object", additionalProperties: false, required: ["version", "format", ...(version === 1 ? LEGACY_FIELDS : BRIEF_FIELDS)], properties: { version: { type: "integer", enum: [version] }, format: { type: "string", enum: [...FORMATS] }, ...Object.fromEntries((version === 1 ? LEGACY_FIELDS : BRIEF_FIELDS).map(key => [key, briefTextSchema(key, version)])) } };
 }
 export const EXECUTION_KINDS = ["script", "caption", "carouselOutline", "visualApproaches", "productionNotes", "hashtags"] as const;
 export type ExecutionKind = typeof EXECUTION_KINDS[number];

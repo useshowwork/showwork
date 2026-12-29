@@ -35,7 +35,8 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
     const controller = new AbortController();
     async function load(url: string) {
       const response = await fetch(url, { cache: "no-store", signal: controller.signal });
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
+      if (!data) throw new Error("Unable to verify Instagram. Return to Channels and refresh to check your connection.");
       if (!response.ok) throw new Error(data.error ?? "Could not check Instagram Login.");
       return data;
     }
@@ -61,8 +62,10 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, attempt }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
+      if (!data) throw new Error("Unable to verify Instagram. Return to Channels and refresh to check your connection.");
       if (!response.ok) throw new Error(data.error ?? "Could not update Instagram Login.");
+      if (action === "confirm" && !data.active) throw new Error("Instagram activation was not confirmed. Check Channels before trying again.");
       if (action === "disconnect") {
         setActive(null);
         notifyReportingChannelChange(calendarId);
@@ -72,7 +75,7 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
         window.location.replace(action === "confirm" ? `${channels}&instagramConnected=true` : channels);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update Instagram Login.");
+      setError(cause instanceof TypeError ? "Connection interrupted. Return to Channels to check whether the account was saved." : cause instanceof Error ? cause.message : "Could not update Instagram Login.");
     } finally {
       setSaving(false);
     }
@@ -104,7 +107,7 @@ export default function InstagramLoginPreview({ calendarId, confirmation }: {
         <>
           {active?.username && (
             <p role="status" className="text-sm text-[#173455]">
-              {active.expired ? "Instagram Login expired for" : "Connected through Instagram as"} @{active.username}.
+              {active.expired ? "Instagram Login expired for" : active.active ? "Connected through Instagram as" : "Reconnect Instagram for"} @{active.username}.
             </p>
           )}
           <a

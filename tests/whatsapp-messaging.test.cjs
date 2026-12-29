@@ -703,3 +703,40 @@ test('WhatsApp settings distinguish missing encryption from missing Embedded Sig
   canManage = false;
   assert.deepEqual(await getSettings(), { configured: true, signup: null, setupIssue: null, connection: null });
 });
+
+test('WhatsApp success requires the saved number, business, connection and usable status', () => {
+  const { verifiedWhatsAppConnection } = load('lib/socialMessaging/whatsappEmbeddedSignupClient.ts');
+  const expected = { businessAccountId: '33333', phoneNumberId: '22222' };
+  const saved = { id: 'saved', status: 'CONNECTED', whatsappBusinessAccountId: '33333', platformAccountId: '22222',
+    accessTokenExpiresAt: null, messagingWebhookError: null };
+  assert.equal(verifiedWhatsAppConnection(saved, expected, 'saved'), true);
+  for (const invalid of [null, { ...saved, id: 'old' }, { ...saved, platformAccountId: '11111' },
+    { ...saved, whatsappBusinessAccountId: '44444' }, { ...saved, status: 'NEEDS_REAUTH' },
+    { ...saved, accessTokenExpiresAt: '2020-01-01' }, { ...saved, messagingWebhookError: 'failed' }]) {
+    assert.equal(verifiedWhatsAppConnection(invalid, expected, 'saved'), false);
+  }
+});
+
+test('stopping WhatsApp signup drops late Meta callbacks and permits a new attempt', async () => {
+  const previous = global.window;
+  const browser = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
+  global.window = browser;
+  try {
+    const { launchWhatsAppSignup } = load('lib/socialMessaging/whatsappEmbeddedSignupClient.ts');
+    const callbacks = [];
+    const sdk = { init() {}, login(fn) { callbacks.push(fn); } };
+    const first = new AbortController();
+    const cancelled = launchWhatsAppSignup(sdk, {}, first.signal);
+    first.abort();
+    await assert.rejects(cancelled, /interrupted/);
+    const next = launchWhatsAppSignup(sdk, {}, new AbortController().signal);
+    callbacks[0]({ authResponse: { code: 'old' } });
+    browser.dispatchEvent(new MessageEvent('message', { origin: 'https://www.facebook.com',
+      data: { type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { waba_id: '33333', phone_number_id: '22222' } } }));
+    callbacks[1]({ authResponse: { code: 'new' } });
+    assert.equal((await next).signupCode, 'new');
+  } finally {
+    if (previous === undefined) delete global.window;
+    else global.window = previous;
+  }
+});

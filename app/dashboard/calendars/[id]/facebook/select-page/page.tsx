@@ -44,7 +44,7 @@ export default async function FacebookPageSelectionPage({
     cookieStore.get(facebookPageSelectionCookieName())?.value,
   );
 
-  if (!selection || selection.calendarId !== calendarId) {
+  if (!selection || selection.calendarId !== calendarId || selection.actorId !== creator.id) {
     redirect(
       `/dashboard/calendars/${calendarId}?view=channels&facebookError=missing_state`,
     );

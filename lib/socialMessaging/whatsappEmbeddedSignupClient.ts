@@ -69,3 +69,16 @@ export function launchWhatsAppSignup(sdk: MetaSdk, config: WhatsAppSignupConfig,
     } catch { fail("Could not open Meta authorization. You can try again."); }
   });
 }
+
+export function verifiedWhatsAppConnection(
+  saved: { id: string; platformAccountId: string; whatsappBusinessAccountId: string | null; status: string;
+    accessTokenExpiresAt: string | null; messagingWebhookError: string | null } | null,
+  expected: { businessAccountId: string; phoneNumberId: string },
+  connectionId: string,
+) {
+  return !!saved && !!connectionId && saved.id === connectionId && saved.status === "CONNECTED"
+    && saved.platformAccountId === expected.phoneNumberId.trim()
+    && saved.whatsappBusinessAccountId === expected.businessAccountId.trim()
+    && !saved.messagingWebhookError
+    && (!saved.accessTokenExpiresAt || Date.parse(saved.accessTokenExpiresAt) > Date.now());
+}

@@ -58,13 +58,14 @@ export async function GET(
   const stateCookieName = `showwork_${channel}_oauth_state`;
   const cookieNonce = req.cookies.get(stateCookieName)?.value;
 
+  const creator = await getCurrentCreator();
   const calendarId = verifyChannelOAuthState(
     channel,
     req.nextUrl.searchParams.get("state"),
-    cookieNonce,
+    cookieNonce, creator?.id,
   );
 
-  const fallback = `/dashboard/calendars?view=channels&${channel}Error=missing_state`;
+  const fallback = "/channel-interrupted";
 
   if (!calendarId) {
     return NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${fallback}`);
@@ -76,6 +77,7 @@ export async function GET(
   const makeRedirect = (url: string) => {
     const response = NextResponse.redirect(`${channelReturnOrigin(req, appUrl())}${url}`);
 
+    response.headers.set("Cache-Control", "no-store");
     response.cookies.set(stateCookieName, "", {
       ...channelOAuthCookieOptions(channel, 0),
       maxAge: 0,
@@ -99,10 +101,8 @@ export async function GET(
     return makeRedirect(`${settingsPath}&${channel}Error=denied`);
   }
 
-  const creator = await getCurrentCreator();
-
   if (!creator) {
-    return makeRedirect("/login");
+    return makeRedirect("/channel-interrupted");
   }
 
   const calendar = await db.socialCalendar.findUnique({
@@ -161,6 +161,7 @@ export async function GET(
 
       const selection = createFacebookPageSelection({
         calendarId,
+        actorId: creator.id,
         pages: [],
         userAccessToken: longLived.access_token,
         grantedPermissions,
@@ -176,6 +177,8 @@ export async function GET(
         `${channelReturnOrigin(req, appUrl())}/dashboard/calendars/${calendarId}/facebook/select-page`,
       );
 
+      if (selection.value.length > 3500) return makeRedirect(`${settingsPath}&facebookError=connection_failed`);
+      response.headers.set("Cache-Control", "no-store");
       // OAuth state has now been consumed.
       response.cookies.set(stateCookieName, "", {
         ...channelOAuthCookieOptions(channel, 0),

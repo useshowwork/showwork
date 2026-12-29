@@ -6,8 +6,9 @@ import PlatformBrandIcon from "./PlatformBrandIcon";
 import { readCalendarJson } from "@/lib/calendarReadRequests";
 import { calendarMutationFetch } from "@/lib/publishing/clientRequests";
 
+import { useRouter } from "next/navigation";
 import Script from "next/script";
-import { getWhatsAppSignupSdk, launchWhatsAppSignup, type WhatsAppSignupConfig } from "@/lib/socialMessaging/whatsappEmbeddedSignupClient";
+import { getWhatsAppSignupSdk, launchWhatsAppSignup, verifiedWhatsAppConnection, type WhatsAppSignupConfig } from "@/lib/socialMessaging/whatsappEmbeddedSignupClient";
 import UiSymbol from "@/components/ui/UiSymbol";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -23,6 +24,10 @@ const setupMessages = {
 };
 
 export default function WhatsAppConnectionCard({ calendarId, isManager }: { calendarId: string; isManager: boolean }) {
+  const router = useRouter();
+  const revision = useRef(0);
+  const [waiting, setWaiting] = useState(false);
+  const [unknown, setUnknown] = useState(false);
   const endpoint = `/api/calendars/${encodeURIComponent(calendarId)}/channels/whatsapp`;
   const [connection, setConnection] = useState<Connection | null>(null);
   const [configured, setConfigured] = useState(false);
@@ -42,11 +47,15 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const load = useCallback(async (fresh = false) => {
+    const request = ++revision.current;
     setLoading(true);
+    setNotice("");
     try {
       const response = await readCalendarJson(endpoint, fresh);
+      if (request !== revision.current) return;
       const data = response.data;
       if (!response.ok) throw new Error(data.error || "Could not load WhatsApp connection.");
+      setUnknown(false);
       setConfigured(data.configured);
       setSetupIssue(data.setupIssue ?? null);
       setSignup(data.signup ?? null);
@@ -54,16 +63,31 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       setBusinessAccountId(data.connection?.whatsappBusinessAccountId || "");
       setPhoneNumberId(data.connection?.platformAccountId || "");
       setError("");
-    } catch (reason) { setSetupIssue(null); setError(reason instanceof Error ? reason.message : "Could not load WhatsApp."); }
-    finally { setLoading(false); }
+    } catch (reason) { if (request !== revision.current) return; setUnknown(true); setSetupIssue(null); setError(reason instanceof Error ? reason.message : "Could not load WhatsApp."); }
+    finally { if (request === revision.current) setLoading(false); }
   }, [endpoint]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => () => signupAttempt.current?.abort(), [endpoint]);
+  useEffect(() => () => { revision.current++; signupAttempt.current?.abort(); }, [endpoint]);
+  useEffect(() => {
+    // A server component refresh alone leaves this card’s local state intact.
+    function refresh() {
+      if (!document.hidden && !busy && !editing && !confirming) void load(true);
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) refresh();
+    }
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [busy, editing, confirming, load]);
   const sync = connection?.whatsappSync;
   const syncPending = !!sync && (sync._count.batches > 0 || [sync.contactsStatus, sync.historyStatus].some(status =>
     ["QUEUED", "REQUESTING", "WAITING", "IMPORTING"].includes(status) && Date.now() - Date.parse(sync.startedAt) < 24 * 60 * 60_000));
   useEffect(() => {
-    if (!syncPending) return;
+    if (!syncPending || busy || loading) return;
     let active = true;
     const interval = window.setInterval(async () => {
       if (document.hidden) return;
@@ -73,34 +97,56 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       } catch { /* Keep the last status visible and retry on the next poll. */ }
     }, 5000);
     return () => { active = false; window.clearInterval(interval); };
-  }, [endpoint, syncPending]);
+  }, [endpoint, syncPending, busy, loading]);
 
   async function saveConnection(details: { businessAccountId: string; phoneNumberId: string } & ({ accessToken: string } | { signupCode: string; syncContacts: boolean; importHistory: boolean })) {
+    const request = ++revision.current;
+    const interrupted = "Could not verify the saved WhatsApp number. Refresh connection status before trying again.";
     const response = await calendarMutationFetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(details) });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not connect WhatsApp.");
-    setConnection(data.connection);
-    setBusinessAccountId(data.connection.whatsappBusinessAccountId || "");
-    setPhoneNumberId(data.connection.platformAccountId || "");
+      body: JSON.stringify(details) }).catch(() => null);
+    const data = await response?.json().catch(() => null);
+    if (response && !response.ok && data?.error) throw new Error(data.error);
+    // Never replay a one-time signup code after a lost response.
+    const latest = await readCalendarJson(endpoint, true).catch(() => null);
+    if (request !== revision.current) return;
+    if (!latest?.ok) {
+      setUnknown(true);
+      throw new Error(interrupted);
+    }
+    const saved = latest.data.connection;
+    setUnknown(false);
+    setConnection(saved);
+    router.refresh();
+    if (!response?.ok || !verifiedWhatsAppConnection(saved, details, data?.connection?.id)) {
+      throw new Error(interrupted);
+    }
+    setBusinessAccountId(saved.whatsappBusinessAccountId);
+    setPhoneNumberId(saved.platformAccountId);
     setEditing(false);
     notifyReportingChannelChange(calendarId);
     setNotice(data.syncUnavailable ? "WhatsApp is connected. Meta did not confirm Coexistence data sharing for this number." : "WhatsApp connected. New messages will appear in Inbox.");
   }
   async function connectWithMeta() {
     const sdk = getWhatsAppSignupSdk();
-    if (!sdk || !signup || signupAttempt.current) return;
+    if (signupAttempt.current) return;
+    if (!sdk || !signup) {
+      setError("Meta could not open. Try Safari or Chrome with pop-ups enabled.");
+      return;
+    }
+    setWaiting(true);
     const controller = new AbortController();
     signupAttempt.current = controller;
     setBusy(true); setError(""); setNotice("");
     try {
       const details = await launchWhatsAppSignup(sdk, signup, controller.signal);
+      setWaiting(false);
       if (!controller.signal.aborted) await saveConnection({ ...details, syncContacts, importHistory });
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not connect WhatsApp.");
     } finally {
       signupAttempt.current = null;
-      if (!controller.signal.aborted) setBusy(false);
+      setWaiting(false);
+      setBusy(false);
     }
   }
   async function connect(event: FormEvent) {
@@ -112,7 +158,8 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
     finally { setBusy(false); setAccessToken(""); }
   }
   async function disconnect() {
-    setBusy(true); setError("");
+    revision.current++;
+    setBusy(true); setError(""); setNotice("");
     try {
       const response = await calendarMutationFetch(endpoint, { method: "DELETE" });
       const data = await response.json();
@@ -120,6 +167,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
       setConnection(null); setConfirming(false); setEditing(false); setAccessToken("");
       setBusinessAccountId(""); setPhoneNumberId("");
       notifyReportingChannelChange(calendarId);
+      router.refresh();
       setNotice("WhatsApp disconnected. Existing conversations and leads are preserved.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not disconnect WhatsApp."); }
     finally { setBusy(false); }
@@ -133,7 +181,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
     <div className="p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3"><span className={channelStyles.platformLogo}><PlatformBrandIcon platform="WHATSAPP" size={26}/></span><div><p className="text-sm font-semibold text-white">WhatsApp Business</p><p className="mt-0.5 text-[10px] uppercase tracking-wider text-[#8295AF]">Messaging · Leads · AI replies</p></div></div>
-        {connection && <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${connected ? "bg-emerald-400/10 text-[#398D78]" : "bg-amber-400/10 text-[#AA8244]"}`}>{connected ? "Connected" : "Reconnect"}</span>}{!connection && <span className={channelStyles.disconnected}>{loading ? "Checking…" : "Not connected"}</span>}
+        {unknown ? <span className={channelStyles.disconnected}>Status unavailable</span> : connection && <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${connected ? "bg-emerald-400/10 text-[#398D78]" : "bg-amber-400/10 text-[#AA8244]"}`}>{connected ? "Connected" : "Reconnect"}</span>}{!unknown && !connection && <span className={channelStyles.disconnected}>{loading ? "Checking…" : "Not connected"}</span>}
       </div>
       <ChannelCapabilities platform="whatsapp"/>
       <p className="mt-4 text-[11px] leading-5 text-[#71849E]">Manage customer conversations, leads and AI replies.</p>
@@ -166,7 +214,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
           <div className="flex gap-2"><button disabled={busy || !configured} className="rounded-lg bg-[#128C7E] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Connecting…" : "Save connection"}</button><button type="button" disabled={busy} onClick={() => { setEditing(false); setAccessToken(""); }} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Cancel</button></div>
         </form> : confirming ? <div><p className="mb-3 text-xs text-[#71849E]">Disconnect WhatsApp? Incoming messages and AI replies will stop. Existing leads and history stay available.</p><div className="flex gap-2"><button disabled={busy} onClick={() => void disconnect()} className="rounded-lg bg-red-500 px-3 py-2 text-xs text-white">{busy ? "Disconnecting…" : "Disconnect"}</button><button disabled={busy} onClick={() => setConfirming(false)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-[#71849E]">Keep connected</button></div></div>
         : <div className="grid gap-2">
-          {signup && <p className="text-xs leading-5 text-slate-600">Use Meta to connect your business number. Eligible businesses can keep using the same number in the WhatsApp Business app.</p>}
+          {signup && <p className="text-xs leading-5 text-slate-600">Allow pop-ups and keep this tab open. After approving in WhatsApp, return here to finish connecting. Eligible businesses can keep using the same number in the WhatsApp Business app.</p>}
           {signup && !sync && <details className={channelStyles.managePanel}>
           <summary>Optional contact and history import</summary>
           <fieldset disabled={busy} className="grid gap-2 text-xs leading-5 text-slate-600">
@@ -181,6 +229,10 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
               className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#128C7E] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#0F756B] disabled:opacity-50">
               {busy ? "Connecting…" : !sdkReady ? "Loading Meta…" : "Connect with Meta"}<UiSymbol name="right" />
             </button>}
+            {waiting && <button type="button" className="text-xs underline" onClick={() => {
+              signupAttempt.current?.abort();
+              setError("Setup stopped. Close the previous Meta window and retry in Safari or Chrome with pop-ups enabled.");
+            }}>Meta window missing? Stop setup</button>}
             {configured && <button type="button" disabled={busy} onClick={() => setEditing(true)} className="rounded-lg border border-[#DCE5F2] px-3 py-2 text-xs text-slate-600">
               {signup ? "Enter API credentials manually" : connection ? "Update connection" : "Connect with API credentials"}
             </button>}
@@ -190,7 +242,7 @@ export default function WhatsAppConnectionCard({ calendarId, isManager }: { cale
             </>}
           </div>
         </div>}
-      {!loading && error && !connection && !editing && <button onClick={() => void load()} className="mt-3 text-xs text-[#397CC8] underline">Retry loading</button>}
+      {!loading && !busy && !editing && <button onClick={() => void load(true)} className="mt-3 text-xs text-[#397CC8] underline">Refresh WhatsApp status</button>}
     </div>
   </section>;
 }

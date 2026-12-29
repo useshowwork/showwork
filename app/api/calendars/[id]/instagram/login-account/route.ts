@@ -85,7 +85,7 @@ async function account(request: NextRequest, { params }: { params: Promise<{ id:
       data: { messagingWebhookSubscribedAt: messaging ? new Date() : null, messagingWebhookError: messaging ? null : "Reconnect Instagram Login to enable message delivery." },
     }).catch(() => { messaging = false; });
   }
-  if (await canPreviewWorkspaceComments(calendarId, actor.id) && connection?.accessToken && hasMetaCommentAccess(connection)) {
+  if (await canPreviewWorkspaceComments(calendarId, actor.id).catch(() => false) && connection?.accessToken && hasMetaCommentAccess(connection)) {
     await subscribeMetaCommentAccount(connection.platformAccountId, connection.accessToken, "INSTAGRAM", true, messaging)
       .catch(() => console.warn("Instagram Login comment webhook subscription deferred."));
   }

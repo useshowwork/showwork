@@ -1,3 +1,4 @@
+import { recoverPlatformCaptions, repairBudget } from "./generationRecovery";
 import { writeContentBatches } from "./batchWriting";
 import { formatGeneratedCaption, PLATFORM_CAPTION_STYLE, SOCIAL_CAPTION_STYLE } from "./captionStyle";
 import { ContentGenerationError } from "./generationError";
@@ -18,6 +19,7 @@ export async function writePlatformCaptions(
     context: { publication?: unknown; previousMessaging?: unknown; business?: string; evidence: string; managerRequest: string },
     seeds: SharedCaptionSeed[],
     concurrency?: number,
+    repair = repairBudget(),
 ) {
     if (!seeds.length) return new Map<string, Caption>();
     const properties = {
@@ -26,9 +28,9 @@ export async function writePlatformCaptions(
         caption: { type: "string" }, cta: { type: "string" }, hashtags: { type: "string" },
     };
     const raw = await writeContentBatches(
-        item => call({ ...item, timeoutMs: 120000, attempts: 1 }),
+        (item,batch) => recoverPlatformCaptions(call, { ...item, timeoutMs: 120000, attempts: 1 }, batch, repair),
         {
-            instructions: `Write destination-specific captions for shared posts. Keep the same concept, facts, objective and creative direction. Rewrite only the public caption, CTA and hashtags. Keep the call to action aligned with the original intent. If the caption closes with a CTA, copy that line exactly into cta. Use an empty cta when the post needs no action. Keep the caption within 2200 characters. ${SOCIAL_CAPTION_STYLE} ${PLATFORM_CAPTION_STYLE}`,
+            instructions: `Write destination-specific captions for shared posts. Keep the same concept, facts, objective and creative direction. Rewrite only the public caption, CTA and hashtags. Keep the call to action aligned with the original intent. If the caption closes with a CTA, copy that line exactly into cta. Use an empty cta when the post needs no action. Keep the caption within 2200 characters and each of cta and hashtags within 500 characters. ${SOCIAL_CAPTION_STYLE} ${PLATFORM_CAPTION_STYLE}`,
             input: JSON.stringify(context),
             jsonSchema: {
                 name: "shared_platform_captions",

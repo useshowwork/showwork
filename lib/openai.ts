@@ -627,6 +627,7 @@ ${mode === "draft" ? "This is a staff draft, never an automatic send. A team mem
   contentGroups,
   scheduleStrategy,
   platformSchedules,
+  checkpoint, onProgress,
   onBatch,
 }: {
   clientName: string;
@@ -648,10 +649,12 @@ ${mode === "draft" ? "This is a staff draft, never an automatic send. A team mem
       time: string;
     }
   >;
+  checkpoint?: import("./content/generationRecovery").Checkpoint;
+  onProgress?: import("./content/generationRecovery").Progress;
   onBatch?: (batchPosts: unknown[], completed: number, total: number) => Promise<void> | void;
 }): Promise<GeneratedPostIdea[]> {
   if (process.env.CONTENT_BRIEF_GENERATION_ENABLED !== "false") {
-    return generateBriefCalendar(callContentAI, { clientName, businessSummary, startDate, endDate, postsPerWeek, platforms, customInstructions, recentContent, campaignObjective, contentStrategy, contentGroups, onBatch }) as Promise<GeneratedPostIdea[]>;
+    return generateBriefCalendar(callContentAI, { clientName, businessSummary, startDate, endDate, postsPerWeek, platforms, customInstructions, recentContent, campaignObjective, contentStrategy, contentGroups, onBatch, checkpoint, onProgress }) as Promise<GeneratedPostIdea[]>;
   }
   if (platforms.length === 0) {
     throw new Error("At least one platform is required.");

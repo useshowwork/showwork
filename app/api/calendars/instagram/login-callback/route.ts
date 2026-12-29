@@ -13,13 +13,13 @@ export async function GET(request: NextRequest) {
   const redirect = (path: string) => {
     const response = NextResponse.redirect(new URL(path, channelReturnOrigin(request, appUrl()) || request.nextUrl.origin));
     response.headers.set("Cache-Control", "no-store");
-    response.cookies.set(cookie, "", channelOAuthCookieOptions("instagram-login", 0));
+    if (path !== "/channel-interrupted") response.cookies.set(cookie, "", channelOAuthCookieOptions("instagram-login", 0));
     return response;
   };
   const actor = await getCurrentCreator();
-  if (!actor) return redirect("/login");
+  if (!actor) return redirect("/channel-interrupted");
   const calendarId = verifyChannelOAuthState("instagram-login", request.nextUrl.searchParams.get("state"), request.cookies.get(cookie)?.value, actor.id);
-  if (!calendarId) return redirect("/dashboard/calendars");
+  if (!calendarId) return redirect("/channel-interrupted");
   const settings = `/dashboard/calendars/${encodeURIComponent(calendarId)}/instagram/confirm`;
   if (!canPreviewInstagramLogin(actor.id) || !(await hasCalendarPermission(actor.id, calendarId, "channels.manage"))) {
     return redirect(`${settings}?error=not_found`);

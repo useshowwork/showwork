@@ -46,10 +46,12 @@ async function json(response: Response) {
 export default function AiDraftReviewModal({
   calendarId,
   jobId = null,
+  onResume,
   onClose,
 }: {
   calendarId: string;
   jobId?: string | null;
+  onResume: (id: string) => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -72,7 +74,8 @@ export default function AiDraftReviewModal({
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [jobRunning, setJobRunning] = useState(Boolean(jobId)),
-    [progress, setProgress] = useState({ completedCount: 0, totalCount: 0 }),
+    [canResume, setCanResume] = useState(false),
+    [progress, setProgress] = useState({ stage: "", completedCount: 0, totalCount: 0 }),
     [history, setHistory] = useState<Generation[]>([]),
     [historyLoading, setHistoryLoading] = useState(false);
   useEffect(() => { setReviewStep("copy"); }, [selectedId]);
@@ -156,6 +159,10 @@ export default function AiDraftReviewModal({
   useEffect(() => {
     if (!jobId) return;
     setJobRunning(true);
+    setCanResume(false);
+    setError("");
+    setNotice("");
+    setProgress({stage:"",completedCount:0,totalCount:0});
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -174,7 +181,12 @@ export default function AiDraftReviewModal({
           }
           return;
         }
+        if (data.code === "DATABASE_TEMPORARILY_UNAVAILABLE") {
+          timer = setTimeout(poll, 15000);
+          return;
+        }
         if (response.status >= 400) {
+          setCanResume(data.canResume === true);
           setJobRunning(false);
           setError(
             data.error ||
@@ -524,6 +536,19 @@ export default function AiDraftReviewModal({
               {error && (
                 <div role="alert" className={styles.error}>
                   {error}
+                  {canResume && jobId && <button type="button" disabled={locked || editorState.dirty}
+                    className="ml-3 font-semibold underline"
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        const result = await json(await calendarMutationFetch(
+                          `/api/calendars/${encodeURIComponent(calendarId)}/ai-generate/${encodeURIComponent(jobId)}`,
+                          { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({action:"resume"}) }
+                        ));
+                        onResume(result.jobId);
+                      } catch (e) { setError((e as Error).message); }
+                      finally { setBusy(false); }
+                    }}>Resume generation</button>}
                   {/subscribe/i.test(error) && <a className="ml-2 font-semibold underline" href="/dashboard/billing?product=content-workspace#content-workspace-plans">View plans</a>}
                   <button
                     type="button"
@@ -547,9 +572,9 @@ export default function AiDraftReviewModal({
               {jobRunning && (
                 <p role="status" className={styles.notice}>
                   <Loader2 size={14} className="mr-2 inline animate-spin" />
-                  {progress.totalCount
-                    ? `Preparing ${progress.completedCount} of ${progress.totalCount} drafts. `
-                    : "Preparing your drafts. "}
+                  {progress.stage || "Preparing your drafts"}
+                  {progress.totalCount > 0 && progress.completedCount > 0 && (!progress.stage || progress.stage === "Writing your content")
+                    ? ` (${progress.completedCount} of ${progress.totalCount})` : ""}.{" "}
                   They will appear after quality checks. You can close this
                   window and return.
                 </p>

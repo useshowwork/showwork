@@ -27,9 +27,10 @@ export async function GET(
   const redirectUri = `${appUrl()}/api/calendars/instagram/callback`;
 
   try {
-    const state = createChannelOAuthState("instagram", id);
+    const state = createChannelOAuthState("instagram", id, creator.id);
     const authUrl = buildInstagramAuthUrl({ redirectUri, state: state.state, creatorId: creator.id, commentPreview: canPreviewMetaComments(creator.id) && canPreviewMetaComments(calendar.managerId) });
     const response = NextResponse.redirect(authUrl);
+    response.headers.set("Cache-Control", "no-store");
     response.cookies.set(state.cookieName, state.nonce, channelOAuthCookieOptions("instagram", state.maxAge));
     return response;
   } catch (err) {

@@ -1,6 +1,6 @@
 /** Keep long-form scripts from turning a whole calendar into one oversized model call. */
 export async function writeContentBatches(
-  call: (request: { instructions: string; input: string; maxOutputTokens: number; jsonSchema: { name: string; schema: Record<string, unknown> } }) => Promise<string>,
+  call: (request: { instructions: string; input: string; maxOutputTokens: number; jsonSchema: { name: string; schema: Record<string, unknown> } }, batch: {contentUnit:number; platform:string}[]) => Promise<string>,
   request: { instructions: string; input: string; jsonSchema: { name: string; schema: Record<string, unknown> } },
   identities: { contentUnit: number; platform: string }[],
   options: { concurrency?: number; batchSize?: number; onBatch?: (posts: unknown[], completed: number, total: number) => Promise<void> | void } = {},
@@ -21,7 +21,7 @@ export async function writeContentBatches(
       const instructions = request.instructions
         .replace(/The final response MUST contain exactly \d+ canonical content objects\./, `The final response MUST contain exactly ${batch.length} canonical content objects.`)
         .replace(/For every contentUnit from 1 through \d+, create exactly one object for every content stream\./, "Generate only the assigned contentUnit/platform pairs listed in the current writing batch.");
-      const raw = await call({ ...request, instructions: instructions + "\nCURRENT WRITING BATCH: Return ONLY the assigned contentUnit/platform pairs. Preserve their original numbers. The full campaign plan is context; do not generate its other slots. Do not renumber, add or duplicate items.", input: request.input + `\n\nASSIGNED CONTENT ITEMS FOR THIS CALL:\n${JSON.stringify(batch)}`, maxOutputTokens: Math.max(4096, batch.length * 1800 + 1024) });
+      const raw = await call({ ...request, instructions: instructions + "\nCURRENT WRITING BATCH: Return ONLY the assigned contentUnit/platform pairs. Preserve their original numbers. The full campaign plan is context; do not generate its other slots. Do not renumber, add or duplicate items.", input: request.input + `\n\nASSIGNED CONTENT ITEMS FOR THIS CALL:\n${JSON.stringify(batch)}`, maxOutputTokens: Math.max(4096, batch.length * 1800 + 1024) }, batch);
       let parsed: { posts?: { contentUnit: number; platform: string }[] };
       try { parsed = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/, "").replace(/```\s*$/, "")); }
       catch { throw Error("The AI returned invalid batch content. Please try a smaller date range."); }

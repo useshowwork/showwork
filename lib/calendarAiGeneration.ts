@@ -1,3 +1,4 @@
+import type { Checkpoint } from "@/lib/content/generationRecovery";
 import { marketingQuery } from "@/lib/content/editorial";
 import { isFreeWorkspaceTrial } from "@/lib/contentWorkspacePolicy";
 import { trialAiCreditNotice, trialBulkGenerationNotice, trialContentDraftCost, WORKSPACE_TRIAL_MAX_DRAFTS, WORKSPACE_TRIAL_INSTRUCTION_LIMIT } from "@/lib/contentWorkspaceEntitlements";
@@ -32,7 +33,7 @@ function isRealDate(value: unknown): value is string {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export async function generateCalendarDrafts(req: NextRequest, { params }: { params: Promise<{ id: string }> }, creator: { id: string }, jobId?: string) {
+export async function generateCalendarDrafts(req: NextRequest, { params }: { params: Promise<{ id: string }> }, creator: { id: string }, jobId?: string, checkpoint?: Checkpoint) {
   const { id } = await params;
   if (!(await hasCalendarPermission(creator.id, id, "ai.generate"))) {
     return NextResponse.json({ error: "You don't have permission to generate content on this calendar" }, { status: 403 });
@@ -175,10 +176,22 @@ export async function generateCalendarDrafts(req: NextRequest, { params }: { par
     }, { status: 403 });
   }
 
+  // Job checkpoints are supplied by the worker, never from the customer's POST body.
+  const recovery = jobId ? checkpoint ?? { fingerprint: "", posts: {} } as Checkpoint : undefined;
   let generationPhase = "generation";
+  let completedCount = 0;
+  const progress = async (stage: string, completed = completedCount, total = expectedDrafts) => {
+    completedCount = Math.max(completedCount, completed);
+    if (jobId) await db.aiGenerationJob.update({
+      where: { id: jobId },
+      data: { result: { inProgress: true, stage, completedCount, totalCount: total } },
+    }).catch(() => {});
+  };
   try {
     console.info("AI_GENERATION_STAGE", { jobId, stage: "knowledge_and_generation" });
+    await progress("Analysing your business");
     const ideas = await generateContentCalendar({
+      checkpoint: recovery, onProgress: progress,
       clientName: calendar.clientName,
       recentContent: await recentContentMemory(id),
       campaignObjective,
@@ -192,27 +205,14 @@ export async function generateCalendarDrafts(req: NextRequest, { params }: { par
       contentGroups: contentGroups as string[][] | undefined,
       scheduleStrategy: scheduleStrategy as "SAME_TIME" | "SAME_DAY" | "CUSTOM" | undefined,
       platformSchedules: schedules as Record<string, { date: string; time: string }>,
-      onBatch: async (_batchPosts: unknown[], completed: number, total: number) => {
-        if (jobId) {
-          await db.aiGenerationJob.update({
-            where: { id: jobId },
-            data: {
-              result: {
-                inProgress: true,
-                completedCount: completed,
-                totalCount: expectedDrafts || total,
-              },
-            },
-          }).catch(() => {});
-        }
-      },
+      onBatch: (_posts, completed, total) => progress("Writing your content", completed, total),
     });
     generationPhase = "validation";
     console.info("AI_GENERATION_STAGE", { jobId, stage: "validation", count: ideas.length });
-    for (const idea of ideas) {
+    for (const [index,idea] of ideas.entries()) {
       let brief;
       try { brief = parseCreativeBrief(idea.creativeBrief); }
-      catch { throw new ContentGenerationError("AI_CONTENT_INVALID", "Generated content is missing required fields. No incomplete drafts were saved."); }
+      catch (error) { throw new ContentGenerationError("AI_CONTENT_INVALID", `Post ${index+1} (${idea.platform}): ${error instanceof Error ? error.message : "Invalid creative brief"}`); }
       if (brief.version !== 2 || !brief.objective.trim() || !brief.targetAudience.trim()) {
         throw new ContentGenerationError("AI_CONTENT_INVALID", "Generated content is missing its objective or target audience. No incomplete drafts were saved.");
       }
@@ -244,6 +244,7 @@ export async function generateCalendarDrafts(req: NextRequest, { params }: { par
     });
 
   // Two bulk writes atomically preserve the initial brief and its version history.
+await progress("Saving your drafts");
 generationPhase = "persistence";
 console.info("AI_GENERATION_STAGE", { jobId, stage: "saving_drafts" });
 const posts = await db.$transaction(async tx=>{
@@ -257,7 +258,7 @@ console.info("AI_GENERATION_STAGE", { jobId, stage: "notification" });
 await notifyCalendarWorkflow({
   kind: "generated", calendarId: id, actorId: creator.id, key: jobId ?? posts[0]?.id ?? "",
   postIds: posts.map(post => post.id), range: [startDate, endDate],
-});
+}).catch(() => console.warn("AI_NOTIFICATION_FAILED", { jobId }));
 
 return NextResponse.json({
   created: posts.length,
@@ -271,14 +272,19 @@ return NextResponse.json({
     creatorId: creator.id,
     phase: generationPhase,
     errorType: error instanceof Error ? error.name : "UnknownError",
-    errorMessage: error instanceof Error ? error.message : String(error),
-    errorStack: error instanceof Error ? error.stack : undefined,
+    jobId,
+    validation: error instanceof ContentGenerationError ? error.message : undefined,
     code: typeof error === "object" && error !== null && "code" in error ? String(error.code) : undefined,
-    stack: error
   });
 
   try {
-    if (!consumed.freeTrial) await db.contentWorkspaceUsage.updateMany({
+    if (consumed.freeTrial) {
+      const cost = trialContentDraftCost(expectedDrafts);
+      await db.contentWorkspaceUsage.updateMany({
+        where: { creatorId: owner.id, trialAiCreditsUsed: { gte: cost } },
+        data: { trialAiCreditsUsed: { decrement: cost } },
+      });
+    } else await db.contentWorkspaceUsage.updateMany({
       where: {
         creatorId: owner.id, cycleStart: consumed.cycleStart,
         aiGenerationsUsed: { gt: 0 },
@@ -295,16 +301,18 @@ return NextResponse.json({
     });
   }
 
+  const resume = generationPhase === "generation" && recovery?.plan
+    ? { checkpoint: recovery, canResume: true } : {};
   if (error instanceof Error && error.name === "KnowledgeCoverageError") {
     return NextResponse.json({ code: "KNOWLEDGE_COVERAGE_REQUIRED", error: error.message }, { status: 422 });
   }
 
   if (error instanceof AiProviderError) {
-    return NextResponse.json({ code: error.code, error: error.message, requestId: error.requestId }, { status: error.status === 429 ? 429 : 502 });
+    return NextResponse.json({ code: error.code, error: error.message, ...resume, requestId: error.requestId }, { status: error.status === 429 ? 429 : 502 });
   }
 
   if (error instanceof ContentGenerationError) {
-    return NextResponse.json({ code: error.code, error: error.message }, { status: 422 });
+    return NextResponse.json({ code: error.code, error: error.message, ...resume }, { status: 422 });
   }
 
   if (databaseUnavailable(error)) {
@@ -319,6 +327,7 @@ return NextResponse.json({
 
   return NextResponse.json(
     {
+      ...resume,
       error: timedOut
         ? "Content generation took too long. Please try again."
         : "We couldn't complete content generation. Please try again.",

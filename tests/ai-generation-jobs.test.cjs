@@ -184,3 +184,27 @@ test('status polling survives a temporary database outage without submitting gen
  global.fetch=async(_url,options)=>{assert.equal(options.method,undefined);calls++;return calls===1?Response.json({code:'DATABASE_TEMPORARILY_UNAVAILABLE'},{status:503}):calls===2?Response.json({status:'RUNNING'},{status:202}):Response.json({created:14});};
  try{const result=await waitForAiGeneration('calendar','job');assert.equal(result.data.created,14);assert.equal(calls,3);}finally{global.fetch=oldFetch;global.setTimeout=oldTimer;}
 });
+
+test('status exposes resume availability without returning generated checkpoint data',async()=>{
+ const result={error:'One missing slot',canResume:true,checkpoint:{posts:{private:'unreviewed'}}};
+ const api=load('app/api/calendars/[id]/ai-generate/[jobId]/route.ts',{
+  '@/lib/auth':{getCurrentCreator:async()=>({id:'owner'})},'@/lib/calendarPermissions':{hasCalendarPermission:async()=>true},
+  '@/lib/db':{db:{aiGenerationJob:{findFirst:async()=>({status:'FAILED',httpStatus:422,result})}}},
+ });
+ const response=await api.GET(new NextRequest('http://localhost'),{params:Promise.resolve({id:'calendar',jobId:'job'})});
+ assert.deepEqual(await response.json(),{error:result.error,canResume:true});
+});
+test('two concurrent resume requests queue one child and reuse only server-owned inputs',async()=>{
+ const rows=new Map();
+ const api=load('lib/aiGenerationJobs.ts',{'@/lib/aiGenerationJobs':{},'@/lib/calendarAiGeneration':{},'@/lib/calendarPermissions':{},
+  '@/lib/db':{db:{aiGenerationJob:{createMany:async({data:[job]})=>{
+    const count=Number(!rows.has(job.id));rows.set(job.id,job);return {count};
+  }},creator:{findUnique:async()=>null}}}});
+ const old=process.env.NODE_ENV;process.env.NODE_ENV='production';
+ try{
+  const parent={id:'parent',creatorId:'owner',calendarId:'calendar',request:{postsPerWeek:3}};
+  const [a,b]=await Promise.all([api.resumeGeneration(parent,{posts:{}}),api.resumeGeneration(parent,{posts:{}})]);
+  assert.equal((await a.json()).jobId,(await b.json()).jobId);assert.equal(rows.size,1);
+  assert.deepEqual([...rows.values()][0].request,parent.request);
+ }finally{if(old===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=old}
+});
