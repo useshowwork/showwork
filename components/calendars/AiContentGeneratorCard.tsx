@@ -761,11 +761,12 @@ const togglePlatform = (platform: string) => {
               type="button"
               onClick={() => wizardStep === "direction" ? void generate() : moveStep(wizardSteps[stepIndex+1])}
               disabled={generating || platforms.length === 0 || (wizardStep === "schedule" && (!startDate || !endDate || endDate < startDate)) || ((wizardStep === "options" || wizardStep === "direction") && !expected?.drafts)}
+              aria-busy={generating}
               className={studioStyles.generateButton}
             >
               {generating ? (
                 <>
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  <span className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none rounded-full border-2 border-white/30 border-t-white" />
                   Generating…
                 </>
               ) : (
@@ -788,7 +789,7 @@ const togglePlatform = (platform: string) => {
           </div> : <WorkspaceFeatureNotice compact message="Your current subscription or AI allowance does not cover this generation. Upgrade for more access, or wait for your monthly allowance to reset." />}
         </div>}
         {activeJobId && !reviewOpen && (
-          <div className="mx-5 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-xs text-blue-900 sm:mx-7">
+          <div className="mx-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-xs text-blue-900 sm:mx-7">
             <div className="flex items-center gap-2.5">
               <span className="h-2 w-2 animate-ping rounded-full bg-blue-600" />
               <span className="font-semibold">Check your latest generation or resume unfinished work.</span>
@@ -796,7 +797,7 @@ const togglePlatform = (platform: string) => {
             <button
               type="button"
               onClick={() => setReviewOpen(true)}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white shadow-sm hover:bg-blue-700"
+              className="min-h-11 shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white shadow-sm hover:bg-blue-700"
             >
               Open draft queue
             </button>

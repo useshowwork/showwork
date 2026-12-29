@@ -732,3 +732,22 @@
     min-height: 46px;
   }
 }
+
+@media (max-width: 1100px) {
+  .connectionCard > div:last-of-type :is(button,a,summary) {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .connectionCard > div:last-of-type button { white-space: normal; }
+}
+@media (max-width: 480px) {
+  .connectionCard > div:last-of-type :is(button,a) { width: 100%; justify-content: center; text-align: center; }
+  .connectionCard > div:last-of-type :global(.flex) { flex-wrap: wrap; }
+}
+@media (max-width: 1100px) {
+  .connectionCard .capabilityDetails > summary { min-height: 44px; display: flex; align-items: center; }
+}
+@media (max-width: 480px) {
+  .sectionHeading { flex-wrap: wrap; gap: 8px; }
+  .sectionHeading > span { white-space: nowrap; }
+}

@@ -342,3 +342,14 @@ a.trialCredits:hover { background:#ffffff20; }
   padding: clamp(12px, 1.4vw, 22px);
   border-radius: 10px;
 }
+
+.desktopFrame [data-workspace-panel] { min-width: 0; }
+@media (max-width:1023px) {
+  .desktopFrame :is(button,a,summary,input,textarea,select) { scroll-margin-block: 76px calc(104px + env(safe-area-inset-bottom)); }
+  .desktopFrame [data-workspace-panel] :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select) { font-size: max(16px,1rem); }
+  .desktopFrame [data-workspace-panel] :is(button,a,summary) { touch-action: manipulation; }
+}
+@media (max-width: 380px) {
+  .bottomNav,.engageDock.bottomNav { inset-inline: 6px; width: calc(100% - 12px); gap: 0; padding-inline: 2px; }
+  .bottomNav .dockItem,.engageDock .dockItem { padding-inline: 0; }
+}

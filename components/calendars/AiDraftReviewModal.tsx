@@ -404,6 +404,7 @@ export default function AiDraftReviewModal({
       ref={dialog}
       aria-labelledby="draft-review-title"
       className={styles.dialog}
+      data-empty={!remaining}
       onCancel={(event) => {
         event.preventDefault();
         requestClose();
@@ -415,7 +416,7 @@ export default function AiDraftReviewModal({
       <div className={styles.layout}>
         <header className={styles.header}>
           <div>
-            <h1 id="draft-review-title">Review your drafts</h1>
+            <h1 id="draft-review-title">{jobRunning && !remaining ? "Generating content" : "Review your drafts"}</h1>
             <p>Make it yours. Review it. Add it to your calendar.</p>
           </div>
           <div className={styles.headerActions}>
@@ -569,7 +570,7 @@ export default function AiDraftReviewModal({
                   {notice}
                 </p>
               )}
-              {jobRunning && (
+              {jobRunning && !!remaining && (
                 <p role="status" className={styles.notice}>
                   <Loader2 size={14} className="mr-2 inline animate-spin" />
                   {progress.stage || "Preparing your drafts"}
@@ -639,7 +640,20 @@ export default function AiDraftReviewModal({
                 </>
               ) : (
                 <div className={styles.empty}>
-                  {drafts === null && !error ? (
+                  {jobRunning ? (
+                    <div className={styles.generation} role="status" aria-live="polite">
+                      <Loader2 size={32} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+                      <h2>{progress.stage || "Preparing your drafts"}</h2>
+                      {progress.totalCount > 0 && progress.stage === "Writing your content" && (
+                        <>
+                          <progress aria-label="Writing drafts" max={progress.totalCount} value={progress.completedCount} />
+                          <span>{progress.completedCount} of {progress.totalCount} complete</span>
+                        </>
+                      )}
+                      <p>Drafts will appear after quality checks. You can close this window and return to the draft queue.</p>
+                      <button type="button" className={styles.primary} onClick={requestClose}>Continue in background</button>
+                    </div>
+                  ) : drafts === null && !error ? (
                     <>
                       <Loader2 className="mx-auto animate-spin" />
                       <h2>Opening your drafts…</h2>
@@ -659,15 +673,6 @@ export default function AiDraftReviewModal({
                       <p>
                         {reviewed.length} reviewed so far. Successful posts are
                         kept if another needs attention.
-                      </p>
-                    </>
-                  ) : jobRunning ? (
-                    <>
-                      <Loader2 className="mx-auto animate-spin" />
-                      <h2>Your content is on its way.</h2>
-                      <p>
-                        We’re preparing complete drafts with their strategy and
-                        creative direction.
                       </p>
                     </>
                   ) : (

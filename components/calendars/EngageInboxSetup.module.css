@@ -103,7 +103,7 @@
 .channelCard a:hover, .channelCard a:focus-visible { background: #dceaff; }
 .channelConnected { color: #166344; }
 
-.closeSetup { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border: 0; border-radius: 50%; background: #f1f5fa; color: var(--setup-ink); cursor: pointer; }
+.closeSetup { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border: 0; border-radius: 50%; background: #f1f5fa; color: var(--setup-ink); cursor: pointer; }
 .closeSetup:hover { background: #e5efff; color: var(--setup-blue); }
 .closeSetup:focus-visible { outline: 2px solid var(--setup-blue); outline-offset: 2px; }
 .closeSetup:disabled { opacity: .5; cursor: wait; }

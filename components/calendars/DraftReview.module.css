@@ -459,3 +459,58 @@
 .postNavigation .acceptPost{background:#16804a;border-color:#16804a;white-space:normal;text-align:center}
 .postNavigation .acceptPost:hover{background:#11673b}
 @media(max-width:640px){.postNavigation{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%}.postNavigation>.button{min-width:0;padding:9px;font-size:11px;gap:5px}.postNavigation .nextPost{max-width:none}.nextPost small{max-width:100%;font-size:10px}.postNavigation .acceptPost{grid-column:1/-1;width:100%;flex:none}}
+
+/* Keep the live job visible even when there are no posts to navigate. */
+.dialog[data-empty=true] :is(.queue,.mobilePicker,.reviewStepHeading,.footer,.addAllButton,.discardButton,.header p) {
+  display: none;
+}
+.dialog[data-empty=true] .body { grid-template-columns: minmax(0,1fr); }
+.dialog[data-empty=true] .headerActions { width: auto; }
+.dialog[data-empty=true] .content { display: flex; flex-direction: column; }
+.dialog[data-empty=true] .editorWrap { width: 100%; margin: auto; }
+.dialog[data-empty=true] .empty { padding: clamp(12px,4vh,42px) 0; }
+.generation {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin: auto;
+  max-width: 380px;
+  color: #185cc5;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.empty .generation :is(h2,p) { margin: 0; line-height: 1.5; }
+.empty .generation p { font-size: 14px; color: #486487; }
+.generation progress { width: min(100%,280px); height: 9px; accent-color: #1768e8; }
+.generation .primary { min-height: 44px; white-space: normal; max-width: 100%; }
+.dialog :is(.iconButton,.discardButton) { min-height: 44px; }
+.dialog .iconButton { min-width: 44px; }
+.dialog :is(.notice,.error,.metadata,.saveState) { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .dialog .header { padding-top: max(12px,env(safe-area-inset-top)); }
+  .dialog .content { scrollbar-gutter: auto; padding-bottom: max(18px,env(safe-area-inset-bottom)); }
+  .dialog .headerActions > button { white-space: normal; line-height: 1.35; }
+  .dialog .postNavigation > button { white-space: normal; min-width: 0; padding-inline: 8px; }
+}
+@media (max-height: 560px), (max-width: 760px) and (max-height: 680px) {
+  .dialog { overflow-y: auto; overscroll-behavior: contain; }
+  .layout { height: auto; min-height: 100%; }
+  .body { flex: 1 0 auto; }
+  .reviewPane,.content { overflow: visible; }
+  .queueList { max-height: 65dvh; }
+  .header { padding-block: 8px; }
+  .header p { display: none; }
+  .generation { gap: 8px; }
+  .dialog[data-empty=true] .empty { padding: 0; }
+}
+@media (max-width: 900px) {
+  .dialog .editorWrap :is(button,summary) { min-height: 44px; max-width: 100%; white-space: normal; }
+  .dialog .editorWrap summary { display: flex; align-items: center; gap: 6px; }
+  .dialog .editorWrap :is(p,label) { overflow-wrap: anywhere; }
+}
+@media (max-width: 760px) {
+  .dialog[data-empty=false] .header { position: relative; gap: 10px; }
+  .dialog[data-empty=false] .header > div:first-child { padding-right: 50px; min-height: 44px; display: grid; align-content: center; }
+  .dialog[data-empty=false] .header .iconButton { position: absolute; right: 14px; top: max(12px,env(safe-area-inset-top)); }
+  .dialog .headerActions > :is(.primary,.discardButton) { min-height: 44px; }
+}

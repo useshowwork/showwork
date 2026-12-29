@@ -98,3 +98,14 @@
 
   [data-workspace-product="marketing"] .create:hover { background: #d1e3ff; }
 }
+
+@media (max-width:1023px) {
+  .inner { gap: 6px; padding-inline: max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right)); }
+  .inner > button,.inner .back,.inner .settingsTrigger { min-width:44px; min-height:44px; padding-inline:0; }
+  .inner .back { margin-right:auto; }
+}
+@media (min-width:1024px) and (max-width:1250px) {
+  .inner { gap: 8px; padding-inline:12px; }
+  .inner .back > span,.inner .location { display:none; }
+  .inner .back { width:36px; padding:0; }
+}

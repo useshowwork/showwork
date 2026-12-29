@@ -253,3 +253,22 @@
   .objectiveCard { padding: 15px; }
   .objectiveHeader { flex-wrap: wrap; gap: 6px; }
 }
+
+.studio { container-type: inline-size; }
+.wizardTitle { scroll-margin-block: 90px 110px; }
+.summary .generateButton { white-space: normal; line-height: 1.35; }
+.summary .generateButton > span { flex-shrink: 0; }
+@container (max-width: 660px) {
+  .simpleHeader { align-items: center; flex-direction: column; gap: 14px; }
+  .savedDraftsButton { margin: 0; }
+  .channelRow { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .summary .reviewHint { grid-column: 1 / -1; text-align: center; }
+  .summary .compactCount { text-align: center; }
+}
+@container (max-width: 380px) {
+  .channelRow > button { flex-direction: column; justify-content: center; gap: 5px; height: auto; min-height: 80px; }
+  .channelRow > button > span:nth-child(2) { flex: none; text-align: center; white-space: normal; }
+  .channelRow > button > span:nth-child(3) { position: absolute; top: 7px; right: 7px; }
+  .form,.summary { padding-inline: 12px; }
+  .summary .generateButton { padding-inline: 8px; }
+}

@@ -29,10 +29,10 @@ export default function EngageSettings({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700"
       >
         <Settings size={17} />
-        Settings
+        <span className="sr-only lg:not-sr-only">Settings</span>
       </button>
       <dialog
         ref={dialog}

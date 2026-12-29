@@ -279,3 +279,17 @@
   .chatSettingsButton { display: inline-flex; min-height: 36px; padding-inline: 8px; font-size: 11px; }
 }
 .focusMode .chatSettingsButton { display: inline-flex; }
+
+@media (max-width:700px) {
+  .mobileToolbar { flex-wrap: wrap; gap: 12px; }
+  .mobileInboxActions { margin-inline-start: auto; }
+  .inbox :is(.mobileToolsButton,.inboxSettingsButton,.button[aria-pressed]) { min-height: 44px; }
+  .mobileToolsButton { min-width: 44px; }
+  .inbox .notice { flex-wrap: wrap; align-items: center; }
+}
+@media (max-width:390px) {
+  .mobileToolbar { padding: 14px; }
+  .mobileToolbar h2 { font-size: 22px; }
+  .mobileInboxActions { width: 100%; }
+  .mobileInboxActions .inboxSettingsButton { flex: 1; justify-content: center; }
+}
