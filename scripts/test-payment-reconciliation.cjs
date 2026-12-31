@@ -61,6 +61,7 @@ db.paymentRevenueReceipt = {
       : null,
 };
 const dependencies = {
+  "@/lib/workspacePaymentRecovery": { recoverWorkspacePayment: async () => {} },
   crypto: require("node:crypto"),
   "@/lib/db": { db },
   "@/lib/paymentRevenueSchema": {

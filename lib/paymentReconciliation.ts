@@ -1,3 +1,4 @@
+import { recoverWorkspacePayment } from "@/lib/workspacePaymentRecovery";
 import { paymentRevenueSchema } from "@/lib/paymentRevenueSchema";
 import { getLiveRevenueTotals } from "@/lib/livePaymentRevenue";
 import { createHash, randomUUID } from "crypto";
@@ -18,7 +19,11 @@ const reasonFor = (error: unknown) =>
   error instanceof Error ? error.message.slice(0, 250) : "Payment sync failed";
 async function syncReference(reference: string, integration: string) {
   try {
-    const result = await syncVerifiedPayment(reference);
+    const verification = await verifyTransaction(reference);
+    const result = await syncVerifiedPayment(reference, verification);
+    if (result.payment.type === "CONTENT_WORKSPACE_SUBSCRIPTION_INITIAL") {
+      await recoverWorkspacePayment(result.payment.creatorId, reference, verification, true);
+    }
     await db.paymentRevenueSyncIssue.updateMany({
       where: { integration, reference, resolvedAt: null },
       data: { resolvedAt: new Date() },

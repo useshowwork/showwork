@@ -9,7 +9,7 @@ export type VerifiedCharge = {
     amount?: number;
     paid_at?: string;
     paidAt?: string;
-    customer?: { email?: string; customer_code?: string };
+    customer?: { id?: number; email?: string; customer_code?: string };
     plan?: unknown;
     plan_object?: { plan_code?: unknown } | null;
     metadata?: unknown;
